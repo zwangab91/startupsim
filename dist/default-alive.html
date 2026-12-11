@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Default Alive: one self-contained file (build ab4dc251d9). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build fb0669285d). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -520,7 +520,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build ab4dc251d9: 23 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build fb0669285d: 23 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -5877,6 +5877,22 @@ function resLine(G) {
   if (!r) return null;
   return `🗓 This year's resolution: ${RES[r.k].n} — ${RES[r.k].prog(G, r)} · due w${r.by} (+${RES[r.k].lp} LP)`;
 }
+// What is still open on the founder's desk: a review or a new act is a chapter heading, not a last page.
+function looseEnds(G) {
+  const xs = [];
+  const q = G.cs && G.cs.on;
+  if (q && q.t0 != null && !q.dropped) xs.push(`a question nobody has answered and that breaks open in week ${q.dl} ('case')`);
+  if (G.crx && G.crx.on) xs.push(`${String(G.crx.on.title || 'a crisis').replace(/^🔥 /, '')} still running ('crisis')`);
+  const vs = G.dl && G.dl.list.find((d) => d.vs);
+  if (vs) xs.push(`${vs.n} still choosing between you and ${vs.vs.co} ('deals')`);
+  const rv = topRival(G);
+  if (rv && G.p.launched && rv.str > G.p.quality + 4) xs.push(`${rv.name} ${Math.round(rv.str - G.p.quality)} points ahead of you on product ('rival')`);
+  const owed = G.dl && G.dl.prom ? G.dl.prom.length : 0;
+  if (owed) xs.push(`${owed} feature${owed === 1 ? '' : 's'} promised to customers and not shipped ('deals')`);
+  if (G.plan && G.plan.by > G.week && xs.length < 3) xs.push(`the plan you sold investors: ${money(G.plan.t)} MRR by week ${G.plan.by} (${Math.round((G.b.mrr / G.plan.t) * 100)}% there)`);
+  if (!xs.length) return '';
+  return `\nNot finished, and waiting for you on Monday: ${xs.slice(0, 3).join('; ')}.`;
+}
 EVENTS.yearend = {
   id: 'yearend', w: 0, cd: 40,
   setup: (G) => {
@@ -5888,7 +5904,7 @@ EVENTS.yearend = {
   text: (G, d) => {
     const x = d.then > 200 ? d.now / d.then : 0;
     const verdict = !G.p.launched ? `A year in, and nothing has shipped. That is the whole review.` : x >= 5 ? `Almost nobody has a year like that.` : x >= 2.5 ? `A year most founders would trade for.` : x >= 1.3 ? `Forward, not fast.` : d.then > 200 ? `Flat. The kind of year that decides whether there is another one.` : `From nothing to something. Most never get that far.`;
-    return `Fifty-two weeks. You close the laptop and do the maths nobody else will: MRR ${money(d.then)} → ${money(d.now)}${x ? ` (×${x.toFixed(1)})` : ''}, ${fmtCust(G, d.cust)} ${S(G).unit}, ${d.team ? 'a team of ' + d.team : 'still no team'}, and you own ${G.cap.founder.toFixed(0)}% of it. ${verdict}\nWhat is next year about? Pick one thing; you will be held to it at the next review.`;
+    return `Fifty-two weeks. You close the laptop and do the maths nobody else will: MRR ${money(d.then)} → ${money(d.now)}${x ? ` (×${x.toFixed(1)})` : ''}, ${fmtCust(G, d.cust)} ${S(G).unit}, ${d.team ? 'a team of ' + d.team : 'still no team'}, and you own ${G.cap.founder.toFixed(0)}% of it. ${verdict}${looseEnds(G)}\nWhat is next year about? Pick one thing; you will be held to it at the next review.`;
   },
   choices: [
     { l: (G, d) => `Growth: ${TIMES[d.gx || 3] || (d.gx || 3) + ' times'} it — ${money(Math.max(d.now, 1000) * (d.gx || 3))} MRR by week ${G.week + 52}${(d.gx || 3) > 3 ? ` (at your current pace, “triple” would be coasting)` : ''}. (+8 LP)`, r: (G, d) => { G.res = { k: 'grow', t: Math.max(d.now, 1000) * (d.gx || 3), by: G.week + 52 }; G.m.leads = Math.min(1.8, G.m.leads * 1.05); return `It goes on the wall, in numbers too big to ignore. The team takes the hint (leads +5%).`; } },
@@ -5965,7 +5981,7 @@ EVENTS.act4 = {
   id: 'act4', w: 0, cd: 999,
   setup: (G) => { if (!G.flags.doorTold) (G.flags.doorTold = 1), later(G, 3, 'note', { text: `☕ ${G.cap.inv.length ? 'Your first investor' : 'An older founder'}, over coffee: “Some people are CEOs. Some are founders. The second kind hand the keys to someone they trust about now, keep their shares, and start again with everything they learned — people, money and a name they did not have the first time. I am not telling you to. I am telling you it is a door.” ('handover' shows what that would look like; nothing changes until you confirm.)` }); return { r: (topRival(G) || {}).name || null, n: G.team.length }; },
   title: () => 'ACT IV — Bigger Than You',
-  text: (G, d) => `${G.co.stage >= 3 ? 'The Series A closes and' : `${money(G.b.mrr)} a month:`} the company stops fitting in your head. ${d.n} people, a board that meets every quarter, customers you have never spoken to. ${G.co.stage >= 3 ? `New on the table: buying rivals ('acquire'), new markets ('expand'), a banker-run sale ('banker') and, far off, the bell ('ipo').` : `A Series A would put buying rivals ('acquire') and new markets ('expand') on the table; a banker-run sale ('banker') already is.`}\n${G.cap.inv.length ? 'Your lead investor' : 'Your oldest friend'} asks the only question that matters now: “What kind of CEO does this company need for the next two years?”`,
+  text: (G, d) => `${G.co.stage >= 3 ? 'The Series A closes and' : `${money(G.b.mrr)} a month:`} the company stops fitting in your head. ${d.n} people, a board that meets every quarter, customers you have never spoken to. ${G.co.stage >= 3 ? `New on the table: buying rivals ('acquire'), new markets ('expand'), a banker-run sale ('banker') and, far off, the bell ('ipo').` : `A Series A would put buying rivals ('acquire') and new markets ('expand') on the table; a banker-run sale ('banker') already is.`}\n${G.cap.inv.length ? 'Your lead investor' : 'Your oldest friend'} asks the only question that matters now: “What kind of CEO does this company need for the next two years?”${looseEnds(G)}`,
   choices: [
     { l: (G, d) => `Wartime: ${d.r ? `take ${d.r}'s customers before they take yours` : 'take the category before anyone else does'}.`, r: (G, d) => { const rv = topRival(G); if (rv) rv.str = Math.max(5, rv.str - 8); brand(G, 20); morale(G, -3); G.m.conv = Math.min(1.5, G.m.conv * 1.05); return `Comparison pages, a switching team, a bounty on their logo. ${rv ? `${rv.name} loses a step (strength −8)` : 'The market notices'}; the team runs hot (conversion +5%, brand +20, morale −3).`; } },
     { l: () => `Builder: hire people better than you and get out of their way.`, r: (G) => { G.f.skills.lead = Math.min(10, G.f.skills.lead + 2); G.board.conf = clamp(G.board.conf + 8, 0, 100); morale(G, 5); return `You write down everything only you can do, and start giving it away (leadership +2: you can manage more people before things fray; board confidence +8, morale +5). 'recruit cto | vpsales | cmo | coo' finds the executives.`; } },
