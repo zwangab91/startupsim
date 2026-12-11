@@ -270,6 +270,24 @@ export function expStart(G, arg) {
   say(G, `🧪 Experiment started: ${e.n} (${e.d}). ${money(c)} committed. Results in ${e.wks} weeks.`);
   return true;
 }
+// an executive starts an experiment on their own judgement: no focus, the company still pays.
+// Their read of each idea is the truth plus noise that shrinks with skill.
+export function expAuto(G, skill) {
+  if (!G.p.launched) return null;
+  expRefresh(G);
+  const x = G.mk.exp;
+  if (x.run.length >= expSlots(G)) return null;
+  const open = x.menu.filter((m) => !m.used);
+  if (!open.length) return null;
+  const best = open.map((m) => ({ m, r: EXPERIMENTS[m.k].p(G) + gauss(G, 0, clamp(0.3 - skill * 0.025, 0.04, 0.3)) })).sort((q, w) => w.r - q.r)[0];
+  const e = EXPERIMENTS[best.m.k];
+  const c = expCost(G, e);
+  if (best.r < 0.38 || c > G.co.cash * 0.04) return null;
+  addCash(G, -c);
+  x.run.push({ k: best.m.k, at: G.week + e.wks, p: e.p(G) });
+  best.m.used = true;
+  return { n: e.n, cost: c, wks: e.wks };
+}
 export function expWeekly(G) {
   const x = G.mk.exp;
   for (const r of x.run.filter((q) => q.at <= G.week)) {

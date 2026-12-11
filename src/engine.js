@@ -12,6 +12,7 @@ import { EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent } from './eve
 import { sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord } from './sectors.js';
 import { endRun, obituary } from './endgame.js';
 import { initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax } from './deals.js';
+import { execWeekly, execCmd, execLine } from './exec.js';
 import { status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView } from './render.js';
 import { initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
 import { milestoneLP, mLP } from './endgame.js';
@@ -1039,6 +1040,7 @@ function endWeek(G, world) {
       story(G, `💡 ${pick(G, ['Three customers asked for the same thing this week:', 'Support keeps hearing it:', 'It came up on every sales call:', 'A churned customer wrote back to say what was missing:'])} “${f.n}” — on the roadmap as #${f.id} (demand ${'★'.repeat(Math.round(f.est / 2))}${'☆'.repeat(5 - Math.round(f.est / 2))}, rough).`);
     }
     expWeekly(G);
+    execWeekly(G);
     inboxWeekly(G);
     okrWeekly(G);
     if (G.st.raised > 0 && G.p.launched && G.co.stage <= 2 && G.week - (G.flags.flatSince ?? G.week) >= 30 && (G.flags.zombieAt || 0) <= G.week) {
@@ -1154,7 +1156,7 @@ function endWeek(G, world) {
 
 // ───────────────────────── command dispatch ─────────────────────────
 const ALIASES = { s: 'status', st: 'status', a: 'actions', e: 'end', next: 'end', n: 'end', c: 'choose', ch: 'choose', fin: 'finance', money: 'finance', t: 'team', r: 'roadmap', product: 'roadmap', backlog: 'roadmap', candidates: 'cands', investors: 'raise', market: 'market', rivals: 'rivals', competitors: 'rivals', goals: 'goals', milestones: 'goals', '1:1': '1on1', oneonone: '1on1', '?': 'help', h: 'help', sleep: 'rest', vacation: 'rest', interviews: 'talk', dev: 'code', sales: 'sell', mkt: 'market', lb: 'rank', leaderboard: 'rank', chat: 'say', achievements: 'legacy', captable: 'cap', seg: 'segments', segs: 'segments', segment: 'segments', who: 'segments', experiment: 'exp', experiments: 'exp', growth: 'exp', opp: 'inbox', opps: 'inbox', mail: 'inbox', funnel: 'why', diagnose: 'why', explain: 'why', sellco: 'banker', mna: 'acquire', message: 'dm', whisper: 'dm', profile: 'look', dashboard: 'status', pipeline: 'deals', accounts: 'deals', demo: 'work', discount: 'deal', promise: 'deal', drop: 'deal', refer: 'deal' };
-const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals', 'leaks', 'compute', 'risk', 'stock']);
+const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals', 'leaks', 'compute', 'risk', 'stock', 'execs', 'exec', 'executives']);
 
 function needFocus(G, n = 1, what = '') {
   if (G.focus.left < n) {
@@ -1418,7 +1420,14 @@ function runCmd0(P, line, world) {
     }
     case 'team':
       say(G, `TEAM — ${G.team.length} employees`);
-      return teamView(G).forEach((l) => say(G, l));
+      teamView(G).forEach((l) => say(G, l));
+      if (execLine(G)) say(G, execLine(G));
+      return;
+    case 'execs':
+    case 'exec':
+    case 'executives':
+    case 'order':
+      return void execCmd(G, cmd, args);
     case 'cands':
       if (!G.cands.length) return say(G, `No open candidates. 'recruit <role>' to find some.`);
       say(G, 'CANDIDATES:');

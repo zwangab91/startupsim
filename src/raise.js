@@ -83,6 +83,7 @@ export function invScore(G, inv, e) {
   parts.climate = G.clim.v * 14;
   parts.hype = (hype - 1) * 12;
   parts.deck = r.deck;
+  parts.books = G.xo && G.xo.orders && G.xo.orders.cfo === 'books' && G.team.some((e) => e.role === 'cfo') ? 5 : 0;
   parts.pmf = !G.p.launched || G.p.fitRead == null ? 0 : clamp((G.p.fitRead * 0.6 - 26) * 0.55, -12, 12);
   parts.already = r.type === 'angel' || r.type === 'preseed' ? -Math.min(14, (G.st.raised / 100000) * 2.2) * (growthMo(G) < 8 ? 1 : 0.3) : 0;
   let fm = fomo(G, e) * 5;

@@ -98,7 +98,8 @@ export const STRAT = {
   craft: { build: 0.85, churn: 0.93, qualW: 0.7, debtW: -1.5 },
 };
 export const stratNow = (G) => (G.strat && G.strat.until > G.week ? G.strat.k : null);
-export const mod = (G, k) => ((G.culture && CULTURE[G.culture][k]) || 1) * ((stratNow(G) && STRAT[G.strat.k][k]) || 1);
+// G.xm: what the executive team's standing orders change (src/exec.js), neutral without executives
+export const mod = (G, k) => ((G.culture && CULTURE[G.culture][k]) || 1) * ((stratNow(G) && STRAT[G.strat.k][k]) || 1) * ((G.xm && G.xm[k]) || 1);
 export const gtm = (G, k) => (k === 'brandKeep' ? (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : 0.975) : (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : 1) * mod(G, k));
 export function deptOutput(G, d, role) {
   const members = dept(G, d).filter((e) => !ROLES[e.role].exec && (!role || e.role === role));

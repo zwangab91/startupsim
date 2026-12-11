@@ -41,7 +41,9 @@ export function endRun(G, outcome, info = {}) {
     if (G.p.debt >= 70) cuts.push([0.05, `their engineers read the code and priced in a rewrite`]);
     if (G.flags.priceShock) cuts.push([0.04, `a quarter of renewals is still digesting your price increase`]);
     if (cuts.length) {
-      const cut = Math.min(0.3, cuts.reduce((a, c) => a + c[0], 0));
+      // a CFO who kept the books ready to be read leaves a buyer less to find
+      const ready = G.xo && G.xo.orders && G.xo.orders.cfo === 'books' && G.team.some((e) => e.role === 'cfo');
+      const cut = Math.min(0.3, cuts.reduce((a, c) => a + c[0], 0)) * (ready ? 0.5 : 1);
       const was = price;
       price = Math.round(price * (1 - cut));
       text = `${text ? text + ' ' : ''}Diligence took ${Math.round(cut * 100)}% off the headline: ${cuts.map((c) => c[1]).join(', and ')}. ${money(was)} became ${money(price)}.`;

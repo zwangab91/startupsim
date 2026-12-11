@@ -408,6 +408,7 @@ export function actionsList(G) {
   L('salary <$/yr>', `your own pay (now ${money(G.f.salary)})`);
   if (!G.team.some((e) => e.role === 'eng') || G.flags.contractWeeks) L('contract on|off', 'dev shop builds for you: $6k/wk, sloppy code');
   if (G.team.length >= 3) L('crunch on|off', `mandatory overtime: +25% output, morale bleeds (now ${G.co.crunch ? 'ON' : 'off'})`);
+  if (G.team.some((e) => ROLES[e.role].exec)) L('execs / order <role> <what>', 'your executives: what each one runs for you, and the standing order you can change');
   if (G.team.length >= 5) L('office on|off', `lease an office: morale+, cost+ (now ${G.co.office ? 'on' : 'off'})`);
   if (G.p.launched || G.week > 8) L('pivot', 'change direction: re-roll product-market fit, lose most customers');
   if (G.p.launched) L('partner <founder>', "propose co-marketing with another player's company");
