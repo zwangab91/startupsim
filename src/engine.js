@@ -1403,6 +1403,7 @@ function runCmd0(P, line, world) {
     case 'network':
     case 'rest': {
       if ((cmd === 'market' || cmd === 'support') && !G.p.launched) return say(G, `You need a launched product first.`);
+      if (cmd === 'code' && !G.p.launched && G.p.built >= G.p.need) return say(G, `The MVP is finished — more code before real users see it is hiding. 'launch' it (1 focus), or spend the week on 'talk' and 'sell'.`);
       let seg = null;
       if (cmd === 'talk' && args[0]) {
         seg = findSeg(G, args.join(' '));

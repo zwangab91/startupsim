@@ -453,7 +453,7 @@ ev('acquihire2', {
 });
 ev('acqoffer', {
   w: 2, cd: 45,
-  when: (G) => G.p.launched && G.b.mrr > 25000 && G.week > 40,
+  when: (G) => G.p.launched && G.b.mrr > 40000 && G.week > 60,
   setup: (G) => ({ co: bigco(G), price: Math.round(acqPrice(G, rf(G, 0.8, 1.7)) / 1e5) * 1e5 }),
   title: 'The Offer',
   text: (G, d) => { const w = waterfall(G, d.price); const veto = G.board.i + G.board.ind > G.board.f && d.price < (G.co.lastPost || 0) * 2.5; return `${d.banker ? `🏦 YOUR BANKER'S PROCESS HAS A WINNER. Forty buyers contacted, six meetings, two bids — and the best one is on the phone now. ` : ''}The CEO of ${d.co} calls you directly. “I'll get to the point. We want to buy ${G.co.name}. ${money(d.price)}, mostly cash.”\nYour stake (${G.cap.founder.toFixed(1)}%), after liquidation preferences: ~${money(w.founder)} to you personally.${veto ? '\n⚠ Your investors control the board, and at this price they barely make a return. They will fight it.' : ''}`; },
