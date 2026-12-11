@@ -25,6 +25,7 @@ const F = {
   clock: path.join(ROOT, 'clock.json'),
   firsts: path.join(ROOT, 'firsts.json'),
   show: path.join(ROOT, 'showcase.json'),
+  eco: path.join(ROOT, 'ecosystem.json'),
 };
 const readJson = (f, d) => {
   try {
@@ -219,6 +220,26 @@ function showcase() {
   field.forEach((s, i) => append(F.mail(s.player), { from: 'showcase', kind: 'showcase', t: Date.now(), round, place: i + 1, of: field.length, growth: g(s), every: SHOW_EVERY }));
   append(F.feed, { kind: 'news', p: '', t: Date.now(), text: `🎤 FOUNDER SHOWCASE #${round}: ${field.slice(0, 3).map((s, i) => `${i + 1}. ${s.co} (${s.player}) ${g(s) >= 0 ? '+' : ''}${g(s)}%`).join(' · ')} — 8-week MRR growth. Winner takes $20k and the press.` });
 }
+// The scene: every live company's revenue added up. When it crosses a line, every founder in the world benefits —
+// a reason to send each other deals, partnerships and advice.
+const ECO = [[25e3, 2], [100e3, 3], [400e3, 4], [1.5e6, 5], [5e6, 6], [20e6, 8]];
+const ecoTotal = () => allSums().filter((s) => s.co && !s.over).reduce((a, s) => a + (s.mrr || 0), 0);
+function ecosystem() {
+  if (!TICK) return;
+  const st = readJson(F.eco, { level: 0 });
+  const next = ECO[st.level];
+  const live = allSums().filter((s) => s.co && !s.over);
+  if (!next || live.length < 2 || ecoTotal() < next[0]) return;
+  writeJson(F.eco, { level: st.level + 1 }); // claim first
+  for (const s of live) append(F.mail(s.player), { from: 'ecosystem', kind: 'eco', t: Date.now(), total: next[0], lp: next[1], n: live.length });
+  append(F.feed, { kind: 'news', p: '', t: Date.now(), text: `🌍 THE SCENE passes ${money(next[0])} in combined MRR across ${live.length} companies — press, talent and investors pour in. Every founder gets +${next[1]} LP and a wave of attention.` });
+}
+function ecoLine() {
+  if (!TICK) return null;
+  const next = ECO[readJson(F.eco, { level: 0 }).level];
+  if (!next) return null;
+  return `🌍 The scene: ${money(ecoTotal())} combined MRR of ${money(next[0])} → when you all get there, every founder earns +${next[1]} LP and a wave of press ('partner' and 'deal <#> refer' help each other grow)`;
+}
 function showcaseLines() {
   const ww = worldWeek();
   if (ww == null) return [];
@@ -247,6 +268,7 @@ const world = {
     live.forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.co} (${s.player})${s.player === name ? ' ← you' : ''} · ${SECT[s.sector]}${s.seg ? ' → ' + s.seg : ''} · ${s.stage} · wk ${s.week} · MRR ${money(s.mrr)} · team ${s.team} · val ${money(s.val)}`));
     const fd = sums.slice().sort((a, b) => b.lpTotal - a.lpTotal);
     out.push(...showcaseLines());
+    if (ecoLine()) out.push(ecoLine());
     out.push('FOUNDERS — lifetime legacy');
     fd.forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.player}${s.player === name ? ' ← you' : ''} · ${s.lpTotal} LP · ${s.runs} finished compan${s.runs === 1 ? 'y' : 'ies'} · best net worth ${money(s.best || 0)}`));
     out.push(`  'look <founder>' for a profile · 'dm <founder> <msg>' · 'partner <founder>' to propose co-marketing`);
@@ -321,6 +343,12 @@ function ticker() {
     const me = field.findIndex((s) => s.player === name);
     if (me >= 0) parts.push(`🎤 Founder Showcase in ${SHOW_EVERY - (ww % SHOW_EVERY)}w — you're #${me + 1} of ${field.length} on 8-week growth ('rank')`);
   }
+  if (P.G && !P.G.over && P.G.week % 5 === 1 && sums.length > 1 && ecoLine()) parts.push(ecoLine());
+  // other founders are a growth channel too
+  if (P.G && !P.G.over && P.G.p.launched && P.G.week % 6 === 3 && !((P.G.flags.partnerUntil || 0) > P.G.week) && !((P.G.flags.partnerAsk || 0) > P.G.week)) {
+    const o = sums.filter((s) => s.player !== name && s.launched).sort((a, b) => (b.cust || 0) - (a.cust || 0))[0];
+    if (o) parts.push(`🤝 ${o.co} (${o.player}) has ${Math.round(o.cust || 0).toLocaleString()} ${o.sector === P.G.co.sector ? 'customers in your sector' : 'customers you could reach'} — 'partner ${o.player}' proposes co-marketing: if they accept you BOTH get extra leads for 10 weeks`);
+  }
   const from = Math.max(P.meta.tickSeen || 0, all.length - 30);
   const fresh = all.slice(from).filter((x) => x.p !== name);
   const chats = fresh.filter((x) => x.kind === 'chat').slice(-2);
@@ -379,6 +407,7 @@ const emit = (text) => {
 
 // private messages & proposals from other founders
 showcase();
+ecosystem();
 const mail = readLines(F.mail(name));
 if (mail.length > (P.meta.mailSeen || 0)) {
   const lines = deliver(P, mail.slice(P.meta.mailSeen || 0));

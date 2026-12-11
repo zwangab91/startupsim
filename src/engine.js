@@ -791,10 +791,15 @@ function endWeek(G, world) {
     const ad = adoptF(G);
     const sat = clamp(1 - Math.pow(G.b.cust / (tam(G) * 0.5), 0.6), 0.03, 1) * ad; // early adopters run out long before the market does
     W.adopt = ad;
+    if (!G.flags.chasmWarn && !G.flags.chasm && G.b.cust / earlyPool(G) >= 0.42) {
+      G.flags.chasmWarn = G.week;
+      const sv = servedSegs(G);
+      story(G, `🧗 Heads-up: you've already reached about ${Math.round((G.b.cust / earlyPool(G)) * 100)}% of the early adopters among ${sv.length ? sv.map((x) => x.n).join(' + ') : 'your market'}. Past ~60% new leads start to dry up. The founders who cross that gap start learning their SECOND segment before they need it ('segments', 'talk <#>').`);
+    }
     if (ad < 0.97 && !G.flags.chasm) {
       G.flags.chasm = G.week;
       const sv = servedSegs(G);
-      story(G, `🧗 THE CHASM — you have sold to most of the early adopters among ${sv.length ? sv.map((x) => x.n).join(' + ') : 'your market'} (${fmtCust(G, G.b.cust)} of roughly ${fmtCust(G, earlyPool(G))}). They bought on a demo and a promise; the mainstream won't. New-lead flow now fades as you run out of them. Ways across: open a SECOND SEGMENT (learn its must-haves with 'talk <#>', build them, then 'target add <#>'), or widen this one — brand (marketers, 'market'), quality 80+, a 🎲 big bet that lands. 'why' tracks it.`);
+      story(G, `🧗 THE CHASM — you have sold to most of the early adopters among ${sv.length ? sv.map((x) => x.n).join(' + ') : 'your market'} (you have ${fmtCust(G, G.b.cust)} ${S(G).unit}; there were only ever about ${fmtCust(G, earlyPool(G))} people like that). They bought on a demo and a promise; the mainstream won't. New-lead flow now fades as you run out of them. Ways across: open a SECOND SEGMENT (learn its must-haves with 'talk <#>', build them, then 'target add <#>'), or widen this one — brand (marketers, 'market'), quality 80+, a 🎲 big bet that lands. 'why' tracks it.`);
     }
     if (ad >= 0.97 && G.flags.chasm && G.flags.chasmLow && !G.flags.chasmWon) {
       G.flags.chasmWon = G.week;
@@ -1661,6 +1666,12 @@ export function deliver(P, items) {
       P.profile.lp += lp;
       P.profile.lpTotal += lp;
       out.push(`🎤 FOUNDER SHOWCASE #${it.round}: ${G.co.name} placed ${['1st', '2nd', '3rd'][it.place - 1] || it.place + 'th'} of ${it.of} (${it.growth >= 0 ? '+' : ''}${it.growth}% in 8 weeks).${it.place === 1 ? ` You win ${money(prize)}, a wave of press and inbound leads (+3 LP).` : it.place === 2 ? ' Runner-up: some press, some leads (+1 LP).' : ' A little exposure. The winner grew faster.'} Next showcase in ${it.every} weeks.`);
+    } else if (it.kind === 'eco') {
+      P.profile.lp += it.lp;
+      P.profile.lpTotal += it.lp;
+      brand(G, 20);
+      if (G.p.launched) addLeads(G, 8 * S(G).scale);
+      out.push(`🌍 THE SCENE passes ${money(it.total)} in combined MRR across ${it.n} companies. A journalist writes “the ${S(G).name} moment”; your name is in paragraph ${ri(G, 2, 9)}. +${it.lp} LP, brand up${G.p.launched ? ', inbound leads' : ''}. (A rising tide — help the others and it rises faster.)`);
     } else if (it.kind === 'partner_ok') {
       G.flags.partnerUntil = G.week + 10;
       G.flags.partnerAud = it.aud || 8;
