@@ -19,7 +19,7 @@ import { actsWeekly, setMotion, ladderView } from './acts.js';
 import { arcsWeekly } from './arcs.js';
 import { mechInit, mechWeekly, mechCmd, mechIntro } from './mech.js';
 import { leakWeekly, leakCmd } from './leak.js';
-import { pickCeo as pickCeoSafe, career, carryFounder, careerOnEnd, angelCmd, angelWeekly, whatNow, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth } from './career.js';
+import { pickCeo as pickCeoSafe, career, carryFounder, careerOnEnd, angelCmd, angelWeekly, whatNow, backCmd, careerMail, refreshBacked, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth } from './career.js';
 
 export const VERSION = 2;
 
@@ -1318,6 +1318,18 @@ function runCmd0(P, line, world) {
       if (r.special) {
         const it = r.special;
         G.inbox = G.inbox.filter((x) => x !== it);
+        if (it.k === 'pback') {
+          const amt = it.d.amt;
+          const pct = (amt / (valuation(G) + amt)) * 100;
+          dilute(G, pct / 100);
+          G.cap.inv.push({ id: -1, name: `${it.d.from} (a founder)`, pct, amount: amt, pref: 1, part: false, round: 'Angel', safe: false, player: it.d.from });
+          addCash(G, amt);
+          G.st.raised += amt;
+          if (G.co.stage < 1) G.co.stage = 1;
+          if (world && world.send) world.send(it.d.from, { kind: 'back_ok', co: G.co.name, pct, amt });
+          say(G, `🪙 ${money(amt)} from ${it.d.from} is in the bank, for ${pct.toFixed(2)}% of ${G.co.name}. No board seat, no terms — one founder betting on another. They are paid when you sell.`);
+          news(G, `🪙 ${it.d.from} backs ${G.co.name} with ${money(amt)} of their own money`);
+        }
         if (it.k === 'ppartner') {
           G.flags.partnerUntil = G.week + 10;
           G.flags.partnerAud = it.d.aud || 8;
@@ -1333,6 +1345,7 @@ function runCmd0(P, line, world) {
     case 'skip': {
       const it = (G.inbox || []).find((x) => x.id === parseInt(args[0], 10));
       if (!it) return say(G, `Skip which inbox item?`);
+      if (it.k === 'pback' && world && world.send) world.send(it.d.from, { kind: 'back_no' });
       G.inbox = G.inbox.filter((x) => x !== it);
       return say(G, `Archived.`);
     }
@@ -1797,6 +1810,12 @@ function finalize(P) {
   for (const k of Object.keys(G.ach)) if (!pr.ach[k]) (pr.ach[k] = true), newAch.push(k);
   G.outbox.push({ kind: 'hall', entry: { player: pr.name, co: G.co.name, sector: G.co.sector, outcome: o.outcome, title: o.title, week: o.week, netWorth: o.netWorth, peakVal: o.peakVal, peakMrr: o.peakMrr } });
   const out = obituary(G);
+  for (const iv of G.cap.inv || []) {
+    if (!iv.player) continue;
+    const sold = ['acquired', 'ipo'].includes(o.outcome);
+    G.outbox.push({ kind: 'mail', to: iv.player, obj: { kind: 'back_exit', co: G.co.name, pay: sold ? Math.round(((o.price || 0) * iv.pct) / 100) : 0, how: o.outcome === 'acquired' ? 'was acquired' : o.outcome === 'ipo' ? 'went public' : o.outcome === 'acquihire' ? 'was sold for its team; investors got nothing' : 'is over' } });
+  }
+  for (const it of G.inbox || []) if (it.k === 'pback') G.outbox.push({ kind: 'mail', to: it.d.from, obj: { kind: 'back_no', why: 'closed the company before answering' } });
   const pay = careerOnEnd(P, G);
   if (newAch.length) out.push(`  🏅 Achievements unlocked: ${newAch.map((a) => ACHIEVEMENTS[a].n).join(', ')}`);
   out.push(`  You now have ${pr.lp} LP. Lifetime: ${pr.runs.length} compan${pr.runs.length === 1 ? 'y' : 'ies'}, best net worth ${money(pr.best)}.`);
@@ -1840,8 +1859,23 @@ export function deliver(P, items) {
   const out = [];
   const G = P.G && !P.G.over ? P.G : null;
   for (const it of items || []) {
-    if (it.kind === 'dm') out.push(`✉ ${it.from}: ${it.text}`);
+    const cm = it.kind && it.kind.startsWith('back_') && it.kind !== 'back_req' && it.kind !== 'back_cancel' ? careerMail(P, it) : null;
+    if (cm) out.push(...cm);
+    else if (it.kind === 'dm') out.push(`✉ ${it.from}: ${it.text}`);
+    else if (it.kind === 'back_req' && !G) P.out = [...(P.out || []), { kind: 'mail', to: it.from, obj: { kind: 'back_no', why: 'has no company to put it in right now' } }];
     else if (!G) continue;
+    else if (it.kind === 'back_req') {
+      const pct = (it.amt / (valuation(G) + it.amt)) * 100;
+      const x = inboxAdd(G, 'pback', { from: it.from, amt: it.amt, title: `🪙 ${it.from} offers ${money(it.amt)} of their own money for about ${pct.toFixed(1)}% of ${G.co.name} — no board seat, no terms` }, 8);
+      out.push(`📥 ${it.from}, another founder in this world, offers to put ${money(it.amt)} of their own money into ${G.co.name} for about ${pct.toFixed(1)}% → 'do ${x.id}' takes it, 'skip ${x.id}' declines.`);
+    } else if (it.kind === 'back_cancel') {
+      const item = (G.inbox || []).find((x) => x.k === 'pback' && x.d && x.d.from === it.from);
+      if (item) {
+        G.inbox = G.inbox.filter((x) => x !== item);
+        G.outbox.push({ kind: 'mail', to: it.from, obj: { kind: 'back_no', why: 'had not answered when you withdrew' } });
+        out.push(`📭 ${it.from} withdrew the offer to invest.`);
+      }
+    }
     else if (it.kind === 'partner_req') {
       if ((G.flags.partnerUntil || 0) > G.week || !G.p.launched || (G.inbox || []).some((x) => x.k === 'ppartner' && x.d && x.d.from === it.from)) continue;
       const x = inboxAdd(G, 'ppartner', { from: it.from, co: it.co, aud: it.aud, title: `🤝 ${it.co} (${it.from}) proposes a co-marketing partnership — 10 weeks of shared leads` }, 8);
@@ -1893,9 +1927,13 @@ function sideWeeks(P, world) {
     if (!g.over && ceoDecide(g, c.week) === 'lapsed') lines.push(`🏛 ${g.co.name}: an offer lapsed while it waited for its chairman.`);
     bankLP(P);
     g.out = [];
-    g.outbox = (g.outbox || []).filter((x) => x.kind === 'hall');
+    // what a company you do not run has to tell the world travels with you, not with it
+    P.out = [...(P.out || []), ...(g.outbox || []).filter((x) => x.kind === 'hall' || x.kind === 'mail')];
+    g.outbox = [];
     if (g.over && !g.over.recorded) {
       const fin = finalize(P);
+      P.out = [...(P.out || []), ...(g.outbox || []).filter((x) => x.kind === 'hall' || x.kind === 'mail')];
+      g.outbox = [];
       lines.push(`🏛 ${g.co.name}, under CEO ${g.auto.ceo}: ${g.over.title}${g.over.payout > 0 ? ` — ${money(g.over.payout)} to you` : ''}.`, ...fin.slice(0, 6));
       P.side = P.side.filter((x) => x !== g);
       continue;
@@ -1915,14 +1953,16 @@ function sideWeeks(P, world) {
   }
   P.G = mine;
   lines.push(...angelWeekly(P));
+  refreshBacked(P, world);
   lines.push(...checkAmbitions(P));
   return lines;
 }
-function careerCmd(P, cmd, args) {
+function careerCmd(P, cmd, args, world) {
   const G = P.G && !P.G.over ? P.G : null;
   if (cmd === 'ambitions' || cmd === 'ambition') return [...checkAmbitions(P), ...ambitionsView(P)];
   if (cmd === 'fund') return fund(P, args);
-  if (cmd === 'angel' || cmd === 'invest') return angelCmd(P, args);
+  if (cmd === 'angel' || cmd === 'invest') return angelCmd(P, args, world);
+  if (cmd === 'back') return backCmd(P, args, world);
   if (cmd === 'handover') {
     const why = handoverCheck(G);
     if (why) return [why];
@@ -1954,6 +1994,7 @@ function careerCmd(P, cmd, args) {
     out.push(...status(P.G, null), ...eventBlock(P.G));
     return out;
   }
+  refreshBacked(P, world);
   return [...checkAmbitions(P), ...careerView(P)];
 }
 export function exec(P, input, world) {
@@ -1976,8 +2017,8 @@ export function exec(P, input, world) {
     const G = P.G;
     career(P);
     // the career: commands that are about the founder, not about one company
-    if (['companies', 'career', 'empire', 'portfolio', 'switch', 'handover', 'fund', 'ambitions', 'ambition', 'networth', 'angel', 'invest'].includes(cmd)) {
-      out.push(...careerCmd(P, cmd, args));
+    if (['companies', 'career', 'empire', 'portfolio', 'switch', 'handover', 'fund', 'ambitions', 'ambition', 'networth', 'angel', 'invest', 'back'].includes(cmd)) {
+      out.push(...careerCmd(P, cmd, args, world));
       continue;
     }
     if ((!G || G.over) && ((P.side || []).some((x) => !x.over) || career(P).angel.port.some((h) => h.alive))) {

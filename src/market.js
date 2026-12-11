@@ -345,6 +345,7 @@ export function inboxWeekly(G) {
     const o = OPPS[it.k];
     if (o && o.x) story(G, `📥 ${o.x(G, it.d)}`);
     else story(G, `📭 Expired unanswered: ${oppTitle(G, it)}.`);
+    if (it.k === 'pback') G.outbox.push({ kind: 'mail', to: it.d.from, obj: { kind: 'back_no', why: 'let your offer lapse' } });
   }
   G.inbox = G.inbox.filter((x) => x.exp > G.week);
   if (G.week < 2 || G.inbox.length >= 3 || !chance(G, 0.5)) return;

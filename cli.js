@@ -361,13 +361,14 @@ function ticker() {
 
 function flush() {
   const t = Date.now();
-  if (P.G && P.G.outbox && P.G.outbox.length) {
-    for (const it of P.G.outbox) {
-      if (it.kind === 'hall') append(F.hall, { ...it.entry, t });
-      else append(F.feed, { kind: it.kind, p: name, text: `${it.text} (${name})`, t });
-    }
-    P.G.outbox = [];
+  const items = [...((P.G && P.G.outbox) || []), ...(P.out || [])];
+  for (const it of items) {
+    if (it.kind === 'hall') append(F.hall, { ...it.entry, t });
+    else if (it.kind === 'mail') fs.existsSync(F.player(it.to)) && append(F.mail(it.to), { from: name, t, ...it.obj });
+    else append(F.feed, { kind: it.kind, p: name, text: `${it.text} (${name})`, t });
   }
+  if (P.G) P.G.outbox = [];
+  P.out = [];
 }
 // first founder in this world to reach a milestone gets bragging rights (+1 LP)
 const FIRSTS = ['launch', 'mrr1k', 'pmf', 'mrr10k', 'mrr50k', 'arr1m', 'arr10m', 'arr100m', 'funded', 'seed', 'seriesa', 'seriesb', 'seriesc', 'team10', 'profit', 'unicorn', 'exp3'];

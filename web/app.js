@@ -182,6 +182,7 @@ function flushOutbox() {
   if (!G || !G.outbox || !G.outbox.length) return;
   const t = Date.now();
   for (const it of G.outbox) {
+    if (it.kind === 'mail') continue; // no other founders in a single-player world
     if (it.kind === 'hall') W.hall.push({ ...it.entry, t });
     else W.feed.push({ kind: it.kind, p: P.profile.name, text: it.text, week: it.week, t });
   }

@@ -416,7 +416,7 @@ export function actionsList(G) {
   if (G.co.stage >= 5) L('ipo', 'start the IPO process (needs $80M ARR + a CFO)');
   if (G.p.launched && (G.cof || G.team.length >= 3)) L('handover', 'give the company to a CEO: it keeps running, you keep your shares, and you are free to found another');
   L('shutdown', 'wind the company down gracefully');
-  out.push(`CAREER (you outlive any one company): companies · ambitions · angel (back other founders with your own money) · fund <$> (your own money into this company) · switch <name>`);
+  out.push(`CAREER (you outlive any one company): companies · ambitions · angel (back other founders with your own money) · back <founder> <$> (the same, into another player's company) · fund <$> (your own money into this company) · switch <name>`);
   out.push(`INFO: status · why (what drives your numbers) · segments · roadmap · exp · inbox · team · cands · finance · cap · raise · rivals · goals · log · help`);
   out.push(`WORLD: rank · feed · say <message> · dm <founder> <msg> · look <founder> · hall · legacy`);
   out.push(`THEN: 'end' to finish the week.`);

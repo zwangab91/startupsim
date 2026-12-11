@@ -58,6 +58,8 @@ runs the interrupted commands up to the next `end`; `go` runs whatever is still 
   a thesis that rewrites its rules, a faster MVP and the founder you have become.
 - Money from a sale is yours: `fund <$>` puts it into a company with no dilution, and
   `angel` backs other founders with it — most of those bets die, a few return the book.
+  `back <founder> <$>` offers it to another player's live company: they accept or decline in
+  their inbox, you hold a real stake on their cap table, and you are paid when they sell.
 - `companies` shows everything you own and run; `ambitions` lists open-ended goals (net
   worth, companies alive at once, revenue someone else runs for you, revenue built with
   no outside money, angel returns …). Each rung pays legacy points once; none is an ending.

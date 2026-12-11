@@ -71,7 +71,8 @@ export function netWorth(P) {
   const savings = a ? a.f.savings : c.f ? c.f.savings : 0;
   const paper = allLive(P).reduce((x, g) => x + stake(g), 0);
   const angel = c.angel.port.filter((h) => h.alive).reduce((x, h) => x + h.val, 0);
-  return { cash: c.wealth, savings, paper, angel, total: c.wealth + Math.max(0, savings) + paper + angel };
+  const held = (c.angel.pend || []).reduce((x, p2) => x + p2.amt, 0);
+  return { cash: c.wealth + held, savings, paper, angel, total: c.wealth + held + Math.max(0, savings) + paper + angel };
 }
 
 // ───────────────────────── handing a company over ─────────────────────────
@@ -255,26 +256,35 @@ function angelRefresh(P, force) {
     A.deals.push({ id: A.nid++, name, sector: cpick(c, secs), st, post: cri(c, S0.post[0], S0.post[1]) * 1e6, room: cri(c, S0.room[0] / 50, S0.room[1] / 50) * 50000, q, read, who: cpick(c, A_WHO), state: cpick(c, A_STATE), exp: c.week + cri(c, 5, 8) });
   }
 }
-export function angelView(P) {
+export function angelView(P, world) {
   const c = career(P);
   angelRefresh(P);
+  refreshBacked(P, world);
   const A = c.angel;
   const out = [`ANGEL DEALS — your own money into other founders' companies. Most die; one in ten pays for all the rest. You have ${money(c.wealth)} outside your companies.`];
   if (!A.deals.length) out.push(`  Nobody you know is raising this month. New rounds turn up every few weeks.`);
   for (const d of A.deals) out.push(`  [${d.id}] ${d.name.padEnd(14)} ${d.sector} · ${A_STAGE[d.st].n} at ${money(d.post)} · room for up to ${money(d.room)} · ${d.who}, with ${d.state} · your read: ${readWord(d.read)} · closes in ${Math.max(1, d.exp - c.week)}w`);
   if (A.deals.length) out.push(`  'angel <#> <amount>' writes the cheque (from ${money(ANGEL_MIN)}). Your read gets sharper with your reputation, and it is still only a read.`);
+  const others = backable(P, world);
+  if (others.length) {
+    out.push(`FOUNDERS IN THIS WORLD — real ones. 'back <founder> <amount>' offers them your own money for a piece of their company; they decide.`);
+    for (const o of others.slice(0, 6)) out.push(`  ${o.player.padEnd(10)} ${String(o.co).padEnd(16)} ${o.stage} · week ${o.week} · MRR ${money(o.mrr)} · worth about ${money(o.val)}`);
+  }
+  if ((A.pend || []).length) out.push(`  Waiting for an answer: ${A.pend.map((x) => `${money(x.amt)} offered to ${x.to}`).join(' · ')}`);
   const live = A.port.filter((h) => h.alive);
   if (A.port.length) {
     out.push(`YOUR BOOK — ${money(A.in)} put in · ${money(A.back)} back in cash · ${money(live.reduce((x, h) => x + h.val, 0))} still on paper`);
-    for (const h of A.port.slice(-10)) out.push(`  ${h.alive ? '•' : h.out > 0 ? '✔' : '✗'} ${h.name.padEnd(14)} ${h.sector} · ${money(h.cost)} at ${A_STAGE[h.st0].n}${h.alive ? ` → now ${A_STAGE[Math.min(h.st, 2)].n}${h.st > 2 ? '+' : ''}, your ${h.pct.toFixed(2)}% ≈ ${money(h.val)}` : h.out > 0 ? ` → ${h.how}: ${money(h.out)} back (${(h.out / h.cost).toFixed(1)}×)` : ` → ${h.how}`}`);
+    for (const h of A.port.slice(-10)) out.push(`  ${h.alive ? '•' : h.out > 0 ? '✔' : '✗'} ${h.name.padEnd(14)} ${h.sector} · ${money(h.cost)}${h.pl ? '' : ` at ${A_STAGE[h.st0].n}`}${h.alive ? (h.pl ? ` → your ${h.pct.toFixed(2)}% ≈ ${money(h.val)}` : ` → now ${A_STAGE[Math.min(h.st, 2)].n}${h.st > 2 ? '+' : ''}, your ${h.pct.toFixed(2)}% ≈ ${money(h.val)}`) : h.out > 0 ? ` → ${h.how}: ${money(h.out)} back (${(h.out / h.cost).toFixed(1)}×)` : ` → ${h.how}`}`);
   }
   return out;
 }
-export function angelCmd(P, args) {
+export function angelCmd(P, args, world) {
   const c = career(P);
   const A = c.angel;
   angelRefresh(P);
-  if (!args.length) return angelView(P);
+  if (!args.length) return angelView(P, world);
+  // 'angel <founder> <amount>' means the same as 'back <founder> <amount>'
+  if (isNaN(parseInt(args[0], 10)) && backable(P, world).some((o) => o.player.toLowerCase() === String(args[0]).toLowerCase())) return backCmd(P, args, world);
   const d = A.deals.find((x) => x.id === parseInt(args[0], 10)) || A.deals.find((x) => x.name.toLowerCase().startsWith(String(args[0]).toLowerCase()));
   if (!d) return [`No such round. 'angel' lists who is raising.`];
   let amt = parseFloat(String(args[1] || '').replace(/[$,]/g, ''));
@@ -297,7 +307,7 @@ export function angelWeekly(P) {
   const A = c.angel;
   const out = [];
   for (const h of A.port) {
-    if (!h.alive) continue;
+    if (!h.alive || h.pl) continue;
     if (crand(c) > 1 / 12) continue;
     const r = crand(c);
     // every round survived makes the next death less likely; nobody stays private for ever
@@ -331,6 +341,88 @@ export function angelWeekly(P) {
     }
   }
   return out;
+}
+// ───────────────────────── backing another founder in this world ─────────────────────────
+// The other founders here are real. Your own money can go into their companies: they say yes or no,
+// you own a piece of what they build, and you are paid when they sell.
+const parseAmt = (x) => {
+  let v = parseFloat(String(x || '').replace(/[$,]/g, ''));
+  if (/k$/i.test(String(x))) v *= 1e3;
+  if (/m$/i.test(String(x))) v *= 1e6;
+  return v;
+};
+export function backable(P, world) {
+  return world && world.others ? world.others().filter((o) => o.co && !o.over) : [];
+}
+export function backCmd(P, args, world) {
+  const c = career(P);
+  const A = c.angel;
+  A.pend = A.pend || [];
+  const list = backable(P, world);
+  const who = String(args[0] || '').toLowerCase();
+  if (who === 'cancel') {
+    const pd = A.pend.find((x) => !args[1] || x.to === String(args[1]).toLowerCase());
+    if (!pd) return [`You have no offer waiting for an answer.`];
+    if (world && world.send) world.send(pd.to, { kind: 'back_cancel' });
+    return [`You withdraw your offer to ${pd.to}. The ${money(pd.amt)} is back in your account as soon as they confirm it was not already taken.`];
+  }
+  const o = list.find((x) => x.player.toLowerCase() === who);
+  if (!o) return [list.length ? `back <founder> <amount> — put your own money into another founder's company in this world. They decide; you own a piece of it and are paid when they sell. Right now: ${list.slice(0, 6).map((x) => `${x.player} (${x.co}, ~${money(x.val)})`).join(' · ')}.` : `There is no other founder with a live company in this world right now.`];
+  const amt = parseAmt(args[1]);
+  const val = Math.max(250000, o.val || 0);
+  if (!(amt > 0)) return [`back ${o.player} <amount> — ${o.co} is worth about ${money(val)} today, so ${money(100000)} would be about ${((100000 / (val + 100000)) * 100).toFixed(1)}% of it. You have ${money(c.wealth)} outside your companies.`];
+  if (amt < ANGEL_MIN) return [`An offer below ${money(ANGEL_MIN)} is not worth a founder's afternoon.`];
+  if (amt > c.wealth) return [`You have ${money(c.wealth)} of your own outside your companies.`];
+  if (amt > val * 0.34) return [`${money(amt)} would buy more than a quarter of ${o.co}. No founder sells that much to one angel: ${money(Math.floor((val * 0.33) / 1000) * 1000)} at most.`];
+  if (A.pend.some((x) => x.to === o.player.toLowerCase())) return [`${o.player} has not answered your last offer yet. ('back cancel ${o.player}' withdraws it.)`];
+  const err = world && world.send ? world.send(o.player, { kind: 'back_req', amt, co: o.co }) : ['(offline)'];
+  if (err && err.length) return err;
+  c.wealth -= amt;
+  A.pend.push({ to: o.player.toLowerCase(), co: o.co, amt, at: c.week });
+  return [`🪙 Offer sent to ${o.player}: ${money(amt)} of your own money for about ${((amt / (val + amt)) * 100).toFixed(1)}% of ${o.co}, at whatever it is worth the day they say yes. The money is set aside; it comes back if they decline or let it lapse.`];
+}
+// mail that is about the founder, not about one company
+export function careerMail(P, it) {
+  const c = career(P);
+  const A = c.angel;
+  A.pend = A.pend || [];
+  const from = String(it.from || '').toLowerCase();
+  if (it.kind === 'back_ok') {
+    const i = A.pend.findIndex((x) => x.to === from);
+    if (i < 0) return [];
+    const pd = A.pend.splice(i, 1)[0];
+    A.in += pd.amt;
+    A.port.push({ id: A.nid++, name: it.co, sector: `founder: ${it.from}`, st0: 0, st: 0, pct: it.pct, cost: pd.amt, val: pd.amt, q: 0.5, at: c.week, alive: true, out: 0, how: '', pl: from });
+    return [`🪙 ${it.from} took your money: you own ${it.pct.toFixed(2)}% of ${it.co}. You are on their cap table now — 'angel' shows what it is worth as they grow.`];
+  }
+  if (it.kind === 'back_no') {
+    const i = A.pend.findIndex((x) => x.to === from);
+    if (i < 0) return [];
+    const pd = A.pend.splice(i, 1)[0];
+    c.wealth += pd.amt;
+    return [`🪙 ${it.from} ${it.why || 'passed on your offer'}. The ${money(pd.amt)} is back in your account.`];
+  }
+  if (it.kind === 'back_exit') {
+    const h = A.port.find((x) => x.alive && x.pl === from && x.name === it.co);
+    if (!h) return [];
+    h.alive = false;
+    h.val = 0;
+    h.out = Math.max(0, Math.round(it.pay || 0));
+    h.how = it.how || 'ended';
+    if (h.out > 0) (c.wealth += h.out), (A.back += h.out);
+    return [h.out > 0 ? `💰 ${it.co} (${it.from}) ${h.how}. Your ${money(h.cost)} comes back as ${money(h.out)} (${(h.out / h.cost).toFixed(1)}×), in cash, in your own account.` : `🪦 ${it.co} (${it.from}) ${h.how}. The ${money(h.cost)} you put in is gone.`];
+  }
+  return null;
+}
+// what the stakes in other founders' companies are worth today
+export function refreshBacked(P, world) {
+  const c = career(P);
+  const list = backable(P, world);
+  for (const h of c.angel.port) {
+    if (!h.alive || !h.pl) continue;
+    const o = list.find((x) => x.player.toLowerCase() === h.pl && x.co === h.name);
+    if (o && o.val > 0) h.val = (o.val * h.pct) / 100;
+  }
 }
 // a company just ended: what a founder with a free calendar can actually do next
 export function whatNow(P, G, pay) {
