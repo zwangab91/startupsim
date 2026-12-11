@@ -80,7 +80,7 @@ export function invScore(G, inv, e) {
   parts.traction = traction(G, r.type);
   parts.team = (G.cof ? 5 : -4) + Math.min(engs, 4) * 1.5;
   parts.founder = G.f.skills.raise * 2.2 + G.f.rep * 0.18;
-  parts.climate = G.clim.v * 14;
+  parts.climate = (G.clim.v + ((G.cx && G.cx.clim) || 0)) * 14;
   parts.hype = (hype - 1) * 12;
   parts.deck = r.deck;
   parts.books = G.xo && G.xo.orders && G.xo.orders.cfo === 'books' && G.team.some((e) => e.role === 'cfo') ? 5 : 0;

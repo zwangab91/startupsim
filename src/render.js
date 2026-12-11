@@ -8,6 +8,7 @@ import { currentEvent } from './events.js';
 import { mLP } from './endgame.js';
 import { mechLine, mechHelp, mechManual } from './mech.js';
 import { leakLine, leakOpen } from './leak.js';
+import { crisisLine } from './crisis.js';
 import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, wantPts, CHAN, EXPERIMENTS, expSlots } from './market.js';
 
 export function milestoneProgress(G, m) {
@@ -149,6 +150,7 @@ export function status(G, world) {
   out.push(`🛠  Product: quality ${Math.round(G.p.quality)} · tech debt ${Math.round(G.p.debt)}% · PMF: ${fitLabel(G)} · ${build}`);
   if (mechLine(G)) out.push(mechLine(G));
   if (leakLine(G)) out.push(leakLine(G));
+  if (crisisLine(G)) out.push(crisisLine(G));
   if (G.empire) out.push(G.empire);
   const m = avgMorale(G);
   const teamStr = G.team.length ? `${G.team.length} staff (morale ${Math.round(m)}${m < 45 ? ' ⚠' : ''})` : 'no employees';
@@ -199,6 +201,7 @@ export function dash(G, world, profile) {
   else out.push(`📈 MVP ${bar(G.p.built / G.p.need, 8)} ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}%${build ? ' ' + build : ''} · ${pmf} · ${G.p.interviews} interviews · ${G.b.lois} LOIs · waitlist ${fmtCust(G, G.b.leads)}`);
   if (mechLine(G)) out.push(mechLine(G));
   if (leakLine(G)) out.push(leakLine(G));
+  if (crisisLine(G)) out.push(crisisLine(G));
   if (G.empire) out.push(G.empire);
   const m = avgMorale(G);
   const en = Math.round(f.energy);
@@ -371,6 +374,7 @@ export function actionsList(G) {
     L('work <#>', `move a named deal forward: demo → proposal → close ('deals' lists them)`);
     L('market', 'content, launches, community → brand & leads');
     L('support', 'handle tickets yourself: cuts churn, surfaces insight');
+    if (G.crx && (G.crx.on || G.crx.wall)) L('crisis [move]', `🔥 what is on fire, what it costs each week, what ends it ('reorg' once the org has the executives)`);
     if (leakOpen(G)) L('leavers', `call three customers who cancelled: find the real reasons people leave ('leaks' shows the pattern, 'plug <#>' fixes one)`);
   } else {
     L('sell', 'pre-sell: letters of intent & waitlist (investors love LOIs)');

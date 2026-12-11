@@ -20,6 +20,7 @@ import { actsWeekly, setMotion, ladderView } from './acts.js';
 import { arcsWeekly } from './arcs.js';
 import { mechInit, mechWeekly, mechCmd, mechIntro } from './mech.js';
 import { leakWeekly, leakCmd } from './leak.js';
+import { crisisWeekly, crisisCmd } from './crisis.js';
 import { pickCeo as pickCeoSafe, career, carryFounder, careerOnEnd, angelCmd, angelWeekly, whatNow, backCmd, careerMail, refreshBacked, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth } from './career.js';
 
 export const VERSION = 2;
@@ -465,7 +466,7 @@ function prob(G, x) {
 }
 function baseConv(G) {
   const compF = 1 - clamp((rivalPressure(G) - G.p.quality) / 130, 0, 0.35);
-  return clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * compF * mxk(G, 'conv'), 0.002, 0.09);
+  return clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * compF * mxk(G, 'conv') * mod(G, 'conv'), 0.002, 0.09);
 }
 
 // ───────────────────────── build ─────────────────────────
@@ -898,7 +899,7 @@ function endWeek(G, world) {
     const outbound = salesOut * 0.45 * sc * sat * chanMult(G, 'sales') * (G.m.out || 1);
     const partner = (G.flags.partnerUntil || 0) > G.week ? (6 + (G.flags.partnerAud || 8) + (G.b.cust * 0.012) / sc) * sc : 0;
     W.oneoff = Math.max(0, G.b.leads - (G.wk.lead0 == null ? G.b.leads : G.wk.lead0));
-    addLeads(G, content + adLeads + outbound + partner);
+    addLeads(G, (content + adLeads + outbound + partner) * mod(G, 'leads'));
     const pool = G.b.leads;
     const cap = salesOut * 1.2 * sc;
     const worked = Math.min(pool, cap);
@@ -1033,6 +1034,7 @@ function endWeek(G, world) {
     actsWeekly(G, ensureIdea);
     arcsWeekly(G);
     leakWeekly(G);
+    crisisWeekly(G);
     if (G.p.launched && G.p.backlog.filter((x) => !x.bet).length < 6 && chance(G, clamp(0.1 + dept(G, 'support').length * 0.04 + dept(G, 'sales').length * 0.02 + (W.support ? 0.3 : 0) + (G.cof ? 0.04 : 0), 0, 0.5))) {
       const f = addIdea(G);
       f.known = 1;
@@ -1156,7 +1158,7 @@ function endWeek(G, world) {
 
 // ───────────────────────── command dispatch ─────────────────────────
 const ALIASES = { s: 'status', st: 'status', a: 'actions', e: 'end', next: 'end', n: 'end', c: 'choose', ch: 'choose', fin: 'finance', money: 'finance', t: 'team', r: 'roadmap', product: 'roadmap', backlog: 'roadmap', candidates: 'cands', investors: 'raise', market: 'market', rivals: 'rivals', competitors: 'rivals', goals: 'goals', milestones: 'goals', '1:1': '1on1', oneonone: '1on1', '?': 'help', h: 'help', sleep: 'rest', vacation: 'rest', interviews: 'talk', dev: 'code', sales: 'sell', mkt: 'market', lb: 'rank', leaderboard: 'rank', chat: 'say', achievements: 'legacy', captable: 'cap', seg: 'segments', segs: 'segments', segment: 'segments', who: 'segments', experiment: 'exp', experiments: 'exp', growth: 'exp', opp: 'inbox', opps: 'inbox', mail: 'inbox', funnel: 'why', diagnose: 'why', explain: 'why', sellco: 'banker', mna: 'acquire', message: 'dm', whisper: 'dm', profile: 'look', dashboard: 'status', pipeline: 'deals', accounts: 'deals', demo: 'work', discount: 'deal', promise: 'deal', drop: 'deal', refer: 'deal' };
-const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals', 'leaks', 'compute', 'risk', 'stock', 'execs', 'exec', 'executives']);
+const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals', 'leaks', 'compute', 'risk', 'stock', 'execs', 'exec', 'executives', 'crisis']);
 
 function needFocus(G, n = 1, what = '') {
   if (G.focus.left < n) {
@@ -1751,6 +1753,7 @@ function runCmd0(P, line, world) {
       return G.evq.length ? 'stop' : undefined;
     default:
       if (leakCmd(G, cmd, args)) return;
+      if (crisisCmd(G, cmd, args)) return;
       if (mechCmd(G, cmd, args)) return;
       say(G, `Unknown command '${cmd}'. Try 'actions' or 'help'.`);
       return 'stop';

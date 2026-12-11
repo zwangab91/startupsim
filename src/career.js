@@ -148,7 +148,7 @@ export function sideLine(G, m0) {
   const g = m0 > 0 ? ((G.b.mrr - m0) / m0) * 100 : 0;
   const rw = runwayWeeks(G);
   const warn = a.esc ? ` · ⚠ NEEDS ITS CHAIRMAN: “${a.esc.title}” → 'switch ${G.co.name.split(' ')[0]}' to decide (it waits ${Math.max(1, 5 - (a.now - a.esc.at))}w)` : rw < 22 ? ` · ⚠ cash for ${Math.max(1, Math.round(rw / 4.33))} mo — 'fund ${G.co.name.split(' ')[0]} <$>' bridges it with your money, or take the chair back` : '';
-  return `🏛 ${G.co.name} (CEO ${a.ceo}): MRR ${money(G.b.mrr)} (${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}% this week) · ${stageName(G)} · your ${G.cap.founder.toFixed(0)}% ≈ ${money(stake(G))}${warn}`;
+  return `🏛 ${G.co.name} (CEO ${a.ceo}): MRR ${money(G.b.mrr)} (${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}% this week) · ${stageName(G)} · your ${G.cap.founder.toFixed(0)}% ≈ ${money(stake(G))}${G.crx && G.crx.on ? ` · 🔥 ${G.crx.on.title}` : ''}${warn}`;
 }
 export function switchIn(P, G) {
   const c = career(P);
