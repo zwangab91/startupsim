@@ -100,7 +100,7 @@ export const STRAT = {
 export const stratNow = (G) => (G.strat && G.strat.until > G.week ? G.strat.k : null);
 // G.xm: what the executive team's standing orders change (src/exec.js); G.cx: the running crisis's weekly
 // multipliers (src/crisis.js). Both are neutral when there is nothing to say.
-export const mod = (G, k) => ((G.culture && CULTURE[G.culture][k]) || 1) * ((stratNow(G) && STRAT[G.strat.k][k]) || 1) * ((G.xm && G.xm[k]) || 1) * ((G.cx && G.cx[k]) || 1);
+export const mod = (G, k) => ((G.culture && CULTURE[G.culture][k]) || 1) * ((stratNow(G) && STRAT[G.strat.k][k]) || 1) * ((G.xm && G.xm[k]) || 1) * ((G.cx && G.cx[k]) || 1) * ((G.wm && G.wm[k]) || 1);
 export const gtm = (G, k) => (k === 'brandKeep' ? (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : 0.975) : (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : 1) * mod(G, k));
 export function deptOutput(G, d, role) {
   const members = dept(G, d).filter((e) => !ROLES[e.role].exec && (!role || e.role === role));

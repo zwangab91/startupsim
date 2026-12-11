@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Default Alive: one self-contained file (build 8c1a5a3f05). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build 222ac85855). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -520,7 +520,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build 8c1a5a3f05: 21 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build 222ac85855: 22 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -1066,7 +1066,7 @@ const STRAT = {
 const stratNow = (G) => (G.strat && G.strat.until > G.week ? G.strat.k : null);
 // G.xm: what the executive team's standing orders change (src/exec.js); G.cx: the running crisis's weekly
 // multipliers (src/crisis.js). Both are neutral when there is nothing to say.
-const mod = (G, k) => ((G.culture && CULTURE[G.culture][k]) || 1) * ((stratNow(G) && STRAT[G.strat.k][k]) || 1) * ((G.xm && G.xm[k]) || 1) * ((G.cx && G.cx[k]) || 1);
+const mod = (G, k) => ((G.culture && CULTURE[G.culture][k]) || 1) * ((stratNow(G) && STRAT[G.strat.k][k]) || 1) * ((G.xm && G.xm[k]) || 1) * ((G.cx && G.cx[k]) || 1) * ((G.wm && G.wm[k]) || 1);
 const gtm = (G, k) => (k === 'brandKeep' ? (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : 0.975) : (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : 1) * mod(G, k));
 function deptOutput(G, d, role) {
   const members = dept(G, d).filter((e) => !ROLES[e.role].exec && (!role || e.role === role));
@@ -8430,6 +8430,7 @@ function actionsList(G) {
   if (G.p.launched || G.week > 8) L('pivot', 'change direction: re-roll product-market fit, lose most customers');
   if (G.p.launched) L('partner <founder>', "propose co-marketing with another player's company");
   if (G.b.mrr >= 15000) L('banker', 'explore selling the company (an exit on your terms)');
+  if (G.p.launched && (G.b.mrr >= 60000 || G.co.stage >= 3)) L('rival poach|switch|compare', "go after your strongest rival: take their best engineer, run a switching programme, or publish a benchmark ('rival' shows prices and odds)");
   if (G.co.stage >= 3) L('acquire <rival>', 'buy a competitor: customers + engineers, integration pain');
   if (G.co.stage >= 5) L('ipo', 'start the IPO process (needs $80M ARR + a CFO)');
   if (G.p.launched && (G.cof || G.team.length >= 3)) L('handover', 'give the company to a CEO: it keeps running, you keep your shares, and you are free to found another');
@@ -8502,7 +8503,7 @@ function rivalsView(G) {
     else out.push(`  ${r.name} (founder: ${r.founder}) — product strength ${Math.round(r.str)}${r.str > G.p.quality ? ' ▲ ahead of you' : ''} · raised ${money(r.funding)} · ${r.note || 'quiet lately'}`);
   }
   const top = rivalPressure(G);
-  if (top > G.p.quality) out.push(`  ⚠ A rival's product is stronger than yours — it drags your conversion and retention. Raise quality ('build polish', designers, craft mode).`);
+  if (top > G.p.quality) out.push(`  ⚠ A rival's product is stronger than yours — it drags your conversion and retention. Raise quality ('build polish', designers, craft mode)${G.p.launched && (G.b.mrr >= 60000 || G.co.stage >= 3) ? ', or go after them directly (below)' : ''}.`);
   return out;
 }
 
@@ -9741,6 +9742,133 @@ function staffWeekly(G, busy) {
 
 });
 
+// ── src/war.js ──
+__def("src/war.js", function (__m) { __exports(__m, {"warTop": () => warTop, "warOpen": () => warOpen, "warView": () => warView, "warCmd": () => warCmd, "warWeekly": () => warWeekly}); let ri, chance, clamp, money, S, say, story, addCash, addCust, recalcMrr, brand, morale, avgMorale, rep, fmtCust, unitN, genCand, addEmployee, marketSalary; __link("src/util.js", __m, [(n) => (ri = n.ri), (n) => (chance = n.chance), (n) => (clamp = n.clamp), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (addCash = n.addCash), (n) => (addCust = n.addCust), (n) => (recalcMrr = n.recalcMrr), (n) => (brand = n.brand), (n) => (morale = n.morale), (n) => (avgMorale = n.avgMorale), (n) => (rep = n.rep), (n) => (fmtCust = n.fmtCust), (n) => (unitN = n.unitN)]); __link("src/team.js", __m, [(n) => (genCand = n.genCand), (n) => (addEmployee = n.addEmployee), (n) => (marketSalary = n.marketSalary)]); // DEFAULT ALIVE — the war room. A rival with more money gets better every week whether you watch or
+// not. Once the company is bigger than its founder there are things a CEO can do about a competitor
+// besides polishing the product: take their people, take their customers, or call them out in public.
+// Each move has a price, odds you can read first, and a cooldown; 'rival' shows all three.
+
+
+
+
+const W = (G) => G.war || (G.war = { cd: {}, run: null, wins: 0 });
+const first = (n) => String(n).split(' ')[0];
+const r5k = (x) => Math.max(5000, Math.round(x / 5000) * 5000);
+const warTop = (G) => G.rivals.filter((r) => r.alive).sort((a, b) => b.str - a.str)[0] || null;
+const warOpen = (G) => !!G.p.launched && (G.b.mrr >= 60000 || G.co.stage >= 3) && !!warTop(G);
+const ready = (G, k) => (W(G).cd[k] || 0) <= G.week;
+const wait = (G, k) => Math.max(0, (W(G).cd[k] || 0) - G.week);
+
+const poachBonus = (G) => r5k(clamp(G.b.mrr * 0.6, 100000, 600000));
+const poachOdds = (G, r) => clamp(0.4 + G.co.brand / 500 + (avgMorale(G) - 60) / 200 - (r.funding > 5e7 ? 0.1 : 0) + (G.p.quality - r.str) / 200, 0.2, 0.8);
+const switchCost = (G) => r5k(clamp(G.b.mrr * 0.35, 20000, 500000));
+const switchPerWeek = (G, r) => Math.max(1, Math.round(G.b.cust * 0.011 * clamp(G.p.quality / Math.max(20, r.str), 0.5, 1.4)));
+const compareHolds = (G, r) => G.p.quality >= r.str - 4;
+
+function warView(G) {
+  const out = [];
+  const r = warTop(G);
+  if (!warOpen(G) || !r) return out;
+  const w = W(G);
+  const gap = Math.round(r.str - G.p.quality);
+  out.push(`⚔ THE WAR ROOM — ${r.name} (${first(r.founder)}'s company): product strength ${Math.round(r.str)} against your quality ${Math.round(G.p.quality)}${gap > 0 ? ` — ${gap} ahead of you, and that gap is in every bake-off` : gap < 0 ? ` — you are ${-gap} ahead` : ''}. Three things a CEO can do besides 'build polish':`);
+  out.push(`  rival poach    hire their best engineer: ${money(poachBonus(G))} signing bonus, a salary 25% over market — about ${Math.round(poachOdds(G, r) * 100)}% they come (your brand, your team's morale and whose product is better all count). If they do: ${r.name} −7 strength and a senior engineer for you.${ready(G, 'poach') ? '' : ` (again in ${wait(G, 'poach')}w)`}`);
+  out.push(`  rival switch   a switching programme: free migration and three months free for anyone leaving ${r.name}. ${money(switchCost(G))} up front; for six weeks about ${fmtCust(G, switchPerWeek(G, r))} ${unitN(G, switchPerWeek(G, r))} a week come over and ${r.name} loses ground every week. One time in four they match the offer and it ends early.${w.run ? ` (running against ${w.run.rv}: ${Math.max(0, w.run.until - G.week)}w left)` : ready(G, 'switch') ? '' : ` (again in ${wait(G, 'switch')}w)`}`);
+  out.push(`  rival compare  publish a head-to-head benchmark. ${compareHolds(G, r) ? `Your product would hold up (within 4 points or better): conversion +7% for ten weeks, ${r.name} −3, brand +8.` : `It would NOT hold up today (you are ${gap} behind; it needs to be within 4): their founder would take it apart in public — brand −10, conversion −5% for six weeks.`}${ready(G, 'compare') ? '' : ` (again in ${wait(G, 'compare')}w)`}`);
+  out.push(`  Each one shows its price and odds again and waits for 'confirm'; all three aim at your strongest living rival. ${G.co.stage >= 3 ? `Or end it another way: 'acquire' buys a rival outright.` : `From a Series A you can also buy a rival outright ('acquire').`}`);
+  return out;
+}
+
+function warCmd(G, args) {
+  const r = warTop(G);
+  const verb = (args[0] || '').toLowerCase();
+  if (!verb) return false; // the caller shows the plain rivals view, then warView
+  if (!warOpen(G) || !r) return say(G, `Nothing to do about rivals yet. The war room opens at $60k MRR or a Series A.`), true;
+  const go = (args[1] || '').toLowerCase() === 'confirm';
+  const w = W(G);
+  if (verb === 'poach') {
+    if (!ready(G, 'poach')) return say(G, `Their people stopped taking your calls for now. Try again in ${wait(G, 'poach')} weeks.`), true;
+    const bonus = poachBonus(G);
+    const p = poachOdds(G, r);
+    if (!go) return say(G, `POACH: go after ${r.name}'s best engineer. ${money(bonus)} signing bonus (paid only if they come) and a salary 25% over market. About ${Math.round(p * 100)}% they say yes. If they do: ${r.name} loses 7 strength and you gain a senior engineer; your own engineers will hear what the new person makes. → 'rival poach confirm'`), true;
+    if (G.co.cash < bonus) return say(G, `You do not have the ${money(bonus)} signing bonus in the bank.`), true;
+    if (chance(G, p)) {
+      const c = genCand(G, 'eng', 2.5);
+      c.skill = clamp(c.skill, 8, 10);
+      const e = addEmployee(G, c, Math.round((marketSalary(G, 'eng', c.skill) * 1.25) / 1000) * 1000, 0.4);
+      e.morale = 85;
+      addCash(G, -bonus);
+      r.str = clamp(r.str - 7, 5, 97);
+      morale(G, -2, (x) => x.role === 'eng' && x !== e);
+      w.cd.poach = G.week + 12;
+      w.wins++;
+      return say(G, `⚔ ${e.name} resigns from ${r.name} on a Friday and starts with you on Monday (engineer, skill ${e.skill}; ${money(bonus)} bonus). ${first(r.founder)} unfollows you. ${r.name}'s roadmap just lost the person who knew where everything was (strength −7, now ${Math.round(r.str)}). Your own engineers have heard the number (engineering morale −2).`), true;
+    }
+    r.str = clamp(r.str + 1, 5, 97);
+    w.cd.poach = G.week + 6;
+    return say(G, `⚔ Three dinners, one very good offer — and ${r.name} matches it with a retention grant for the whole team. Nobody moves; you paid nothing; they are a little tighter than before (strength +1). Their people will not take your calls for six weeks.`), true;
+  }
+  if (verb === 'switch') {
+    if (w.run) return say(G, `The switching programme is already running (${Math.max(0, w.run.until - G.week)} weeks left).`), true;
+    if (!ready(G, 'switch')) return say(G, `The last programme is too fresh: the same offer twice reads as desperation. Again in ${wait(G, 'switch')} weeks.`), true;
+    const cost = switchCost(G);
+    const n = switchPerWeek(G, r);
+    if (!go) return say(G, `SWITCH: free migration and three months free for anyone leaving ${r.name}. ${money(cost)} up front for the migration team. For six weeks about ${fmtCust(G, n)} ${unitN(G, n)} a week come over (more when your product is the better one) and ${r.name} loses about a point of strength a week. One time in four they match the offer in week three and it ends there. → 'rival switch confirm'`), true;
+    if (G.co.cash < cost) return say(G, `The migration team costs ${money(cost)} up front; you do not have it.`), true;
+    addCash(G, -cost);
+    w.run = { rv: r.name, until: G.week + 6, n, got: 0, t0: G.week, ends: chance(G, 0.25) ? G.week + 3 : 0 };
+    w.cd.switch = G.week + 16;
+    return say(G, `⚔ “Leaving ${r.name}? We will move you this weekend, free.” The page goes up, ${money(cost)} goes to a migration team, and your reps finally have something to say to every prospect who answers “we already use ${r.name}”.`), true;
+  }
+  if (verb === 'compare') {
+    if (!ready(G, 'compare')) return say(G, `A second benchmark this soon would only remind people of the first. Again in ${wait(G, 'compare')} weeks.`), true;
+    const ok = compareHolds(G, r);
+    if (!go) return say(G, `COMPARE: publish a head-to-head benchmark against ${r.name} (their strength ${Math.round(r.str)}, your quality ${Math.round(G.p.quality)}). ${ok ? `It holds up: conversion +7% for ten weeks, ${r.name} −3, brand +8.` : `It does not hold up today — you need to be within 4 points. Published now it backfires: brand −10, conversion −5% for six weeks.`} → 'rival compare confirm'`), true;
+    w.cd.compare = G.week + 14;
+    if (ok) {
+      w.fx = { conv: 1.07, until: G.week + 10 };
+      r.str = clamp(r.str - 3, 5, 97);
+      brand(G, 8);
+      w.wins++;
+      return say(G, `⚔ The benchmark is fair, reproducible and brutal. ${first(r.founder)} posts a long thread about methodology; nobody reads past the chart. Prospects bring it to calls (conversion +7% for ten weeks; ${r.name} −3; brand +8).`), true;
+    }
+    w.fx = { conv: 0.95, until: G.week + 6 };
+    brand(G, -10);
+    rep(G, -1);
+    return say(G, `⚔ ${first(r.founder)} answers within the hour, with your own numbers re-run on current versions. The thread outlives the benchmark. (brand −10, conversion −5% for six weeks. The product has to win before the chart can.)`), true;
+  }
+  return say(G, `rival poach | rival switch | rival compare   ('rivals' shows the field and what each would do today)`), true;
+}
+
+function warWeekly(G) {
+  const w = G.war;
+  if (!w) return;
+  G.wm = w.fx && w.fx.until > G.week ? { conv: w.fx.conv } : null;
+  if (w.fx && w.fx.until <= G.week) w.fx = null;
+  const run = w.run;
+  if (!run) return;
+  const r = G.rivals.find((x) => x.name === run.rv && x.alive);
+  if (!r) {
+    w.run = null;
+    return void story(G, `⚔ The switching programme has nobody left to switch from: ${run.rv} is gone. (+${fmtCust(G, run.got)} ${S(G).unit} in all)`);
+  }
+  if (run.ends && G.week >= run.ends) {
+    w.run = null;
+    return void story(G, `⚔ ${r.name} matches your offer: free months for anyone who stays. The switching programme stops paying for itself and you end it (+${fmtCust(G, run.got)} ${S(G).unit} in three weeks).`);
+  }
+  const n = addCust(G, Math.max(1, Math.round(run.n * (0.7 + 0.6 * (ri(G, 0, 100) / 100)))));
+  run.got += n;
+  recalcMrr(G);
+  r.str = clamp(r.str - 0.9, 5, 97);
+  if (G.week >= run.until) {
+    w.run = null;
+    w.wins++;
+    story(G, `⚔ The switching programme closes: ${fmtCust(G, run.got)} ${S(G).unit} moved over from ${r.name} in six weeks, and their sales team spent the whole time on defence (their strength is ${Math.round(r.str)} now).`);
+  } else if ((G.week - run.t0) % 2 === 1) story(G, `⚔ Switching programme: +${fmtCust(G, n)} from ${r.name} this week (${fmtCust(G, run.got)} so far, ${run.until - G.week}w left).`);
+}
+
+});
+
 // ── src/career.js ──
 __def("src/career.js", function (__m) { __exports(__m, {"career": () => career, "allLive": () => allLive, "stashFounder": () => stashFounder, "carryFounder": () => carryFounder, "careerOnEnd": () => careerOnEnd, "netWorth": () => netWorth, "handoverCheck": () => handoverCheck, "pickCeo": () => pickCeo, "doHandover": () => doHandover, "ceoDecide": () => ceoDecide, "ceoActs": () => ceoActs, "sideLine": () => sideLine, "switchIn": () => switchIn, "empireLine": () => empireLine, "careerView": () => careerView, "fund": () => fund, "findCo": () => findCo, "ANGEL_MIN": () => ANGEL_MIN, "angelView": () => angelView, "angelCmd": () => angelCmd, "angelWeekly": () => angelWeekly, "backable": () => backable, "backCmd": () => backCmd, "careerMail": () => careerMail, "refreshBacked": () => refreshBacked, "whatNow": () => whatNow, "checkAmbitions": () => checkAmbitions, "ambitionsView": () => ambitionsView}); let ri, clamp, money, S, valuation, netBurnW, runwayWeeks, selfFunded, growthMo, dilute, addCash, stageName, ROLES, SECTORS, CO_A, CO_B, currentEvent, resolveEvent, paperVal; __link("src/util.js", __m, [(n) => (ri = n.ri), (n) => (clamp = n.clamp), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (valuation = n.valuation), (n) => (netBurnW = n.netBurnW), (n) => (runwayWeeks = n.runwayWeeks), (n) => (selfFunded = n.selfFunded), (n) => (growthMo = n.growthMo), (n) => (dilute = n.dilute), (n) => (addCash = n.addCash), (n) => (stageName = n.stageName)]); __link("src/data.js", __m, [(n) => (ROLES = n.ROLES), (n) => (SECTORS = n.SECTORS), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B)]); __link("src/events.js", __m, [(n) => (currentEvent = n.currentEvent), (n) => (resolveEvent = n.resolveEvent)]); __link("src/raise.js", __m, [(n) => (paperVal = n.paperVal)]); // DEFAULT ALIVE — the career. A company is not the game; the founder's life is. Companies are handed
 // to a CEO, sold, lost or kept, and the founder goes on in the same world with the same money, skills
@@ -10234,8 +10362,9 @@ function ambitionsView(P) {
 });
 
 // ── src/engine.js ──
-__def("src/engine.js", function (__m) { __exports(__m, {"VERSION": () => VERSION, "newProfile": () => newProfile, "newRun": () => newRun, "splitInput": () => splitInput, "deliver": () => deliver, "exec": () => exec, "summary": () => summary}); let SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ACHIEVEMENTS, FIRST, LAST, CO_A, CO_B, SMB_NAMES, ENT_NAMES, BIGCOS, MEDIA, ROUNDS, BETS, rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct, S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel, costs, revenueW, netBurnW, waterfall, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod, mxk, recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName, genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView, paperVal, paperTick, EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent, sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord, endRun, obituary, initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax, myDeals, ownerOf, execWeekly, execCmd, execLine, status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView, initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN, milestoneLP, mLP, actsWeekly, setMotion, ladderView, arcsWeekly, mechInit, mechWeekly, mechCmd, mechIntro, leakWeekly, leakCmd, crisisRivalGone, crisisWeekly, crisisCmd, pickCeoSafe, career, carryFounder, careerOnEnd, angelCmd, angelWeekly, whatNow, backCmd, careerMail, refreshBacked, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (FEATURES = n.FEATURES), (n) => (SECTOR_FEATURES = n.SECTOR_FEATURES), (n) => (ROLES = n.ROLES), (n) => (STAGES = n.STAGES), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES), (n) => (PERKS = n.PERKS), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS), (n) => (FIRST = n.FIRST), (n) => (LAST = n.LAST), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B), (n) => (SMB_NAMES = n.SMB_NAMES), (n) => (ENT_NAMES = n.ENT_NAMES), (n) => (BIGCOS = n.BIGCOS), (n) => (MEDIA = n.MEDIA), (n) => (ROUNDS = n.ROUNDS), (n) => (BETS = n.BETS)]); __link("src/util.js", __m, [(n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (rf = n.rf), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (gauss = n.gauss), (n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (parseNum = n.parseNum), (n) => (shuffle = n.shuffle), (n) => (pct = n.pct)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (news = n.news), (n) => (later = n.later), (n) => (energy = n.energy), (n) => (eff = n.eff), (n) => (xp = n.xp), (n) => (rep = n.rep), (n) => (morale = n.morale), (n) => (avgMorale = n.avgMorale), (n) => (dept = n.dept), (n) => (deptOutput = n.deptOutput), (n) => (hasExec = n.hasExec), (n) => (effFit = n.effFit), (n) => (fitF = n.fitF), (n) => (qualF = n.qualF), (n) => (priceF = n.priceF), (n) => (margin = n.margin), (n) => (tam = n.tam), (n) => (climF = n.climF), (n) => (climLabel = n.climLabel), (n) => (costs = n.costs), (n) => (revenueW = n.revenueW), (n) => (netBurnW = n.netBurnW), (n) => (waterfall = n.waterfall), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (valuation = n.valuation), (n) => (refPrice = n.refPrice), (n) => (addCash = n.addCash), (n) => (addCust = n.addCust), (n) => (unitN = n.unitN), (n) => (loseCust = n.loseCust), (n) => (losePct = n.losePct), (n) => (addLeads = n.addLeads), (n) => (recalcMrr = n.recalcMrr), (n) => (fitChange = n.fitChange), (n) => (qual = n.qual), (n) => (debt = n.debt), (n) => (brand = n.brand), (n) => (rivalPressure = n.rivalPressure), (n) => (fmtCust = n.fmtCust), (n) => (stageName = n.stageName), (n) => (dilute = n.dilute), (n) => (defaultAlive = n.defaultAlive), (n) => (gtm = n.gtm), (n) => (acqPrice = n.acqPrice), (n) => (adoptF = n.adoptF), (n) => (earlyPool = n.earlyPool), (n) => (mod = n.mod), (n) => (mxk = n.mxk)]); __link("src/team.js", __m, [(n) => (recruit = n.recruit), (n) => (interview = n.interview), (n) => (offer = n.offer), (n) => (fire = n.fire), (n) => (layoff = n.layoff), (n) => (oneOnOne = n.oneOnOne), (n) => (allHands = n.allHands), (n) => (hireBatch = n.hireBatch), (n) => (arriveHire = n.arriveHire), (n) => (teamWeekly = n.teamWeekly), (n) => (teamView = n.teamView), (n) => (candLine = n.candLine), (n) => (findPerson = n.findPerson), (n) => (personName = n.personName)]); __link("src/raise.js", __m, [(n) => (genInvestors = n.genInvestors), (n) => (openRound = n.openRound), (n) => (showRaise = n.showRaise), (n) => (pitch = n.pitch), (n) => (deck = n.deck), (n) => (accept = n.accept), (n) => (negotiate = n.negotiate), (n) => (cancelRaise = n.cancelRaise), (n) => (raiseWeekly = n.raiseWeekly), (n) => (capView = n.capView), (n) => (paperVal = n.paperVal), (n) => (paperTick = n.paperTick)]); __link("src/events.js", __m, [(n) => (EVENTS = n.EVENTS), (n) => (rollEvents = n.rollEvents), (n) => (fireEvent = n.fireEvent), (n) => (currentEvent = n.currentEvent), (n) => (resolveEvent = n.resolveEvent)]); __link("src/sectors.js", __m, [(n) => (sectorGeneric = n.sectorGeneric), (n) => (sectorCatalog = n.sectorCatalog), (n) => (featureByName = n.featureByName), (n) => (sectorQuote = n.sectorQuote), (n) => (launchCopy = n.launchCopy), (n) => (sectorWord = n.sectorWord)]); __link("src/endgame.js", __m, [(n) => (endRun = n.endRun), (n) => (obituary = n.obituary)]); __link("src/deals.js", __m, [(n) => (initDeals = n.initDeals), (n) => (newDeal = n.newDeal), (n) => (dealsView = n.dealsView), (n) => (findDeal = n.findDeal), (n) => (workDeal = n.workDeal), (n) => (dealCmd = n.dealCmd), (n) => (receiveDeal = n.receiveDeal), (n) => (dealsWeekly = n.dealsWeekly), (n) => (dealMax = n.dealMax), (n) => (myDeals = n.myDeals), (n) => (ownerOf = n.ownerOf)]); __link("src/exec.js", __m, [(n) => (execWeekly = n.execWeekly), (n) => (execCmd = n.execCmd), (n) => (execLine = n.execLine)]); __link("src/render.js", __m, [(n) => (status = n.status), (n) => (dash = n.dash), (n) => (eventBlock = n.eventBlock), (n) => (tip = n.tip), (n) => (actionsList = n.actionsList), (n) => (roadmapView = n.roadmapView), (n) => (financeView = n.financeView), (n) => (rivalsView = n.rivalsView), (n) => (goalsView = n.goalsView), (n) => (helpText = n.helpText), (n) => (legacyView = n.legacyView), (n) => (newGameMenu = n.newGameMenu), (n) => (milestoneProgress = n.milestoneProgress), (n) => (whyView = n.whyView)]); __link("src/market.js", __m, [(n) => (initMarket = n.initMarket), (n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segBonus = n.segBonus), (n) => (wantPts = n.wantPts), (n) => (targetBonus = n.targetBonus), (n) => (chanMult = n.chanMult), (n) => (marketWeekly = n.marketWeekly), (n) => (findSeg = n.findSeg), (n) => (sePct = n.sePct), (n) => (segRead = n.segRead), (n) => (setTarget = n.setTarget), (n) => (segmentsView = n.segmentsView), (n) => (lossReasons = n.lossReasons), (n) => (expView = n.expView), (n) => (expStart = n.expStart), (n) => (expWeekly = n.expWeekly), (n) => (inboxAdd = n.inboxAdd), (n) => (inboxWeekly = n.inboxWeekly), (n) => (inboxView = n.inboxView), (n) => (inboxDo = n.inboxDo), (n) => (okrWeekly = n.okrWeekly), (n) => (CHAN = n.CHAN)]); __link("src/endgame.js", __m, [(n) => (milestoneLP = n.milestoneLP), (n) => (mLP = n.mLP)]); __link("src/acts.js", __m, [(n) => (actsWeekly = n.actsWeekly), (n) => (setMotion = n.setMotion), (n) => (ladderView = n.ladderView)]); __link("src/arcs.js", __m, [(n) => (arcsWeekly = n.arcsWeekly)]); __link("src/mech.js", __m, [(n) => (mechInit = n.mechInit), (n) => (mechWeekly = n.mechWeekly), (n) => (mechCmd = n.mechCmd), (n) => (mechIntro = n.mechIntro)]); __link("src/leak.js", __m, [(n) => (leakWeekly = n.leakWeekly), (n) => (leakCmd = n.leakCmd)]); __link("src/crisis.js", __m, [(n) => (crisisRivalGone = n.crisisRivalGone), (n) => (crisisWeekly = n.crisisWeekly), (n) => (crisisCmd = n.crisisCmd)]); __link("src/career.js", __m, [(n) => (pickCeoSafe = n.pickCeo), (n) => (career = n.career), (n) => (carryFounder = n.carryFounder), (n) => (careerOnEnd = n.careerOnEnd), (n) => (angelCmd = n.angelCmd), (n) => (angelWeekly = n.angelWeekly), (n) => (whatNow = n.whatNow), (n) => (backCmd = n.backCmd), (n) => (careerMail = n.careerMail), (n) => (refreshBacked = n.refreshBacked), (n) => (handoverCheck = n.handoverCheck), (n) => (doHandover = n.doHandover), (n) => (ceoDecide = n.ceoDecide), (n) => (ceoActs = n.ceoActs), (n) => (sideLine = n.sideLine), (n) => (switchIn = n.switchIn), (n) => (empireLine = n.empireLine), (n) => (careerView = n.careerView), (n) => (fund = n.fund), (n) => (findCo = n.findCo), (n) => (checkAmbitions = n.checkAmbitions), (n) => (ambitionsView = n.ambitionsView), (n) => (allLive = n.allLive), (n) => (netWorth = n.netWorth)]); // DEFAULT ALIVE — core engine: state, commands, weekly simulation.
+__def("src/engine.js", function (__m) { __exports(__m, {"VERSION": () => VERSION, "newProfile": () => newProfile, "newRun": () => newRun, "splitInput": () => splitInput, "deliver": () => deliver, "exec": () => exec, "summary": () => summary}); let SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ACHIEVEMENTS, FIRST, LAST, CO_A, CO_B, SMB_NAMES, ENT_NAMES, BIGCOS, MEDIA, ROUNDS, BETS, rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct, S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel, costs, revenueW, netBurnW, waterfall, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod, mxk, recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName, genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView, paperVal, paperTick, EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent, sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord, endRun, obituary, initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax, myDeals, ownerOf, execWeekly, execCmd, execLine, status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView, initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN, milestoneLP, mLP, actsWeekly, setMotion, ladderView, arcsWeekly, mechInit, mechWeekly, mechCmd, mechIntro, leakWeekly, leakCmd, crisisRivalGone, crisisWeekly, crisisCmd, warCmd, warView, warWeekly, pickCeoSafe, career, carryFounder, careerOnEnd, angelCmd, angelWeekly, whatNow, backCmd, careerMail, refreshBacked, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (FEATURES = n.FEATURES), (n) => (SECTOR_FEATURES = n.SECTOR_FEATURES), (n) => (ROLES = n.ROLES), (n) => (STAGES = n.STAGES), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES), (n) => (PERKS = n.PERKS), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS), (n) => (FIRST = n.FIRST), (n) => (LAST = n.LAST), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B), (n) => (SMB_NAMES = n.SMB_NAMES), (n) => (ENT_NAMES = n.ENT_NAMES), (n) => (BIGCOS = n.BIGCOS), (n) => (MEDIA = n.MEDIA), (n) => (ROUNDS = n.ROUNDS), (n) => (BETS = n.BETS)]); __link("src/util.js", __m, [(n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (rf = n.rf), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (gauss = n.gauss), (n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (parseNum = n.parseNum), (n) => (shuffle = n.shuffle), (n) => (pct = n.pct)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (news = n.news), (n) => (later = n.later), (n) => (energy = n.energy), (n) => (eff = n.eff), (n) => (xp = n.xp), (n) => (rep = n.rep), (n) => (morale = n.morale), (n) => (avgMorale = n.avgMorale), (n) => (dept = n.dept), (n) => (deptOutput = n.deptOutput), (n) => (hasExec = n.hasExec), (n) => (effFit = n.effFit), (n) => (fitF = n.fitF), (n) => (qualF = n.qualF), (n) => (priceF = n.priceF), (n) => (margin = n.margin), (n) => (tam = n.tam), (n) => (climF = n.climF), (n) => (climLabel = n.climLabel), (n) => (costs = n.costs), (n) => (revenueW = n.revenueW), (n) => (netBurnW = n.netBurnW), (n) => (waterfall = n.waterfall), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (valuation = n.valuation), (n) => (refPrice = n.refPrice), (n) => (addCash = n.addCash), (n) => (addCust = n.addCust), (n) => (unitN = n.unitN), (n) => (loseCust = n.loseCust), (n) => (losePct = n.losePct), (n) => (addLeads = n.addLeads), (n) => (recalcMrr = n.recalcMrr), (n) => (fitChange = n.fitChange), (n) => (qual = n.qual), (n) => (debt = n.debt), (n) => (brand = n.brand), (n) => (rivalPressure = n.rivalPressure), (n) => (fmtCust = n.fmtCust), (n) => (stageName = n.stageName), (n) => (dilute = n.dilute), (n) => (defaultAlive = n.defaultAlive), (n) => (gtm = n.gtm), (n) => (acqPrice = n.acqPrice), (n) => (adoptF = n.adoptF), (n) => (earlyPool = n.earlyPool), (n) => (mod = n.mod), (n) => (mxk = n.mxk)]); __link("src/team.js", __m, [(n) => (recruit = n.recruit), (n) => (interview = n.interview), (n) => (offer = n.offer), (n) => (fire = n.fire), (n) => (layoff = n.layoff), (n) => (oneOnOne = n.oneOnOne), (n) => (allHands = n.allHands), (n) => (hireBatch = n.hireBatch), (n) => (arriveHire = n.arriveHire), (n) => (teamWeekly = n.teamWeekly), (n) => (teamView = n.teamView), (n) => (candLine = n.candLine), (n) => (findPerson = n.findPerson), (n) => (personName = n.personName)]); __link("src/raise.js", __m, [(n) => (genInvestors = n.genInvestors), (n) => (openRound = n.openRound), (n) => (showRaise = n.showRaise), (n) => (pitch = n.pitch), (n) => (deck = n.deck), (n) => (accept = n.accept), (n) => (negotiate = n.negotiate), (n) => (cancelRaise = n.cancelRaise), (n) => (raiseWeekly = n.raiseWeekly), (n) => (capView = n.capView), (n) => (paperVal = n.paperVal), (n) => (paperTick = n.paperTick)]); __link("src/events.js", __m, [(n) => (EVENTS = n.EVENTS), (n) => (rollEvents = n.rollEvents), (n) => (fireEvent = n.fireEvent), (n) => (currentEvent = n.currentEvent), (n) => (resolveEvent = n.resolveEvent)]); __link("src/sectors.js", __m, [(n) => (sectorGeneric = n.sectorGeneric), (n) => (sectorCatalog = n.sectorCatalog), (n) => (featureByName = n.featureByName), (n) => (sectorQuote = n.sectorQuote), (n) => (launchCopy = n.launchCopy), (n) => (sectorWord = n.sectorWord)]); __link("src/endgame.js", __m, [(n) => (endRun = n.endRun), (n) => (obituary = n.obituary)]); __link("src/deals.js", __m, [(n) => (initDeals = n.initDeals), (n) => (newDeal = n.newDeal), (n) => (dealsView = n.dealsView), (n) => (findDeal = n.findDeal), (n) => (workDeal = n.workDeal), (n) => (dealCmd = n.dealCmd), (n) => (receiveDeal = n.receiveDeal), (n) => (dealsWeekly = n.dealsWeekly), (n) => (dealMax = n.dealMax), (n) => (myDeals = n.myDeals), (n) => (ownerOf = n.ownerOf)]); __link("src/exec.js", __m, [(n) => (execWeekly = n.execWeekly), (n) => (execCmd = n.execCmd), (n) => (execLine = n.execLine)]); __link("src/render.js", __m, [(n) => (status = n.status), (n) => (dash = n.dash), (n) => (eventBlock = n.eventBlock), (n) => (tip = n.tip), (n) => (actionsList = n.actionsList), (n) => (roadmapView = n.roadmapView), (n) => (financeView = n.financeView), (n) => (rivalsView = n.rivalsView), (n) => (goalsView = n.goalsView), (n) => (helpText = n.helpText), (n) => (legacyView = n.legacyView), (n) => (newGameMenu = n.newGameMenu), (n) => (milestoneProgress = n.milestoneProgress), (n) => (whyView = n.whyView)]); __link("src/market.js", __m, [(n) => (initMarket = n.initMarket), (n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segBonus = n.segBonus), (n) => (wantPts = n.wantPts), (n) => (targetBonus = n.targetBonus), (n) => (chanMult = n.chanMult), (n) => (marketWeekly = n.marketWeekly), (n) => (findSeg = n.findSeg), (n) => (sePct = n.sePct), (n) => (segRead = n.segRead), (n) => (setTarget = n.setTarget), (n) => (segmentsView = n.segmentsView), (n) => (lossReasons = n.lossReasons), (n) => (expView = n.expView), (n) => (expStart = n.expStart), (n) => (expWeekly = n.expWeekly), (n) => (inboxAdd = n.inboxAdd), (n) => (inboxWeekly = n.inboxWeekly), (n) => (inboxView = n.inboxView), (n) => (inboxDo = n.inboxDo), (n) => (okrWeekly = n.okrWeekly), (n) => (CHAN = n.CHAN)]); __link("src/endgame.js", __m, [(n) => (milestoneLP = n.milestoneLP), (n) => (mLP = n.mLP)]); __link("src/acts.js", __m, [(n) => (actsWeekly = n.actsWeekly), (n) => (setMotion = n.setMotion), (n) => (ladderView = n.ladderView)]); __link("src/arcs.js", __m, [(n) => (arcsWeekly = n.arcsWeekly)]); __link("src/mech.js", __m, [(n) => (mechInit = n.mechInit), (n) => (mechWeekly = n.mechWeekly), (n) => (mechCmd = n.mechCmd), (n) => (mechIntro = n.mechIntro)]); __link("src/leak.js", __m, [(n) => (leakWeekly = n.leakWeekly), (n) => (leakCmd = n.leakCmd)]); __link("src/crisis.js", __m, [(n) => (crisisRivalGone = n.crisisRivalGone), (n) => (crisisWeekly = n.crisisWeekly), (n) => (crisisCmd = n.crisisCmd)]); __link("src/war.js", __m, [(n) => (warCmd = n.warCmd), (n) => (warView = n.warView), (n) => (warWeekly = n.warWeekly)]); __link("src/career.js", __m, [(n) => (pickCeoSafe = n.pickCeo), (n) => (career = n.career), (n) => (carryFounder = n.carryFounder), (n) => (careerOnEnd = n.careerOnEnd), (n) => (angelCmd = n.angelCmd), (n) => (angelWeekly = n.angelWeekly), (n) => (whatNow = n.whatNow), (n) => (backCmd = n.backCmd), (n) => (careerMail = n.careerMail), (n) => (refreshBacked = n.refreshBacked), (n) => (handoverCheck = n.handoverCheck), (n) => (doHandover = n.doHandover), (n) => (ceoDecide = n.ceoDecide), (n) => (ceoActs = n.ceoActs), (n) => (sideLine = n.sideLine), (n) => (switchIn = n.switchIn), (n) => (empireLine = n.empireLine), (n) => (careerView = n.careerView), (n) => (fund = n.fund), (n) => (findCo = n.findCo), (n) => (checkAmbitions = n.checkAmbitions), (n) => (ambitionsView = n.ambitionsView), (n) => (allLive = n.allLive), (n) => (netWorth = n.netWorth)]); // DEFAULT ALIVE — core engine: state, commands, weekly simulation.
 // Pure: exec(P, input, world) mutates P = { profile, G } and returns text.
+
 
 
 
@@ -10902,10 +11031,12 @@ function worldTick(G, world) {
     if (!r.alive) continue;
     // success attracts competition: the more revenue you prove is there, the harder the best-funded rivals come for it
     const heat = G.b.mrr > 20000 ? clamp(Math.log10(G.b.mrr / 20000) * 0.75, 0, 1.4) * (r.str >= rivalPressure(G) - 12 ? 1 : 0.4) : 0;
-    r.str = clamp(r.str + rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5) + heat, 5, 97);
+    const up = rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5) + heat;
+    // the last points are the hard ones: above 78 a rival's gains shrink, and they slip back a little every week nobody is watching
+    r.str = clamp(r.str + (up > 0 && r.str > 78 ? up * clamp(1 - (r.str - 78) / 16, 0.12, 1) : up) - (r.str > 88 ? 0.12 : 0), 5, 97);
     if (r.str - G.p.quality >= 8 && (G.flags.outshipAt || -99) < G.week - 20 && G.p.launched && G.b.mrr > 20000) {
       G.flags.outshipAt = G.week;
-      story(G, `⚔ ${r.name} has caught up — and passed you. Their product (strength ${Math.round(r.str)}) now beats yours on quality (${Math.round(G.p.quality)}): prospects notice in every bake-off, and your win rate is sliding. ('rivals', 'build polish'${G.co.stage >= 3 ? `, 'acquire'` : ''})`);
+      story(G, `⚔ ${r.name} has caught up — and passed you. Their product (strength ${Math.round(r.str)}) now beats yours on quality (${Math.round(G.p.quality)}): prospects notice in every bake-off, and your win rate is sliding. ('rivals', 'build polish'${G.b.mrr >= 60000 || G.co.stage >= 3 ? `, 'rival' for what else you can do about it` : ''}${G.co.stage >= 3 ? `, 'acquire'` : ''})`);
     }
     if (r.owned) {
       if (chance(G, 0.012)) story(G, `📰 ${r.owned} ${pick(G, [`bundles ${r.name} into its suite for free. Procurement teams love free.`, `puts ${r.name} on every one of its sales reps' price lists.`, `reorganizes; half of ${r.name}'s founding team quietly leaves.`])}`), (r.str = clamp(r.str + ri(G, -5, 6), 5, 97));
@@ -11287,6 +11418,7 @@ function endWeek(G, world) {
     arcsWeekly(G);
     leakWeekly(G);
     crisisWeekly(G);
+    warWeekly(G);
     if (G.p.launched && G.p.backlog.filter((x) => !x.bet).length < 6 && chance(G, clamp(0.1 + dept(G, 'support').length * 0.04 + dept(G, 'sales').length * 0.02 + (W.support ? 0.3 : 0) + (G.cof ? 0.04 : 0), 0, 0.5))) {
       const f = addIdea(G);
       f.known = 1;
@@ -11488,7 +11620,7 @@ function runCmd0(P, line, world) {
     return G.evq.length ? 'stop' : undefined;
   }
 
-  const blocked = G.evq.length > 0 && !INFO.has(cmd) && !(cmd === 'raise' && !args.length);
+  const blocked = G.evq.length > 0 && !INFO.has(cmd) && !(cmd === 'raise' && !args.length) && !(cmd === 'rival' && !args.length);
   if (blocked) {
     say(G, `A decision is waiting — deal with it first:`);
     eventBlock(G).forEach((l) => say(G, l));
@@ -11703,7 +11835,10 @@ function runCmd0(P, line, world) {
       say(G, 'CAP TABLE:');
       return capView(G).forEach((l) => say(G, l));
     case 'rivals':
-      return rivalsView(G).forEach((l) => say(G, l));
+    case 'rival':
+      if (cmd === 'rival' && args.length && warCmd(G, args)) return;
+      rivalsView(G).forEach((l) => say(G, l));
+      return warView(G).forEach((l) => say(G, l));
     case 'goals':
       return goalsView(G).forEach((l) => say(G, l));
     case 'log':
@@ -12469,7 +12604,7 @@ function summary(P) {
 });
 
 // ── src/view.js ──
-__def("src/view.js", function (__m) { __exports(__m, {"ENERGY_COST": () => ENERGY_COST, "REST_GAIN": () => REST_GAIN, "energyDelta": () => energyDelta, "vitals": () => vitals, "focusActions": () => focusActions, "recruitRoles": () => recruitRoles, "teamRows": () => teamRows, "candRows": () => candRows, "teamOptions": () => teamOptions, "roadmapModel": () => roadmapModel, "moneyModel": () => moneyModel, "raiseModel": () => raiseModel, "marketModel": () => marketModel, "growthModel": () => growthModel, "dealsModel": () => dealsModel, "inboxModel": () => inboxModel, "goalsModel": () => goalsModel, "rivalsModel": () => rivalsModel, "startOptions": () => startOptions, "perkRows": () => perkRows}); let SECTORS, BACKGROUNDS, ROLES, TRAITS, ROUNDS, INV_QUIRKS, PERKS, MEDIA, MILESTONES, SIDE_MILESTONES, clamp, money, S, costs, netBurnW, personalBurnW, selfFunded, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, stageName, fmtCust, ownership, hasExec, margin, rivalPressure, nextMilestone, milestoneProgress, pendingList, fitLabel, agendaLine, actName, planLine, resLine, availableRounds, traction, fairPost, core, mkt, rse, mechLine, leakLine, crisisLine, ownerOf; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (ROLES = n.ROLES), (n) => (TRAITS = n.TRAITS), (n) => (ROUNDS = n.ROUNDS), (n) => (INV_QUIRKS = n.INV_QUIRKS), (n) => (PERKS = n.PERKS), (n) => (MEDIA = n.MEDIA), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES)]); __link("src/util.js", __m, [(n) => (clamp = n.clamp), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (costs = n.costs), (n) => (netBurnW = n.netBurnW), (n) => (personalBurnW = n.personalBurnW), (n) => (selfFunded = n.selfFunded), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (defaultAlive = n.defaultAlive), (n) => (valuation = n.valuation), (n) => (avgMorale = n.avgMorale), (n) => (climLabel = n.climLabel), (n) => (stageName = n.stageName), (n) => (fmtCust = n.fmtCust), (n) => (ownership = n.ownership), (n) => (hasExec = n.hasExec), (n) => (margin = n.margin), (n) => (rivalPressure = n.rivalPressure)]); __link("src/render.js", __m, [(n) => (nextMilestone = n.nextMilestone), (n) => (milestoneProgress = n.milestoneProgress), (n) => (pendingList = n.pendingList), (n) => (fitLabel = n.fitLabel), (n) => (agendaLine = n.agendaLine)]); __link("src/acts.js", __m, [(n) => (actName = n.actName), (n) => (planLine = n.planLine), (n) => (resLine = n.resLine)]); __link("src/raise.js", __m, [(n) => (availableRounds = n.availableRounds), (n) => (traction = n.traction), (n) => (fairPost = n.fairPost)]); __link("src/core.js", __m, [(n) => (core = n)]); __link("src/market.js", __m, [(n) => (mkt = n)]); __link("src/raise.js", __m, [(n) => (rse = n)]); __link("src/mech.js", __m, [(n) => (mechLine = n.mechLine)]); __link("src/leak.js", __m, [(n) => (leakLine = n.leakLine)]); __link("src/crisis.js", __m, [(n) => (crisisLine = n.crisisLine)]); __link("src/deals.js", __m, [(n) => (ownerOf = n.ownerOf)]); // Structured view models for graphical clients (pure, no DOM, no I/O).
+__def("src/view.js", function (__m) { __exports(__m, {"ENERGY_COST": () => ENERGY_COST, "REST_GAIN": () => REST_GAIN, "energyDelta": () => energyDelta, "vitals": () => vitals, "focusActions": () => focusActions, "recruitRoles": () => recruitRoles, "teamRows": () => teamRows, "candRows": () => candRows, "teamOptions": () => teamOptions, "roadmapModel": () => roadmapModel, "moneyModel": () => moneyModel, "raiseModel": () => raiseModel, "marketModel": () => marketModel, "growthModel": () => growthModel, "dealsModel": () => dealsModel, "inboxModel": () => inboxModel, "goalsModel": () => goalsModel, "rivalsModel": () => rivalsModel, "startOptions": () => startOptions, "perkRows": () => perkRows}); let SECTORS, BACKGROUNDS, ROLES, TRAITS, ROUNDS, INV_QUIRKS, PERKS, MEDIA, MILESTONES, SIDE_MILESTONES, clamp, money, S, costs, netBurnW, personalBurnW, selfFunded, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, stageName, fmtCust, ownership, hasExec, margin, rivalPressure, nextMilestone, milestoneProgress, pendingList, fitLabel, agendaLine, actName, planLine, resLine, availableRounds, traction, fairPost, core, mkt, rse, mechLine, leakLine, crisisLine, warOpen, warView, ownerOf; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (ROLES = n.ROLES), (n) => (TRAITS = n.TRAITS), (n) => (ROUNDS = n.ROUNDS), (n) => (INV_QUIRKS = n.INV_QUIRKS), (n) => (PERKS = n.PERKS), (n) => (MEDIA = n.MEDIA), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES)]); __link("src/util.js", __m, [(n) => (clamp = n.clamp), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (costs = n.costs), (n) => (netBurnW = n.netBurnW), (n) => (personalBurnW = n.personalBurnW), (n) => (selfFunded = n.selfFunded), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (defaultAlive = n.defaultAlive), (n) => (valuation = n.valuation), (n) => (avgMorale = n.avgMorale), (n) => (climLabel = n.climLabel), (n) => (stageName = n.stageName), (n) => (fmtCust = n.fmtCust), (n) => (ownership = n.ownership), (n) => (hasExec = n.hasExec), (n) => (margin = n.margin), (n) => (rivalPressure = n.rivalPressure)]); __link("src/render.js", __m, [(n) => (nextMilestone = n.nextMilestone), (n) => (milestoneProgress = n.milestoneProgress), (n) => (pendingList = n.pendingList), (n) => (fitLabel = n.fitLabel), (n) => (agendaLine = n.agendaLine)]); __link("src/acts.js", __m, [(n) => (actName = n.actName), (n) => (planLine = n.planLine), (n) => (resLine = n.resLine)]); __link("src/raise.js", __m, [(n) => (availableRounds = n.availableRounds), (n) => (traction = n.traction), (n) => (fairPost = n.fairPost)]); __link("src/core.js", __m, [(n) => (core = n)]); __link("src/market.js", __m, [(n) => (mkt = n)]); __link("src/raise.js", __m, [(n) => (rse = n)]); __link("src/mech.js", __m, [(n) => (mechLine = n.mechLine)]); __link("src/leak.js", __m, [(n) => (leakLine = n.leakLine)]); __link("src/crisis.js", __m, [(n) => (crisisLine = n.crisisLine)]); __link("src/war.js", __m, [(n) => (warOpen = n.warOpen), (n) => (warView = n.warView)]); __link("src/deals.js", __m, [(n) => (ownerOf = n.ownerOf)]); // Structured view models for graphical clients (pure, no DOM, no I/O).
 // Everything here is read-only and derived from G through the same helpers the
 // text views in render.js use. Nothing in this file changes game rules.
 //
@@ -12488,6 +12623,7 @@ __def("src/view.js", function (__m) { __exports(__m, {"ENERGY_COST": () => ENERG
 
 // Newer engine modules are read through their namespace and every use is
 // guarded, so a renamed helper degrades one widget instead of the whole client.
+
 
 
 
@@ -12892,6 +13028,7 @@ function rivalsModel(G) {
     sector: S(G).name, quality: Math.round(G.p.quality), climate: climLabel(G),
     behind: top > G.p.quality,
     canAcquire: G.co.stage >= 3, // M&A opens at Series A
+    war: warOpen(G) ? warView(G) : null, // the three counter-moves, with today's prices and odds
     rivals: G.rivals.map((r) => ({
       name: r.name, founder: r.founder, alive: r.alive, fate: r.fate || '',
       strength: Math.round(r.str), ahead: r.alive && r.str > G.p.quality, funding: r.funding, note: r.note || '',
@@ -14177,6 +14314,20 @@ function panelRivals() {
       h('p', { class: 'note' }, 'The tick on each bar marks your own product quality.'),
       m.canAcquire && !pendingEvent() ? term(view('acquire'), 'term-note') : null,
     ),
+    m.war
+      ? section(
+          'The war room',
+          'three ways to go after your strongest rival',
+          term(m.war.join('\n'), 'term-note'),
+          h(
+            'div',
+            { class: 'row-act' },
+            cmdBtn('poach their engineer', 'rival poach confirm', { ...P_BTN, confirm: 'make the offer?', title: 'A signing bonus if they come; the odds are listed above' }),
+            cmdBtn('switching programme', 'rival switch confirm', { ...P_BTN, confirm: 'pay for the migration team?', title: 'Six weeks of customers moving over; the price is listed above' }),
+            cmdBtn('publish a benchmark', 'rival compare confirm', { ...P_BTN, confirm: 'publish it?', title: 'Works only if your product holds up; see above' }),
+          ),
+        )
+      : null,
   ];
 }
 

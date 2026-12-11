@@ -1247,6 +1247,20 @@ function panelRivals() {
       h('p', { class: 'note' }, 'The tick on each bar marks your own product quality.'),
       m.canAcquire && !pendingEvent() ? term(view('acquire'), 'term-note') : null,
     ),
+    m.war
+      ? section(
+          'The war room',
+          'three ways to go after your strongest rival',
+          term(m.war.join('\n'), 'term-note'),
+          h(
+            'div',
+            { class: 'row-act' },
+            cmdBtn('poach their engineer', 'rival poach confirm', { ...P_BTN, confirm: 'make the offer?', title: 'A signing bonus if they come; the odds are listed above' }),
+            cmdBtn('switching programme', 'rival switch confirm', { ...P_BTN, confirm: 'pay for the migration team?', title: 'Six weeks of customers moving over; the price is listed above' }),
+            cmdBtn('publish a benchmark', 'rival compare confirm', { ...P_BTN, confirm: 'publish it?', title: 'Works only if your product holds up; see above' }),
+          ),
+        )
+      : null,
   ];
 }
 

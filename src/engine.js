@@ -21,6 +21,7 @@ import { arcsWeekly } from './arcs.js';
 import { mechInit, mechWeekly, mechCmd, mechIntro } from './mech.js';
 import { leakWeekly, leakCmd } from './leak.js';
 import { crisisRivalGone, crisisWeekly, crisisCmd } from './crisis.js';
+import { warCmd, warView, warWeekly } from './war.js';
 import { pickCeo as pickCeoSafe, career, carryFounder, careerOnEnd, angelCmd, angelWeekly, whatNow, backCmd, careerMail, refreshBacked, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth } from './career.js';
 
 export const VERSION = 2;
@@ -666,10 +667,12 @@ function worldTick(G, world) {
     if (!r.alive) continue;
     // success attracts competition: the more revenue you prove is there, the harder the best-funded rivals come for it
     const heat = G.b.mrr > 20000 ? clamp(Math.log10(G.b.mrr / 20000) * 0.75, 0, 1.4) * (r.str >= rivalPressure(G) - 12 ? 1 : 0.4) : 0;
-    r.str = clamp(r.str + rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5) + heat, 5, 97);
+    const up = rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5) + heat;
+    // the last points are the hard ones: above 78 a rival's gains shrink, and they slip back a little every week nobody is watching
+    r.str = clamp(r.str + (up > 0 && r.str > 78 ? up * clamp(1 - (r.str - 78) / 16, 0.12, 1) : up) - (r.str > 88 ? 0.12 : 0), 5, 97);
     if (r.str - G.p.quality >= 8 && (G.flags.outshipAt || -99) < G.week - 20 && G.p.launched && G.b.mrr > 20000) {
       G.flags.outshipAt = G.week;
-      story(G, `⚔ ${r.name} has caught up — and passed you. Their product (strength ${Math.round(r.str)}) now beats yours on quality (${Math.round(G.p.quality)}): prospects notice in every bake-off, and your win rate is sliding. ('rivals', 'build polish'${G.co.stage >= 3 ? `, 'acquire'` : ''})`);
+      story(G, `⚔ ${r.name} has caught up — and passed you. Their product (strength ${Math.round(r.str)}) now beats yours on quality (${Math.round(G.p.quality)}): prospects notice in every bake-off, and your win rate is sliding. ('rivals', 'build polish'${G.b.mrr >= 60000 || G.co.stage >= 3 ? `, 'rival' for what else you can do about it` : ''}${G.co.stage >= 3 ? `, 'acquire'` : ''})`);
     }
     if (r.owned) {
       if (chance(G, 0.012)) story(G, `📰 ${r.owned} ${pick(G, [`bundles ${r.name} into its suite for free. Procurement teams love free.`, `puts ${r.name} on every one of its sales reps' price lists.`, `reorganizes; half of ${r.name}'s founding team quietly leaves.`])}`), (r.str = clamp(r.str + ri(G, -5, 6), 5, 97));
@@ -1051,6 +1054,7 @@ function endWeek(G, world) {
     arcsWeekly(G);
     leakWeekly(G);
     crisisWeekly(G);
+    warWeekly(G);
     if (G.p.launched && G.p.backlog.filter((x) => !x.bet).length < 6 && chance(G, clamp(0.1 + dept(G, 'support').length * 0.04 + dept(G, 'sales').length * 0.02 + (W.support ? 0.3 : 0) + (G.cof ? 0.04 : 0), 0, 0.5))) {
       const f = addIdea(G);
       f.known = 1;
@@ -1252,7 +1256,7 @@ function runCmd0(P, line, world) {
     return G.evq.length ? 'stop' : undefined;
   }
 
-  const blocked = G.evq.length > 0 && !INFO.has(cmd) && !(cmd === 'raise' && !args.length);
+  const blocked = G.evq.length > 0 && !INFO.has(cmd) && !(cmd === 'raise' && !args.length) && !(cmd === 'rival' && !args.length);
   if (blocked) {
     say(G, `A decision is waiting — deal with it first:`);
     eventBlock(G).forEach((l) => say(G, l));
@@ -1467,7 +1471,10 @@ function runCmd0(P, line, world) {
       say(G, 'CAP TABLE:');
       return capView(G).forEach((l) => say(G, l));
     case 'rivals':
-      return rivalsView(G).forEach((l) => say(G, l));
+    case 'rival':
+      if (cmd === 'rival' && args.length && warCmd(G, args)) return;
+      rivalsView(G).forEach((l) => say(G, l));
+      return warView(G).forEach((l) => say(G, l));
     case 'goals':
       return goalsView(G).forEach((l) => say(G, l));
     case 'log':

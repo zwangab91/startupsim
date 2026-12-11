@@ -372,7 +372,7 @@ export function actionsList(G) {
   L('talk [segment#]', `customer interviews: PMF read per segment, must-haves, demand (product ${G.f.skills.product})`);
   if (G.p.launched) {
     L('sell', `work leads / cold outreach yourself — also surfaces named deals (sales ${G.f.skills.sales})`);
-    L('work <#>', `move a named deal forward: demo → proposal → close ('deals' lists them)`);
+    L('work <#>', `move a named deal on YOUR desk forward: demo → proposal → close. Salespeople carry their own deals and only ask you into the big closing meetings ('deals' shows who has what)`);
     L('market', 'content, launches, community → brand & leads');
     L('support', 'handle tickets yourself: cuts churn, surfaces insight');
     if (G.crx && (G.crx.on || G.crx.wall)) L('crisis [move]', `🔥 what is on fire, what it costs each week, what ends it ('reorg' once the org has the executives)`);
@@ -398,7 +398,7 @@ export function actionsList(G) {
   L('rest', 'recover energy (unspent focus also rests you a little)');
   out.push(`FREE DECISIONS (no focus):`);
   L('segments / target <#>', 'who is it for? pick (or expand) your target customer segment');
-  if (G.p.launched) L('deal <#> discount|promise|drop|refer <founder>', 'terms on a named deal: cut the price, promise a feature, walk away, or hand it to another player');
+  if (G.p.launched) L('deal <#> discount|promise|drop|take|give|refer <founder>', 'terms on a named deal: cut the price, promise a feature, walk away, take it from a rep or give it to one, or hand it to another player');
   if (G.p.launched) {
     L('roadmap / build <#>', "choose what engineering builds · 'build refactor' · 'build polish'");
     L('price <$> [new|all]', `monthly price (now ${money(G.b.price)}); a raise can be for new customers only or for everyone${G.b.gf ? ` · 'price migrate' moves the ${Math.round(G.b.gf.f * 100)}% still on ${money(G.b.gf.price)}` : ''}`);
@@ -418,6 +418,7 @@ export function actionsList(G) {
   if (G.p.launched || G.week > 8) L('pivot', 'change direction: re-roll product-market fit, lose most customers');
   if (G.p.launched) L('partner <founder>', "propose co-marketing with another player's company");
   if (G.b.mrr >= 15000) L('banker', 'explore selling the company (an exit on your terms)');
+  if (G.p.launched && (G.b.mrr >= 60000 || G.co.stage >= 3)) L('rival poach|switch|compare', "go after your strongest rival: take their best engineer, run a switching programme, or publish a benchmark ('rival' shows prices and odds)");
   if (G.co.stage >= 3) L('acquire <rival>', 'buy a competitor: customers + engineers, integration pain');
   if (G.co.stage >= 5) L('ipo', 'start the IPO process (needs $80M ARR + a CFO)');
   if (G.p.launched && (G.cof || G.team.length >= 3)) L('handover', 'give the company to a CEO: it keeps running, you keep your shares, and you are free to found another');
@@ -490,7 +491,7 @@ export function rivalsView(G) {
     else out.push(`  ${r.name} (founder: ${r.founder}) — product strength ${Math.round(r.str)}${r.str > G.p.quality ? ' ▲ ahead of you' : ''} · raised ${money(r.funding)} · ${r.note || 'quiet lately'}`);
   }
   const top = rivalPressure(G);
-  if (top > G.p.quality) out.push(`  ⚠ A rival's product is stronger than yours — it drags your conversion and retention. Raise quality ('build polish', designers, craft mode).`);
+  if (top > G.p.quality) out.push(`  ⚠ A rival's product is stronger than yours — it drags your conversion and retention. Raise quality ('build polish', designers, craft mode)${G.p.launched && (G.b.mrr >= 60000 || G.co.stage >= 3) ? ', or go after them directly (below)' : ''}.`);
   return out;
 }
 

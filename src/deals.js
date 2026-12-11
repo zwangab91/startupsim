@@ -241,8 +241,9 @@ export function winOdds(G, d, founder) {
   p -= clamp((rivalPressure(G) - G.p.quality) / 150, -0.05, 0.2);
   p -= clamp(Math.log10(Math.max(1, G.b.mrr) / 20000), 0, 2) * 0.06;
   if (d.disc) p += 0.1;
-  if (founder) p += 0.07;
-  else if (hasExec(G, 'vpsales')) p += 0.04;
+  // a starred account is one whose buyer wants to look the founder in the eye: it matters who is in the room
+  if (founder) p += d.star ? 0.14 : 0.07;
+  else p += (hasExec(G, 'vpsales') ? 0.04 : 0) - (d.star ? 0.1 : 0);
   p -= Math.max(0, owed(G) - (d.prom ? 1 : 0)) * 0.03;
   return clamp(p, 0.12, 0.85);
 }

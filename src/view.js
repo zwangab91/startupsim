@@ -23,6 +23,7 @@ import * as rse from './raise.js';
 import { mechLine } from './mech.js';
 import { leakLine } from './leak.js';
 import { crisisLine } from './crisis.js';
+import { warOpen, warView } from './war.js';
 import { ownerOf } from './deals.js';
 
 const sePct = (fit) => (mkt.sePct ? mkt.sePct(fit) : Math.round(clamp(fit * 0.6, 0, 100)));
@@ -421,6 +422,7 @@ export function rivalsModel(G) {
     sector: S(G).name, quality: Math.round(G.p.quality), climate: climLabel(G),
     behind: top > G.p.quality,
     canAcquire: G.co.stage >= 3, // M&A opens at Series A
+    war: warOpen(G) ? warView(G) : null, // the three counter-moves, with today's prices and odds
     rivals: G.rivals.map((r) => ({
       name: r.name, founder: r.founder, alive: r.alive, fate: r.fate || '',
       strength: Math.round(r.str), ahead: r.alive && r.str > G.p.quality, funding: r.funding, note: r.note || '',
