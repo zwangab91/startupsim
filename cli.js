@@ -170,15 +170,18 @@ function mulberry(a) {
 function sharedClimate() {
   if (!TICK) return undefined;
   let c = readJson(F.clock, null);
-  if (!c) c = { epoch: Date.now(), seed: (Math.random() * 2 ** 31) | 0, w: 0, v: 0.05 };
+  if (!c) {
+    c = { epoch: Date.now(), seed: (Math.random() * 2 ** 31) | 0, w: 0, v: 0.05 };
+    writeJson(F.clock, c);
+  }
   const ww = Math.floor((Date.now() - c.epoch) / TICK);
   if (ww > c.w) {
     let v = c.v;
     for (let w = c.w + 1; w <= ww; w++) {
       const r = mulberry(c.seed + w * 7919);
       const g = Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
-      v = Math.max(-1, Math.min(1, v + g * 0.045 - v * 0.012));
-      if (r() < 0.012 && ww - w < 3) {
+      v = Math.max(-1, Math.min(1, v + g * 0.06 - v * 0.015));
+      if (r() < 0.02 && ww - w < 3) {
         const down = r() < 0.55;
         v = Math.max(-1, Math.min(1, v + (down ? -(0.4 + r() * 0.3) : 0.3 + r() * 0.3)));
         append(F.feed, { kind: 'news', p: '', t: Date.now(), text: down ? '📉 MARKETS: a famous unicorn implodes and VCs freeze. Funding just got harder for everyone.' : '📈 MARKETS: a blockbuster IPO reopens the window. Term sheets are flying again.' });
