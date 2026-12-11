@@ -1,0 +1,126 @@
+// The middle of the game: systems that unlock as the company grows, so the months
+// between launch and scale keep changing what a week looks like.
+import { EVENTS } from './events.js';
+import { pick, chance, clamp, money, bar } from './util.js';
+import { S, say, story, news, addCash, addCust, losePct, recalcMrr, fitChange, brand, morale, fmtCust, MOTION } from './core.js';
+import { primary } from './market.js';
+
+const MOTION_TEXT = {
+  sales: 'SALES-LED — people sell it. Your selling and your reps close 30% more, named deals come 50% more often and 30% bigger; self-serve signups −20%, word of mouth −10%.',
+  product: 'PRODUCT-LED — the product sells itself. Self-serve signups +40%, word of mouth +30%; your own selling −15%, named deals come 40% less often.',
+  community: 'COMMUNITY-LED — content and audience. Marketing brings 45% more leads and your brand stops fading as fast; self-serve +10%; your own selling −5%.',
+};
+export const motionName = (G) => (G.gtm ? { sales: 'sales-led', product: 'product-led', community: 'community-led' }[G.gtm] : null);
+export const motionLine = (G) => (G.gtm ? MOTION_TEXT[G.gtm] : null);
+export function setMotion(G, k, first) {
+  if (!MOTION[k]) return say(G, `motion sales | product | community — currently ${motionName(G) || 'none (unlocks at $3k MRR)'}.`);
+  if (G.gtm === k) return say(G, `You're already ${motionName(G)}.`);
+  if (!first) {
+    if (!G.gtm) return say(G, `A go-to-market motion is a decision for a company with some revenue. It comes up at $3k MRR.`);
+    if ((G.flags.motionCd || 0) > G.week) return say(G, `You changed motion ${26 - (G.flags.motionCd - G.week)} weeks ago. Another turn now would break the team — wait ${G.flags.motionCd - G.week}w.`);
+    G.b.leads *= 0.5;
+    morale(G, -6);
+    G.flags.distracted = G.week + 4;
+  }
+  G.gtm = k;
+  G.flags.motionCd = G.week + 26;
+  say(G, `🧭 ${G.co.name} is now ${MOTION_TEXT[k]}${first ? '' : ' The switch costs you: half the pipeline no longer fits, the team grumbles, and building runs at half speed for a month.'}`);
+}
+
+EVENTS.motion = {
+  id: 'motion', w: 0, force: true, once: true, cd: 999,
+  when: (G) => G.p.launched && !G.gtm && G.b.mrr >= 3000,
+  title: 'How Do We Sell This?',
+  text: (G) => `${money(G.b.mrr)} MRR — and every customer so far arrived a different way: a cold email, a forum post, a friend of a friend. That stops scaling about now. Pick ONE go-to-market motion and build the company around it. ('motion <name>' changes it later, at the cost of a painful month.)`,
+  choices: [
+    { l: 'Sales-led: you and your reps close +30%, named deals +50% and bigger. Self-serve −20%.', r: (G) => (setMotion(G, 'sales', true), `Quota, pipeline reviews, a CRM nobody updates. You are a sales company now.`) },
+    { l: 'Product-led: self-serve +40%, word of mouth +30%. Your selling −15%, far fewer big deals.', r: (G) => (setMotion(G, 'product', true), `Signup, aha-moment, upgrade prompt. The product is the salesperson now.`) },
+    { l: 'Community-led: marketing +45% leads, brand compounds. Your selling −5%.', r: (G) => (setMotion(G, 'community', true), `A newsletter, a forum, a point of view. People will know your name before they know your price.`) },
+  ],
+};
+
+EVENTS.plans = {
+  id: 'plans', w: 0, force: true, once: true, cd: 999,
+  when: (G) => G.p.launched && !G.flags.plans && G.b.mrr >= 8000,
+  title: 'The Pricing Page',
+  text: (G) => `Your biggest customers keep asking for an annual contract, your smallest keep asking for a cheaper plan, and your pricing page is still one number you made up in week ${G.p.launchWeek || 12}. Time to decide how ${G.co.name} charges.`,
+  choices: [
+    { l: 'Annual contracts, two months free: cash up front and stickier customers — at a discount.', r: (G) => { G.flags.plans = 'annual'; const c = Math.round(G.b.mrr * 2); addCash(G, c); G.m.churn = Math.max(0.55, G.m.churn * 0.86); G.b.ref *= 0.95; recalcMrr(G); return `A third of your customers prepay for the year: ${money(c)} lands in the bank this week, and people who paid for twelve months don't cancel in month three (churn −14%). The discount shaves what an account is worth (−5%).`; } },
+    { l: 'Good / better / best tiers: more revenue per account, a more confusing page.', r: (G) => { G.flags.plans = 'tiers'; G.b.ref = Math.min(3.5, G.b.ref * 1.14); G.m.conv *= 0.95; G.flags.focusPenalty = 1; recalcMrr(G); return `Three columns, one highlighted “most popular”. The serious customers pick the big one (value per account +14%); a few visitors stare at the comparison table and leave (conversion −5%). Rebuilding billing eats part of your next week.`; } },
+    { l: 'One price, month to month. Simple sells.', r: (G) => { G.flags.plans = 'simple'; G.m.conv = Math.min(1.5, G.m.conv * 1.05); G.m.churn *= 1.03; return `No tiers, no contracts, cancel any time. It converts (conversion +5%) — and “cancel any time” is a promise customers take you up on (churn +3%).`; } },
+  ],
+};
+
+EVENTS.showdown = {
+  id: 'showdown', w: 0, force: true, once: true, cd: 999,
+  when: (G) => G.p.launched && G.b.mrr >= 10000 && G.week >= 28 && !G.flags.race && G.rivals.some((r) => r.alive),
+  setup: (G) => {
+    const r = G.rivals.filter((x) => x.alive).sort((a, b) => b.str - a.str)[0];
+    const seg = primary(G);
+    const cand = G.p.backlog.filter((f) => !f.bet).sort((a, b) => b.need - a.need)[0];
+    return { r: r.name, f: cand ? cand.n : null, seg: seg ? seg.n : 'your customers' };
+  },
+  title: (G, d) => `${d.r} Comes For You`,
+  text: (G, d) => `${d.r} just announced ${d.f ? `“${d.f}”` : 'a rebuilt product'} — aimed squarely at ${d.seg}. Their CEO posts a comparison chart with your logo in the “legacy” column. Three of your customers forward it to you with a single “?”.`,
+  choices: [
+    { l: (G, d) => (d.f ? `Race them: ship our own “${d.f}” within 6 weeks.` : 'Race them: ship something big within 6 weeks.'), if: (G, d) => !!d.f, r: (G, d) => { G.flags.race = { f: d.f, by: G.week + 6, r: d.r }; return `You clear the roadmap. “${d.f}” by week ${G.week + 6}, or ${d.r} owns the story. ('build' it now — the clock is running.)`; } },
+    { l: 'Buy the fight: credits and discounts for anyone they approach.', r: (G, d) => { const c = Math.round(G.b.mrr * 1.5); addCash(G, -c); const rv = G.rivals.find((x) => x.name === d.r); if (rv) rv.str = Math.max(5, rv.str - 3); const n = addCust(G, G.b.cust * 0.04); recalcMrr(G); return `It costs ${money(c)} in credits. Nobody leaves, and ${fmtCust(G, n)} of their prospects take your offer instead. Expensive, effective, not repeatable.`; } },
+    { l: 'Ignore the noise. Spend the week with customers instead.', r: (G, d) => { G.p.insight += 3; fitChange(G, 1); if (chance(G, 0.5)) return `By Friday nobody remembers their launch. Your customers, it turns out, don't read comparison charts. (You learned a few things from the calls, too.)`; const lost = losePct(G, 0.05); recalcMrr(G); return `The calls are useful. The launch is not noise, though: ${fmtCust(G, lost)} ${S(G).unit} switch to ${d.r} over the month.`; } },
+  ],
+};
+
+// weekly follow-through for the systems above; ensureIdea comes from the engine
+export function actsWeekly(G, ensureIdea) {
+  const race = G.flags.race;
+  if (race) {
+    if (!race.set) {
+      race.set = true;
+      const f = ensureIdea(G, race.f, null);
+      if (f) race.id = f.id;
+    }
+    const rv = G.rivals.find((x) => x.name === race.r);
+    if (G.p.shipped.includes(race.f)) {
+      const n = addCust(G, Math.max(1, G.b.cust * 0.06));
+      recalcMrr(G);
+      fitChange(G, 2);
+      brand(G, 12);
+      if (rv) rv.str = Math.max(5, rv.str - 8);
+      news(G, `${G.co.name} out-ships ${race.r}`);
+      story(G, `🏁 You shipped “${race.f}” before the dust settled. ${race.r}'s comparison chart quietly disappears, and ${fmtCust(G, n)} of their prospects sign with you instead.`);
+      G.flags.race = null;
+    } else if (G.week > race.by) {
+      const lost = losePct(G, 0.07);
+      recalcMrr(G);
+      if (rv) rv.str = Math.min(100, rv.str + 6);
+      story(G, `🏁 Week ${race.by} came and went without “${race.f}”. ${race.r} owns the story now: ${fmtCust(G, lost)} ${S(G).unit} switched, and their sales team quotes your missed date.`);
+      G.flags.race = null;
+    } else if (race.by - G.week === 2) story(G, `⏱ Two weeks left to ship “${race.f}” before ${race.r} runs away with it${race.id ? ` (roadmap #${race.id})` : ''}.`);
+  }
+}
+
+// The unlock ladder: what opens up next, and how close it is.
+const LADDER = [
+  { n: `Named deals, growth experiments, pricing, the inbox`, req: 'launch the product', done: (G) => G.p.launched, prog: (G) => G.p.built / G.p.need },
+  { n: `Go-to-market motion — choose how the company sells`, req: '$3k MRR', done: (G) => !!G.gtm, prog: (G) => G.b.mrr / 3000 },
+  { n: `Pricing plans — annual contracts or tiers`, req: '$8k MRR', done: (G) => !!G.flags.plans, prog: (G) => G.b.mrr / 8000 },
+  { n: `A rival picks a fight for your customers`, req: '$10k MRR', done: (G) => (G.evn || {}).showdown > 0, prog: (G) => G.b.mrr / 10000 },
+  { n: `Recruiters, executives and 🎲 big roadmap bets`, req: 'a Seed round (investors want ~$10k+ MRR and growth)', done: (G) => G.co.stage >= 2, prog: (G) => G.b.mrr / 10000 },
+  { n: `A board, new markets, buying rivals, a banker-run sale`, req: 'a Series A (~$80k+ MRR)', done: (G) => G.co.stage >= 3, prog: (G) => G.b.mrr / 80000 },
+  { n: `Going public`, req: 'Series C, $80M ARR and a CFO', done: (G) => !!G.flags.ipoPrep, prog: (G) => (G.b.mrr * 12) / 80e6 },
+];
+export function unlockLine(G) {
+  const i = LADDER.findIndex((x) => !x.done(G));
+  if (i < 0) return null;
+  const x = LADDER[i];
+  return `🔓 unlocks at ${x.req.split(' (')[0].replace('launch the product', 'launch')}: ${x.n.split(' — ')[0].toLowerCase().replace('🎲 ', '')} (${Math.min(99, Math.floor(clamp(x.prog(G), 0, 1) * 100))}%)`;
+}
+export function ladderView(G) {
+  const out = [`Unlocks — ${LADDER.filter((x) => x.done(G)).length}/${LADDER.length} open:`];
+  let shown = false;
+  for (const x of LADDER) {
+    const d = x.done(G);
+    out.push(`  ${d ? '✔' : '🔒'} ${x.n.padEnd(58)} ${d ? '' : `needs ${x.req}${!shown ? '  ' + bar(clamp(x.prog(G), 0, 1), 8) : ''}`}`);
+    if (!d) shown = true;
+  }
+  return out;
+}

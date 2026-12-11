@@ -460,7 +460,12 @@ function closeRound(G) {
   }
   addCash(G, total);
   G.st.raised += total;
+  const stage0 = G.co.stage;
   G.co.stage = Math.max(G.co.stage, R.stage);
+  if (G.co.stage > stage0) {
+    const un = { 2: `recruiters ('hire <n> <role>' fills seats in bulk), executives ('recruit cto | vpsales | cmo | coo'), 🎲 big bets on the roadmap, a second experiment slot once marketing has 2 people`, 3: `a board that meets every quarter, new markets ('expand'), buying rivals ('acquire'), a banker-run sale ('banker')`, 5: `the public markets — with a CFO and $80M ARR you can 'ipo'` }[G.co.stage];
+    if (un) story(G, `🔓 UNLOCKED at ${R.name}: ${un}.`);
+  }
   G.co.lastPost = sh.post;
   G.co.lastRoundWeek = G.week;
   if (sh.board) G.board.i++;

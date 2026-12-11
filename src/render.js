@@ -2,6 +2,7 @@
 import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA, BETS } from './data.js';
 import { money, num, pct, bar, spark, clamp } from './util.js';
 import { dealsLine } from './deals.js';
+import { unlockLine, ladderView, motionLine } from './acts.js';
 import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept } from './core.js';
 import { currentEvent } from './events.js';
 import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, CHAN, EXPERIMENTS, expSlots } from './market.js';
@@ -40,13 +41,16 @@ export function pmfGain(G, f) {
 }
 // One line: what is holding the company back right now, and the most concrete next move.
 export function bottleneck(G) {
-  if (!G.p.launched || G.co.stage > 2) return null;
+  if (!G.p.launched) return null;
+  const late = G.co.stage > 2;
   const p = primary(G);
   const W = G.lastW || {};
   const sv = servedSegs(G);
   const pmf = G.p.fitRead == null ? null : sePct(G.p.fitRead);
   const speed = Math.max(W.build ? W.build.total : 0, 0.01);
   const wks = (f) => { const w = Math.ceil((f.cost - f.done) / speed); return w > 30 ? 'months at this build speed' : `~${w}w at this build speed`; };
+  if (priceF(G) < 0.8) return `🧭 Bottleneck: PRICE — you charge ${money(G.b.price)} but customers now value it at about ${money(refPrice(G))}${(G.flags.priceWarUntil || 0) > G.week ? ' (a rival is undercutting you)' : ''}: that is costing you conversions and raising churn. Next: 'price ${Math.max(1, Math.round(refPrice(G)))}', or ship what your target values so they'll pay more ('why' shows the multipliers).`;
+  if (G.p.cur == null && G.p.backlog.length && (G.team.some((e) => e.role === 'eng') || (G.cof && G.cof.role === 'tech'))) return `🧭 Bottleneck: ENGINEERING IS IDLE — your builders have nothing assigned. Next: 'roadmap', then 'build <#> <#> …' (queue several; highest ≈ PMF gain per cost first).`;
   if (!p) return `🧭 Bottleneck: FOCUS — you're selling to everyone, which fits no one. Next: 'segments', then 'target <#>' the one with the best read.`;
   const building = W.build && W.build.total >= 1;
   const feats = G.p.backlog.filter((f) => f.known).map((f) => ({ f, g: pmfGain(G, f) })).sort((a, b) => b.g / b.f.cost - a.g / a.f.cost);
@@ -59,12 +63,15 @@ export function bottleneck(G) {
     }
     if (!building && (best || G.p.backlog.length)) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar) and nobody built anything last week. Features are what move PMF. Next: ${best ? `'build ${best.f.id}' and 'code' on “${best.f.n}” (≈ +${best.g.toFixed(1)}% PMF)` : "'code'"}${G.team.some((e) => e.role === 'eng') ? '' : " — or 'recruit eng' so it gets built without you"}.`;
     if (p.kw.includes(false)) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar). You don't yet know both must-haves of ${p.n}. Next: 'talk ${p.i}' until they tell you.`;
+    const deep = sv.find((x) => !x.kw.includes(false) && x.wants.length < 4 && x.wants.every((w) => G.p.shipped.includes(w)));
+    if (deep && !(best && best.g >= 2)) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar). ${deep.n} have everything they first asked for, and it isn't enough yet. Their needs have moved on — next: 'talk ${deep.i}' a few times until they tell you what they want now.`;
     if (G.p.fit >= G.p.fitCap - 3 && !(best && best.g >= 2)) return `🧭 Bottleneck: THE IDEA — PMF ${pmf}% and the core product is near its ceiling for these customers. Next: raise the ceiling — sequels (“… v2”) and 🎲 big bets deepen the product, and every dozen customer interviews ('talk') lifts it a little — or find a segment that wants it more ('segments'), or 'pivot'.`;
     if (best) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar). Next: ship “${best.f.n}” (≈ +${best.g.toFixed(1)}% PMF, ${wks(best.f)})${G.p.cur === best.f.id ? ' — in progress' : ` → 'build ${best.f.id}'`}. Low-demand features add nothing.`;
     return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar) and you don't know what to build. Next: 'talk' / 'support' to learn which features customers actually want.`;
   }
   const hands = G.team.length + (G.cof ? 1 : 0);
   const rw = runwayWeeks(G);
+  if (late) return null;
   if ((W.leadsIn || 0) + (W.oneoff || 0) < Math.max(3, G.b.cust * 0.04) * S(G).scale) return `🧭 Bottleneck: DEMAND — the product works (PMF ${pmf}%) but few people hear about it. Next: ${p.kc ? { content: "'market' (they find products through content/SEO)", ads: `'ads <$/wk>' (they respond to paid ads)${rw < 26 ? ' once you can afford it' : ''}`, sales: "'sell' and 'recruit sales' (they buy through direct sales)", viral: "ship sharing/virality features and run a referral experiment (they spread it by word of mouth)" }[p.chan] : "'market'"}, plus a growth experiment ('exp').`;
   if (hands <= 1 && rw > 30) return `🧭 Bottleneck: HANDS — demand and product are fine; you are the limit. Next: 'recruit sales' / 'recruit eng'${G.st.raised ? '' : ", or 'raise' to afford a team"}.`;
   if (!G.raise && G.co.stage < 2 && G.b.mrr >= 8000) return `🧭 Bottleneck: CAPITAL — this works; money would make it work faster. Next: 'raise' (see what investors would say now).`;
@@ -182,6 +189,8 @@ export function dash(G, world, profile) {
     const v = milestoneProgress(G, nm);
     goals.push(`🏆 next: ${nm.n} ${Math.min(99, Math.floor((v / nm.t) * 100))}% (+${nm.lp} LP)`);
   }
+  const ul = unlockLine(G);
+  if (ul) goals.push(ul);
   if (profile && G.week % 4 === 0) {
     const can = Object.entries(PERKS).filter(([k, p]) => !profile.perks.includes(k) && p.cost <= profile.lp && !p.needsExit).sort((a, b) => (b[1].now ? 100 : 0) + b[1].cost - (a[1].now ? 100 : 0) - a[1].cost)[0];
     if (can) goals.push(`✦ ${profile.lp} LP banked — enough for “${can[1].n}”${can[1].now ? ' (helps this company right now)' : ''} → 'legacy'`);
@@ -222,6 +231,7 @@ export function whyView(G) {
   out.push(` CHURN    ${churnMo.toFixed(1)}%/mo = sector ${(s.churn * 100).toFixed(1)}% · PMF ${x(clamp(1.9 - fitF(G) * 0.75, 0.3, 2.4))} · price ${x(clamp(Math.pow(priceF(G), -0.6), 0.85, 2.4))} · retention work ${x(G.m.churn)}`);
   out.push(` LEADS    last week ${fmtCust(G, W.leadsIn || 0)} = content ${fmtCust(G, W.content || 0)} (brand ${Math.round(G.co.brand)}, channel ${x(chanMult(G, 'content'))}) · ads ${fmtCust(G, W.adLeads || 0)} (${money(G.b.ads)}/wk, channel ${x(chanMult(G, 'ads'))}) · outbound ${fmtCust(G, W.outbound || 0)} (channel ${x(chanMult(G, 'sales'))}) · word of mouth ${fmtCust(G, W.wom || 0)} (channel ${x(chanMult(G, 'viral'))})`);
   if (p) out.push(`          ${p.kc ? `${p.n} are best reached via ${CHAN[p.chan]}.` : `You don't know yet how ${p.n} discover products — interviews and experiments reveal it.`}`);
+  if (motionLine(G)) out.push(` MOTION   ${motionLine(G)} ('motion <sales|product|community>' to change)`);
   if (W.build) out.push(` BUILD    ${Math.round(W.build.total)} pts last week = you ${Math.round(W.build.you)} + team ${Math.round(W.build.team)}, ${x(W.build.mult)} (mode ${G.p.mode}, tech debt ${Math.round(G.p.debt)}%)`);
   const lv = [];
   if (!p) lv.push("pick a segment ('segments', 'target <#>')");
@@ -381,7 +391,8 @@ export function financeView(G) {
   const m = 4.33;
   out.push(`Monthly P&L (run-rate):`);
   out.push(`  Revenue        ${money(revenueW(G) * m).padStart(9)}   (MRR ${money(G.b.mrr)}, ARR ${money(G.b.mrr * 12)}, gross margin ${Math.round(margin(G) * 100)}%)`);
-  out.push(`  Payroll        ${money(-c.payroll * m).padStart(9)}   (${G.team.length} staff)`);
+  const unpaid = G.team.filter((e) => !e.salary).length;
+  out.push(`  Payroll        ${money(-c.payroll * m).padStart(9)}   (${G.team.length} staff${unpaid ? `, ${unpaid} working for equity only — that won't last forever` : ''})`);
   if (c.founderPay) out.push(`  Founder pay    ${money(-c.founderPay * m).padStart(9)}`);
   out.push(`  COGS / infra   ${money(-c.cogs * m).padStart(9)}`);
   if (c.ads) out.push(`  Ads            ${money(-c.ads * m).padStart(9)}`);
@@ -425,11 +436,7 @@ export function goalsView(G) {
     const v = milestoneProgress(G, m);
     out.push(`  ${done ? '✔' : '·'} ${m.n.padEnd(34)} ${done ? 'week ' + G.miles[m.id] : bar(v / m.t, 8) + ' ' + Math.floor(clamp(v / m.t, 0, 1) * 100) + '%'}  (+${m.lp} LP)`);
   }
-  const un = !G.p.launched ? `launch → named deals ('deals'), growth experiments ('exp'), pricing, the inbox`
-    : G.co.stage < 2 ? `Seed round (investors want ~$10k+ MRR and growth) → recruiters ('hire 3 eng'), executives, a second experiment slot, bigger deals`
-    : G.co.stage < 3 ? `Series A (~$80k+ MRR) → a board, new markets ('expand'), buying rivals ('acquire'), selling the company ('banker')`
-    : `Series C + $80M ARR + a CFO → 'ipo'`;
-  out.push(`🔓 Next unlock: ${un}`);
+  out.push(...ladderView(G));
   out.push('Side quests:');
   for (const m of SIDE_MILESTONES) {
     const done = G.miles[m.id] != null;
@@ -446,7 +453,7 @@ export function helpText(topic) {
       'THE LOOP: each week you have a few FOCUS points. Spend them on actions, make free decisions, then `end` the week.',
       '  Chain commands with commas:  talk, code x2, end      (`say` and `dm` take the rest of the line, commas included)',
       'THE GOAL: find who needs it (segments) → product-market fit → revenue → funding → scale → exit (sale or IPO). Every run ends; your LEGACY carries on.',
-      'If a decision pops up mid-chain, the rest of the line is not run — decide (`choose <n>`), then continue.',
+      'If a decision pops up mid-chain, the rest of the line is paused — decide (`choose <n>`), then `go` runs the rest (`choose 2, go`).',
       '',
       'Topics: help product · help growth · help team · help money · help founder · help world',
       "`actions` lists every command available right now. `status` shows the dashboard.",

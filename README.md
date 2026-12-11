@@ -43,7 +43,8 @@ A world can run untimed (the default: `end` returns immediately, good for solo p
 in real time. Put `{ "tick": 20 }` in `world/config.json` (or set `DA_TICK=20` when the
 world is first created) and one game week takes 20 real seconds for every founder:
 `end` returns when the next Monday arrives, at most 4 weeks per command line. Everything
-else stays instant.
+else stays instant. If a decision interrupts a command line, `choose <n>, go` answers it
+and runs the rest.
 
 ## What is simulated
 
@@ -58,6 +59,12 @@ else stays instant.
   timing, a champion who left) — `work` them, `discount`, `promise` the roadmap (and
   ship within 8 weeks, or they cancel), or `refer` them to another founder
 - A weekly bottleneck line naming what holds the company back and the next concrete move
+- Customer needs that move on: once a segment has what it first asked for, more
+  interviews surface what it wants next
+- A company that changes shape as it grows, on a visible unlock ladder (`unlocks`):
+  a go-to-market motion (sales-led, product-led or community-led) at $3k MRR, pricing
+  plans at $8k, a rival that races you to a feature at $10k, big roadmap bets,
+  recruiters and executives from Seed, a board and M&A from Series A
 - Growth experiments with permanent wins, an inbox of expiring opportunities,
   quarterly objectives
 - Named employees with hidden traits, morale, attrition, management span
@@ -69,7 +76,7 @@ else stays instant.
 
 ## Layout
 
-- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
+- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `acts.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
 - `cli.js`, `play` — terminal client and the file-backed shared world
 - `web/`, `src/view.js`, `server.js` — browser client, its view models and a static dev server
 - `tools/build-web.js` — bundles the browser client into `dist/default-alive.html`

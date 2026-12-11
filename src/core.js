@@ -69,6 +69,13 @@ export function empOutput(G, e) {
   return o;
 }
 // Department output with management-span penalty.
+// Go-to-market motion (chosen at $3k MRR): what it multiplies.
+export const MOTION = {
+  sales: { sell: 1.3, self: 0.8, dealP: 1.5, dealSize: 1.3, market: 1, wom: 0.9, brandKeep: 0.975 },
+  product: { sell: 0.85, self: 1.4, dealP: 0.6, dealSize: 1, market: 1, wom: 1.3, brandKeep: 0.975 },
+  community: { sell: 0.95, self: 1.1, dealP: 1, dealSize: 1, market: 1.45, wom: 1, brandKeep: 0.986 },
+};
+export const gtm = (G, k) => (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : k === 'brandKeep' ? 0.975 : 1);
 export function deptOutput(G, d, role) {
   const members = dept(G, d).filter((e) => !ROLES[e.role].exec && (!role || e.role === role));
   const all = dept(G, d).filter((e) => !ROLES[e.role].exec);

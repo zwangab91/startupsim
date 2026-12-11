@@ -4,7 +4,7 @@ import { SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTO
 import { rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct } from './util.js';
 import {
   S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel,
-  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive,
+  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm,
 } from './core.js';
 import { recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName } from './team.js';
 import { genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView } from './raise.js';
@@ -14,6 +14,7 @@ import { initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal
 import { status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView } from './render.js';
 import { initMarket, primary, servedSegs, segBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
 import { milestoneLP, mLP } from './endgame.js';
+import { actsWeekly, setMotion, ladderView } from './acts.js';
 
 export const VERSION = 2;
 
@@ -214,6 +215,31 @@ function doTalk(G, seg) {
     const f = ensureIdea(G, seg.wants[wi], seg);
     learned.push(`MUST-HAVE for them: “${seg.wants[wi]}”${f ? ` (roadmap #${f.id})` : ' ✔ shipped'}`);
   }
+  // needs move on: once a served segment has everything it first asked for, more listening surfaces what it wants next
+  if (G.p.launched && wi < 0 && G.mk.served.includes(seg.i) && seg.wants.length < 4 && seg.wants.every((w) => G.p.shipped.includes(w)) && seg.talks - (seg.deepAt || 0) >= 5 && chance(G, pr + 0.2)) {
+    const last = seg.wants[seg.wants.length - 1];
+    const takenW = new Set(G.mk.segs.flatMap((x) => x.wants));
+    const pool = featurePool(G).filter((t) => !takenW.has(t.n) && t.fx !== 'ent');
+    const inBack = G.p.backlog.filter((f) => !f.bet && !takenW.has(f.n) && f.need >= 4);
+    let f = null;
+    if (inBack.length && chance(G, 0.5)) f = pick(G, inBack);
+    else if (pool.length) (f = mkFeature(G, pick(G, pool))), G.p.backlog.push(f);
+    else {
+      const base = [...FEATURES, ...(SECTOR_FEATURES[G.co.sector] || [])].find((t) => t.n === seg.wants[0]) || pick(G, FEATURES);
+      let gen = 2;
+      while (G.p.backlog.some((x) => x.n === `${base.n} v${gen}`) || G.p.shipped.includes(`${base.n} v${gen}`)) gen++;
+      f = mkFeature(G, { n: `${base.n} v${gen}`, cost: Math.round(base.cost * 1.5), fx: base.fx, base: base.base });
+      G.p.backlog.push(f);
+    }
+    f.need = Math.max(f.need, 7);
+    f.known = 2;
+    f.est = f.need;
+    f.seg = seg.i;
+    seg.wants.push(f.n);
+    seg.kw.push(true);
+    seg.deepAt = seg.talks;
+    learned.push(`their needs have moved on — now that they have “${last}”, the thing they keep circling back to is “${f.n}”: a new MUST-HAVE (roadmap #${f.id})`);
+  }
   if (!seg.kp && chance(G, pr)) (seg.kp = true), learned.push(`they'd pay ~${seg.wtp}× list price`);
   if (!seg.kc && chance(G, pr)) (seg.kc = true), learned.push(`they find tools via ${CHAN[seg.chan]}`);
   if (!seg.ks && chance(G, pr)) (seg.ks = true), learned.push(`${seg.size >= 0.24 ? 'large' : seg.size >= 0.17 ? 'medium' : 'niche'} segment (${Math.round(seg.size * 100)}% of the market)`);
@@ -257,7 +283,7 @@ function doSell(G) {
   const used = Math.min(G.b.leads, tries);
   // early customers buy from the founder, not the product
   const founderLed = 1 + 0.6 * clamp(1 - G.b.cust / (150 * s.scale), 0, 1);
-  const rate = clamp((conv * 4 * Math.sqrt(chanMult(G, 'sales')) + sk * 0.022) * founderLed, 0.03, 0.8);
+  const rate = clamp((conv * 4 * Math.sqrt(chanMult(G, 'sales')) + sk * 0.022) * founderLed * gtm(G, 'sell'), 0.03, 0.8);
   let won = used * rate;
   let msg = '';
   if (used < tries) {
@@ -289,7 +315,7 @@ function doMarket(G) {
   const s = S(G);
   const crit = chance(G, 0.1);
   brand(G, (6 + G.f.skills.product * 0.8 + G.f.skills.sales * 0.4) * (crit ? 3 : 1));
-  const l = (3 + G.f.skills.product * 0.5 + Math.sqrt(G.co.brand) * 0.25) * s.scale * Math.pow(fitF(G), 0.3) * eff(G) * (crit ? 4 : 1) * Math.sqrt(chanMult(G, 'content')) * lever(G, 'marketing', 45);
+  const l = (3 + G.f.skills.product * 0.5 + Math.sqrt(G.co.brand) * 0.25) * s.scale * Math.pow(fitF(G), 0.3) * eff(G) * (crit ? 4 : 1) * Math.sqrt(chanMult(G, 'content')) * lever(G, 'marketing', 45) * gtm(G, 'market');
   addLeads(G, l);
   say(G, crit ? `📣 Your post hits the front page of ${MEDIA.forum}! +${fmtCust(G, l)} leads, brand way up.` : `📣 You write, post, and work the community. +${fmtCust(G, l)} leads.`);
   xp(G, 'product', 0.5);
@@ -464,7 +490,10 @@ function shipFeature(G, f) {
   debt(G, (f.cost / 11) * { ship: 1.6, balanced: 1, craft: 0.4 }[G.p.mode]);
   qual(G, { ship: -1.5, balanced: 0.5, craft: 2.5 }[G.p.mode]);
   G.flags.shipSince = (G.flags.shipSince || 0) + 1;
-  if (G.p.launched && G.flags.shipSince >= 4 && G.week - (G.flags.lastLaunch || 0) >= 26) G.flags.canRelaunch = true;
+  if (G.p.launched && G.flags.shipSince >= 4 && G.week - (G.flags.lastLaunch || 0) >= 26 && !G.flags.canRelaunch) {
+    G.flags.canRelaunch = true;
+    story(G, `🔓 You've shipped enough since launch to RELAUNCH: 'launch' again (1 focus) for a second wave of attention and leads.`);
+  }
   let react = f.need >= 7 ? 'Users are thrilled — this is what they wanted.' : f.need >= 4 ? 'A solid, appreciated improvement.' : 'Crickets. Nobody asked for this.';
   const fans = G.mk.segs.filter((x) => x.wants.includes(f.n));
   for (const x of fans) x.kw[x.wants.indexOf(f.n)] = true;
@@ -479,6 +508,14 @@ function shipFeature(G, f) {
   G.wk.fitGain = (G.wk.fitGain || 0) + gain;
   const capped = before + gain > G.p.fitCap + 0.5 ? ' (PMF is near this idea\'s ceiling.)' : '';
   story(G, `🚢 Shipped “${f.n}”. ${react}${f.fx === 'arpa' ? ' Customers now see more value — room to raise price.' : ''}${capped}`);
+}
+// Nothing queued: the builders pick up the most-asked-for thing they know of (never a big bet — that's the founder's call).
+function autoPick(G) {
+  const c = G.p.backlog.filter((f) => !f.bet);
+  if (!c.length) return null;
+  const f = c.slice().sort((x, y) => (y.known ? y.est : 3.5) - (x.known ? x.est : 3.5) || x.cost - y.cost)[0];
+  story(G, `🛠  Nothing was queued, so engineering picked up “${f.n}” next${f.known ? ` (customers rate it ${f.est}/10)` : ` (nobody has asked customers about it yet)`}. Your call: 'build <#> <#> …' sets the order.`);
+  return f.id;
 }
 function applyBuild(G, pts) {
   const p = G.p;
@@ -508,6 +545,10 @@ function applyBuild(G, pts) {
     return;
   }
   let f = p.backlog.find((x) => x.id === p.cur);
+  if (!f && pts > 0 && p.launched) {
+    p.cur = autoPick(G);
+    f = p.backlog.find((x) => x.id === p.cur);
+  }
   if (!f) {
     p.cur = null;
     if (pts > 0) {
@@ -524,7 +565,7 @@ function applyBuild(G, pts) {
     shipFeature(G, f);
     let next = p.queue.shift();
     while (next != null && typeof next === 'number' && !p.backlog.find((x) => x.id === next)) next = p.queue.shift();
-    p.cur = next ?? null;
+    p.cur = next ?? autoPick(G);
     f = typeof p.cur === 'number' ? p.backlog.find((x) => x.id === p.cur) : null;
     if (f) f.done += left;
   }
@@ -738,9 +779,9 @@ function endWeek(G, world) {
       story(G, `⚔ ${h2h.map((o) => `${o.co} (${o.player})`).join(' and ')} ${h2h.length > 1 ? 'are' : 'is'} also selling to ${primary(G).n}. Deals are getting competitive.`);
     }
     const conv = baseConv(G) * Math.max(0.8, 1 - 0.07 * h2h.length);
-    const wom = G.b.cust * (s.viral + G.m.viral) * Math.pow(ff, 1.5) * qf * sat * chanMult(G, 'viral');
+    const wom = G.b.cust * (s.viral + G.m.viral) * Math.pow(ff, 1.5) * qf * sat * chanMult(G, 'viral') * gtm(G, 'wom');
     const mkOut = deptOutput(G, 'marketing');
-    G.co.brand *= 0.975;
+    G.co.brand *= gtm(G, 'brandKeep');
     brand(G, mkOut * 0.6);
     const content = (Math.pow(G.co.brand, 0.85) * 0.07 * sc * Math.pow(ff, 0.4) * chanMult(G, 'content') * (G.m.content || 1) + mkOut * 0.2 * sc) * sat;
     const satScale = (2500 + G.co.brand * 6) * (1 + G.co.stage * 0.6) * Math.sqrt(G.m.tam) * (G.mk.vol || 1);
@@ -754,7 +795,7 @@ function endWeek(G, world) {
     const cap = salesOut * 1.2 * sc;
     const worked = Math.min(pool, cap);
     const self = pool - worked;
-    let won = worked * clamp(conv * 1.9, 0, 0.7) + self * conv * s.selfServe;
+    let won = worked * clamp(conv * 1.9 * gtm(G, 'sell'), 0, 0.7) + self * conv * s.selfServe * gtm(G, 'self');
     G.b.leads = Math.max(0, (pool - won) * 0.3);
     let direct = won + wom;
     if (s.cycle > 0) {
@@ -872,6 +913,7 @@ function endWeek(G, world) {
     dealsWeekly(G, W);
     dealIdeas(G);
     betWeekly(G);
+    actsWeekly(G, ensureIdea);
     if (G.p.launched && G.p.backlog.filter((x) => !x.bet).length < 6 && chance(G, clamp(0.1 + dept(G, 'support').length * 0.04 + dept(G, 'sales').length * 0.02 + (W.support ? 0.3 : 0) + (G.cof ? 0.04 : 0), 0, 0.5))) {
       const f = addIdea(G);
       f.known = 1;
@@ -942,7 +984,7 @@ function endWeek(G, world) {
   if (lines.length > 10) say(G, ` • …and ${lines.length - 10} more ('log')`);
   if (G.p.launched && W.leadsIn != null) {
     const src = [['content', W.content], ['ads', W.adLeads], ['outbound', W.outbound], ['word-of-mouth', W.wom], ['partners', W.partner], ['your pushes & events', W.oneoff]].filter((x) => x[1] >= 0.5).sort((x, y) => y[1] - x[1]).map((x) => `${x[0]} ${fmtCust(G, x[1])}`);
-    say(G, ` funnel: ${src.length ? src.join(' · ') : 'no inbound leads'} → ${fmtCust(G, W.newC)} won${W.loss && W.loss.length ? ' · lost deals say: ' + W.loss.join(', ') : ''}`);
+    say(G, ` funnel: ${src.length ? src.join(' · ') : 'no inbound leads'} → ${fmtCust(G, Math.max(0, W.newC - (W.dealC || 0)))} won${W.dealC ? ` (+${fmtCust(G, W.dealC)} more from named deals)` : ''}${W.loss && W.loss.length ? ' · lost deals say: ' + W.loss.join(', ') : ''}`);
   }
   if ((G.team.length || G.cof) && W.build) {
     const t = W.tm || {};
@@ -967,7 +1009,7 @@ function endWeek(G, world) {
 
 // ───────────────────────── command dispatch ─────────────────────────
 const ALIASES = { s: 'status', st: 'status', a: 'actions', e: 'end', next: 'end', n: 'end', c: 'choose', ch: 'choose', fin: 'finance', money: 'finance', t: 'team', r: 'roadmap', product: 'roadmap', backlog: 'roadmap', candidates: 'cands', investors: 'raise', market: 'market', rivals: 'rivals', competitors: 'rivals', goals: 'goals', milestones: 'goals', '1:1': '1on1', oneonone: '1on1', '?': 'help', h: 'help', sleep: 'rest', vacation: 'rest', interviews: 'talk', dev: 'code', sales: 'sell', mkt: 'market', lb: 'rank', leaderboard: 'rank', chat: 'say', achievements: 'legacy', captable: 'cap', seg: 'segments', segs: 'segments', segment: 'segments', who: 'segments', experiment: 'exp', experiments: 'exp', growth: 'exp', opp: 'inbox', opps: 'inbox', mail: 'inbox', funnel: 'why', diagnose: 'why', explain: 'why', sellco: 'banker', mna: 'acquire', message: 'dm', whisper: 'dm', profile: 'look', dashboard: 'status', pipeline: 'deals', accounts: 'deals', demo: 'work', discount: 'deal', promise: 'deal', drop: 'deal', refer: 'deal' };
-const INFO = new Set(['status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals']);
+const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals']);
 
 function needFocus(G, n = 1, what = '') {
   if (G.focus.left < n) {
@@ -1096,8 +1138,14 @@ function runCmd0(P, line, world) {
       dealCmd(G, d, verb, arg, world);
       return dealIdeas(G);
     }
+    case 'motion':
+      return setMotion(G, (args[0] || '').toLowerCase().replace(/-?led$/, ''), false);
+    case 'unlocks':
+      return ladderView(G).forEach((l) => say(G, l));
     case 'target': {
-      const add = (args[0] || '').toLowerCase() === 'add';
+      const a0 = (args[0] || '').toLowerCase();
+      if (a0 === 'drop' || a0 === 'remove') return setTarget(G, args[1] ?? '', 'drop');
+      const add = a0 === 'add';
       return setTarget(G, add ? args[1] : args[0], add);
     }
     case 'why':
@@ -1123,6 +1171,7 @@ function runCmd0(P, line, world) {
         if (it.k === 'ppartner') {
           G.flags.partnerUntil = G.week + 10;
           G.flags.partnerAud = it.d.aud || 8;
+          G.inbox = G.inbox.filter((x) => x.k !== 'ppartner');
           const aud = clamp(4 + Math.sqrt(G.b.cust / S(G).scale) * 1.2, 4, 40);
           if (world && world.send) world.send(it.d.from, { kind: 'partner_ok', co: G.co.name, aud });
           say(G, `🤝 Partnership with ${it.d.co} is live: co-marketing for 10 weeks. Their audience will see you (and yours, them).`);
@@ -1328,6 +1377,9 @@ function runCmd0(P, line, world) {
         }
       }
       if (!picks.length) return roadmapView(G).forEach((l) => say(G, l));
+      const was = typeof G.p.cur === 'number' ? G.p.backlog.find((x) => x.id === G.p.cur) : null;
+      const dropped = [was, ...G.p.queue.map((q) => G.p.backlog.find((x) => x.id === q))].filter((x) => x && !picks.includes(x.id));
+      if (dropped.length) say(G, `(This replaces the old plan — ${dropped.map((x) => `“${x.n}”${x.done > 0 ? ` paused at ${Math.round((x.done / x.cost) * 100)}%` : ''}`).join(', ')} ${dropped.length > 1 ? 'are' : 'is'} off the schedule; progress is kept. List everything you want, in order: 'build <#> <#> …')`);
       G.p.cur = picks[0];
       G.p.queue = picks.slice(1);
       const nm = (x) => (typeof x === 'number' ? '“' + G.p.backlog.find((f) => f.id === x).n + '”' : x);
@@ -1562,7 +1614,7 @@ export function deliver(P, items) {
     if (it.kind === 'dm') out.push(`✉ ${it.from}: ${it.text}`);
     else if (!G) continue;
     else if (it.kind === 'partner_req') {
-      if ((G.flags.partnerUntil || 0) > G.week || !G.p.launched) continue;
+      if ((G.flags.partnerUntil || 0) > G.week || !G.p.launched || (G.inbox || []).some((x) => x.k === 'ppartner' && x.d && x.d.from === it.from)) continue;
       const x = inboxAdd(G, 'ppartner', { from: it.from, co: it.co, aud: it.aud, title: `🤝 ${it.co} (${it.from}) proposes a co-marketing partnership — 10 weeks of shared leads` }, 8);
       out.push(`📥 ${it.co} (${it.from}) proposes a partnership → 'do ${x.id}' to accept.`);
     } else if (it.kind === 'deal_ref') {
@@ -1589,8 +1641,15 @@ export function deliver(P, items) {
 export function exec(P, input, world) {
   const out = [];
   P.halt = false;
-  const cmds = splitInput(input);
+  let cmds = splitInput(input);
   if (!cmds.length) cmds.push('status');
+  // 'go' runs whatever a decision interrupted last time (the real-time host expands it itself)
+  const isGo = (c) => /^(go|resume|continue)$/i.test(c);
+  if (cmds.some(isGo)) {
+    const pend = P.pend || [];
+    cmds = cmds.flatMap((c) => (isGo(c) ? (pend.length ? pend : ['status']) : [c]));
+    P.pend = null;
+  } else if (cmds.length > 1 || !/^(choose|c|ch)\b/i.test(cmds[0])) P.pend = null;
   for (let ci = 0; ci < cmds.length; ci++) {
     const line = cmds[ci];
     let [cmd, ...args] = line.split(/\s+/);
@@ -1700,7 +1759,10 @@ export function exec(P, input, world) {
     }
     if (r === 'stop') {
       P.halt = true;
-      if (ci < cmds.length - 1) out.push(`(not run: ${cmds.slice(ci + 1).join(', ')} — ${G.evq.length ? 'decide first, then re-send' : 'fix the command above'})`);
+      if (ci < cmds.length - 1) {
+        if (G.evq.length) P.pend = cmds.slice(ci + 1);
+        out.push(G.evq.length ? `(⏸ paused before: ${cmds.slice(ci + 1).join(', ')} — a decision came up. 'choose <n>', then 'go' runs the rest: e.g. 'choose 1, go')` : `(not run: ${cmds.slice(ci + 1).join(', ')} — fix the command above)`);
+      }
       break;
     }
   }

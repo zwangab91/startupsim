@@ -1,7 +1,7 @@
 // Hiring, firing, morale, attrition.
 import { ROLES, TRAITS, FIRST, LAST } from './data.js';
 import { rnd, ri, pick, chance, gauss, clamp, sigmoid, money } from './util.js';
-import { say, story, news, energy, xp, morale, valuation, runwayWeeks, growthMo, dept, spanIssue, effFit, addCash, dilute, debt, later, rep, costs } from './core.js';
+import { say, story, news, energy, xp, morale, valuation, runwayWeeks, growthMo, dept, spanIssue, effFit, addCash, dilute, debt, later, rep, costs, deptOutput, netBurnW } from './core.js';
 
 export function personName(G) {
   for (let i = 0; i < 20; i++) {
@@ -171,13 +171,20 @@ export function offer(G, c, salary, eq) {
     say(G, `${c.name} laughs, not unkindly. “I have rent.” (Needs at least ~${money(floor)} salary.)`);
     return false;
   }
+  if (c.ask0 == null) (c.ask0 = c.ask), (c.askEq0 = c.askEq); // what they first asked for always closes
   const a = attract(G, c, salary, eq);
   const p = sigmoid((a - 1.06) * 11);
   const r = rnd(G);
-  if (r < p || (salary >= c.ask && eq >= c.askEq)) {
+  if (r < p || (salary >= c.ask && eq >= c.askEq) || (salary >= c.ask0 && eq >= c.askEq0)) {
+    const out0 = deptOutput(G, 'eng') + deptOutput(G, 'sales') + deptOutput(G, 'marketing') + deptOutput(G, 'support');
+    const burn0 = netBurnW(G) * 4.33;
     const e = addEmployee(G, c, salary, eq);
     G.cands = G.cands.filter((x) => x !== c);
     say(G, `✅ ${c.name} signs! ${ROLES[c.role].name} · ${money(salary)}/yr + ${eq}% equity. Starts this week.`);
+    const dOut = deptOutput(G, 'eng') + deptOutput(G, 'sales') + deptOutput(G, 'marketing') + deptOutput(G, 'support') - out0;
+    const what = { eng: `about +${Math.round(dOut)} build points every week without you touching the keyboard`, design: `higher product quality week after week, and a little build speed`, sales: `leads worked and closed every week, plus one named deal a week moved forward on their own`, marketing: `a steady stream of leads and a brand that builds every week`, support: `lower churn, and customer requests feeding the roadmap`, ops: `admin off your plate — everything you do costs 15% less energy` }[c.role];
+    const nb = netBurnW(G) * 4.33;
+    say(G, `   What you get: ${what || 'leadership for that team (their whole department works better)'}. What it costs: ${burn0 > 0 ? 'burn ' + money(burn0) : 'profit ' + money(-burn0)}/mo → ${nb > 0 ? 'burn ' + money(nb) : 'profit ' + money(-nb)}/mo, runway ${runwayWeeks(G) === Infinity ? 'unlimited' : Math.round(runwayWeeks(G) / 4.33) + ' months'}.`);
     morale(G, 2);
     if (G.team.length === 1) story(G, `First hire: ${c.name}. It's not just you anymore.`);
     return e;

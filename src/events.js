@@ -301,11 +301,11 @@ ev('feud', {
 ev('raiseask', {
   w: 3, cd: 14,
   when: (G) => G.team.some((e) => G.week - e.joined > 26 && e.salary < marketSalary(G, e.role, e.skill) * 0.95),
-  setup: (G) => ({ id: pick(G, G.team.filter((e) => G.week - e.joined > 26 && e.salary < marketSalary(G, e.role, e.skill) * 0.95)).id }),
+  setup: (G) => { const e = pick(G, G.team.filter((x) => G.week - x.joined > 26 && x.salary < marketSalary(G, x.role, x.skill) * 0.95)); const m = marketSalary(G, e.role, e.skill); return { id: e.id, ask: e.salary < m * 0.6 ? Math.round((e.salary + m) / 2000) * 1000 : m }; },
   title: 'The Raise',
-  text: (G, d) => { const e = emp(G, d.id); return e ? `${e.name} (${ROLES[e.role].name}) has done the research. “I'm at ${money(e.salary)}. Market for my role is ${money(marketSalary(G, e.role, e.skill))}. I've been here ${Math.round((G.week - e.joined) / 4.33)} months. I'd like to talk about that.”` : 'Never mind.'; },
+  text: (G, d) => { const e = emp(G, d.id); if (!e) return 'Never mind.'; const m = marketSalary(G, e.role, e.skill); const mo = Math.round((G.week - e.joined) / 4.33); return e.salary < m * 0.6 ? `${e.name} (${ROLES[e.role].name}) asks for ten minutes. “I've worked for ${e.salary ? money(e.salary) : 'equity and nothing else'} for ${mo} months. I believe in this. I also have rent. Market for my role is ${money(m)} — I'm not asking for that. I'm asking for ${money(d.ask)}.”` : `${e.name} (${ROLES[e.role].name}) has done the research. “I'm at ${money(e.salary)}. Market for my role is ${money(m)}. I've been here ${mo} months. I'd like to talk about that.”`; },
   choices: [
-    { l: 'Bring them to market rate.', r: (G, d) => { const e = emp(G, d.id); if (!e) return ''; e.salary = marketSalary(G, e.role, e.skill); e.morale = clamp(e.morale + 14, 0, 100); return `Done. ${first(e.name)} is now at ${money(e.salary)} and visibly relieved.`; } },
+    { l: (G, d) => { const e = emp(G, d.id); return e ? `Pay them ${money(d.ask)} (burn +${money((d.ask - e.salary) * 1.2 / 12)}/mo).` : 'Agree.'; }, r: (G, d) => { const e = emp(G, d.id); if (!e) return ''; e.salary = d.ask; e.morale = clamp(e.morale + 14, 0, 100); return `Done. ${first(e.name)} is now at ${money(e.salary)} and visibly relieved.`; } },
     { l: 'Offer more equity instead (+0.25%).', r: (G, d) => { const e = emp(G, d.id); if (!e) return ''; if (e.traits.includes('mercenary')) { e.morale = clamp(e.morale - 15, 0, 100); return `“I can't pay rent with options.” They take it, unhappily.`; } dilute(G, 0.0025); e.equity += 0.25; G.cap.emp += 0.25; e.morale = clamp(e.morale + 8, 0, 100); return `They accept the equity. For now.`; } },
     { l: '“Not right now. After the next round.”', r: (G, d) => { const e = emp(G, d.id); if (!e) return ''; e.morale = clamp(e.morale - 20, 0, 100); return `${first(e.name)} nods slowly. You've heard that nod before. (Morale ${Math.round(e.morale)})`; } },
   ],

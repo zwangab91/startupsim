@@ -2,14 +2,14 @@
 // Each has a size, a stage, a deadline and usually one concrete thing standing in the way.
 import { SMB_NAMES, ENT_NAMES, FIRST, FEATURES, SECTOR_FEATURES } from './data.js';
 import { ri, rf, pick, chance, clamp, money, weighted } from './util.js';
-import { S, say, story, xp, rep, brand, addCust, loseCust, recalcMrr, fmtCust, rivalPressure, dept, hasExec, refPrice } from './core.js';
+import { S, say, story, xp, rep, brand, addCust, loseCust, recalcMrr, fmtCust, rivalPressure, dept, hasExec, refPrice, gtm } from './core.js';
 import { primary, servedSegs, segBonus } from './market.js';
 
 const STAGE = ['new lead', 'demo done', 'proposal out'];
 const unit = (G, n) => `${fmtCust(G, n)} ${n === 1 ? S(G).unit.replace(/s$/, '').replace(/s\/mo$/, '/mo') : S(G).unit}`;
 const D = (G) => G.dl || (G.dl = { list: [], nid: 1, won: 0, lost: 0, prom: [], refs: 0 });
 export const initDeals = (G) => (G.dl = { list: [], nid: 1, won: 0, lost: 0, prom: [], refs: 0 });
-export const dealMax = (G) => 3 + Math.min(4, Math.floor(dept(G, 'sales').length / 2)) + (G.cof && G.cof.role === 'biz' ? 1 : 0);
+export const dealMax = (G) => 3 + (G.gtm === 'sales' ? 1 : 0) + Math.min(4, Math.floor(dept(G, 'sales').length / 2)) + (G.cof && G.cof.role === 'biz' ? 1 : 0);
 const segFit = (G, seg) => clamp(G.p.fit + segBonus(G, seg) - Math.max(0, rivalPressure(G) - G.p.quality) * 0.2, 0, 100);
 const secOk = (G) => G.p.shipped.some((n) => /SSO|SOC 2|security pack/i.test(n));
 const dealMrr = (G, d) => Math.max(1, Math.round(d.size * (1 - (d.disc || 0)))) * G.b.price;
@@ -53,7 +53,7 @@ export function newDeal(G, src, o = {}) {
   const sv = servedSegs(G);
   const seg = o.seg || (sv.length && chance(G, 0.7) ? pick(G, sv) : pick(G, G.mk.segs));
   const s = S(G);
-  const size = Math.max(1, Math.round((o.sizeF || rf(G, 0.8, 1.3)) * (ri(G, 3, 7) * s.scale + G.b.cust * rf(G, 0.006, 0.016))));
+  const size = Math.max(1, Math.round((o.sizeF || rf(G, 0.8, 1.3)) * gtm(G, 'dealSize') * (ri(G, 3, 7) * s.scale + G.b.cust * rf(G, 0.006, 0.016))));
   const d = {
     id: dl.nid++, n: o.n || dealName(G, seg), seg: seg.i, size, stage: 0,
     heat: clamp(Math.round(42 + (segFit(G, seg) - 45) * 0.5 + ri(G, -8, 10) + (o.heat || 0)), 15, 90),
@@ -99,6 +99,7 @@ export function dealsView(G) {
     const mine = G.mk.served.includes(d.seg);
     const blk = blocking(G, d);
     out.push(` [${d.id}] ${d.n} — ${seg.n}${mine ? '' : ' (not your target)'} · ${unit(G, d.size)} ≈ ${money(dealMrr(G, d))}/mo${d.disc ? ' (discounted)' : ''} · ${'▓'.repeat(d.stage + 1)}${'░'.repeat(2 - d.stage)} ${STAGE[d.stage]} · ${temp(d.heat)} · decides in ${Math.max(0, d.due - G.week)}w${d.from ? ` · intro from ${d.from}` : ''}`);
+    out.push(`      your odds per session ('work ${d.id}'): ~${dealOdds(G, d)}%${oddsWhy(G, d)}`);
     if (blk) out.push(`      in the way: ${blkText(G, d, true)}`);
     else if (d.stage === 2) out.push(`      nothing in the way — one more good conversation closes it ('work ${d.id}')`);
     if (d.prom) out.push(`      you promised them “${d.prom}”`);
@@ -123,6 +124,7 @@ function closeWon(G, d, who) {
   const dl = D(G);
   const units = Math.max(1, Math.round(d.size * (1 - (d.disc || 0))));
   const got = addCust(G, units);
+  if (G.wk) G.wk.dealC = (G.wk.dealC || 0) + got;
   recalcMrr(G);
   dl.won++;
   dl.refs = Math.min(5, dl.refs + 1);
@@ -152,6 +154,23 @@ const lostWhy = (G, d) => {
   return d.stage === 0 ? `nobody followed up and it went cold.` : `the conversation stalled and they moved on.`;
 };
 
+// Chance that one working session moves a deal (the founder's own skill unless sk is given).
+function odds(G, d, sk, effMult = 1) {
+  const seg = G.mk.segs[d.seg - 1];
+  const fit = segFit(G, seg);
+  const blk = blocking(G, d);
+  const hard = blk && (d.blk.t === 'feat' || d.blk.t === 'timing');
+  let p = (0.3 + (sk == null ? G.f.skills.sales : sk) * 0.05 + (fit - 45) / 110 + (d.heat - 50) / 300 + D(G).refs * 0.02) * effMult;
+  if (blk && !hard) p -= d.blk.t === 'rival' ? clamp((rivalPressure(G) - G.p.quality) / 120, -0.05, 0.25) + 0.08 : 0.12;
+  return clamp(p, 0.07, 0.93);
+}
+const oddsWhy = (G, d) => {
+  const fit = segFit(G, G.mk.segs[d.seg - 1]);
+  const bits = [fit >= 55 ? 'strong fit for them' : fit < 40 ? 'weak fit for this segment' : '', d.heat >= 70 ? 'hot' : d.heat < 30 ? 'gone cold' : '', G.f.skills.sales >= 7 ? 'you sell well' : G.f.skills.sales <= 3 ? 'your selling is green' : '', blocking(G, d) && !['feat', 'timing'].includes(d.blk.t) && d.blk.known ? 'an objection to get past' : ''].filter(Boolean);
+  return bits.length ? ' — ' + bits.join(', ') : '';
+};
+export const dealOdds = (G, d) => Math.round(odds(G, d) * 100);
+
 // One working session on a deal. who = null (the founder) or an employee/cofounder object.
 export function workDeal(G, d, who, effMult = 1) {
   const seg = G.mk.segs[d.seg - 1];
@@ -166,9 +185,7 @@ export function workDeal(G, d, who, effMult = 1) {
   }
   const blk = blocking(G, d);
   const hard = blk && (d.blk.t === 'feat' || d.blk.t === 'timing');
-  let p = (0.3 + sk * 0.05 + (fit - 45) / 110 + (d.heat - 50) / 300 + D(G).refs * 0.02) * effMult;
-  if (blk && !hard) p -= d.blk.t === 'rival' ? clamp((rivalPressure(G) - G.p.quality) / 120, -0.05, 0.25) + 0.08 : 0.12;
-  p = clamp(p, 0.07, 0.93);
+  const p = odds(G, d, sk, effMult);
   if (!who) xp(G, 'sales', 1);
   if (chance(G, p)) {
     d.heat = clamp(d.heat + 12, 0, 100);
@@ -186,7 +203,7 @@ export function workDeal(G, d, who, effMult = 1) {
   } else {
     d.heat = clamp(d.heat + 3, 0, 100);
     const miss = blk && !hard ? { price: `They keep coming back to price.`, sec: `Security sent 40 follow-up questions.`, rival: `${d.blk.r} is still in the room.`, champ: `The new person isn't convinced yet.` }[d.blk.t] : fit < 40 ? `They like you. They're not sure they need it.` : pick(G, [`Rescheduled twice.`, `Good meeting, no decision.`, `“Send me something I can forward.”`]);
-    if (!who) lines.push(`${d.n}: no movement this time. ${miss}`);
+    if (!who) lines.push(`${d.n}: no movement this time. ${miss} (~${dealOdds(G, d)}% a session${oddsWhy(G, d)}; they've warmed a little.)`);
   }
   return lines;
 }
@@ -278,7 +295,7 @@ export function dealsWeekly(G, W) {
   // new opportunities
   if (dl.list.length < dealMax(G)) {
     const first = !dl.seen && G.week - G.p.launchWeek >= 1;
-    const p = clamp(0.2 + Math.min(0.3, (W.outbound || 0) / (45 * s.scale)) + Math.min(0.25, G.co.brand / 700) + dl.refs * 0.02, 0.15, 0.8);
+    const p = clamp((0.2 + Math.min(0.3, (W.outbound || 0) / (45 * s.scale)) + Math.min(0.25, G.co.brand / 700) + dl.refs * 0.02) * gtm(G, 'dealP'), 0.1, 0.85);
     if (first || chance(G, p)) {
       const d = newDeal(G, 'inbound');
       story(G, first ? `📨 A bigger fish: ${d.n} asks for a demo — ${unit(G, d.size)} if it lands. Big deals have names, deadlines and something in the way. ('deals', then 'work ${d.id}')` : `📨 New deal: ${d.n} (${unit(G, d.size)}) wants to talk. ('deals')`);

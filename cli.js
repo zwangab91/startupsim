@@ -399,10 +399,18 @@ if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
   } else {
     // real-time world: run the line command by command, pausing at each week boundary
     const cmds = [];
-    for (const c of splitInput(input)) {
-      const m = /^(end|e|next|n)\s+x(\d+)$/i.exec(c);
-      if (m) for (let i = 0; i < Math.min(6, +m[2]); i++) cmds.push('end');
-      else cmds.push(c);
+    const parts = splitInput(input);
+    const isGo = (c) => /^(go|resume|continue)$/i.test(c);
+    // 'go' runs whatever a decision interrupted last time
+    const pend = P.meta.pend || [];
+    if (!parts.every((c) => isGo(c) || /^(choose|c|ch)\b/i.test(c))) P.meta.pend = null;
+    for (const c0 of parts) {
+      for (const c of isGo(c0) ? (pend.length ? pend : ['status']) : [c0]) {
+        const m = /^(end|e|next|n)\s+x(\d+)$/i.exec(c);
+        if (m) for (let i = 0; i < Math.min(6, +m[2]); i++) cmds.push('end');
+        else cmds.push(c);
+      }
+      if (isGo(c0)) P.meta.pend = null;
     }
     if (!cmds.length) cmds.push('status');
     let ends = 0;
@@ -437,7 +445,12 @@ if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
       const halted = P.halt;
       save();
       if (halted) {
-        if (i < cmds.length - 1) emit(`(not run: ${cmds.slice(i + 1).join(', ')} — ${P.G && P.G.evq && P.G.evq.length ? 'a decision came up: choose, then re-send' : 'see above'})`);
+        if (i < cmds.length - 1) {
+          const dec = P.G && P.G.evq && P.G.evq.length;
+          if (dec) P.meta.pend = cmds.slice(i + 1);
+          emit(dec ? `(⏸ paused before: ${cmds.slice(i + 1).join(', ')} — a decision came up. 'choose <n>', then 'go' runs the rest: e.g. 'choose 1, go')` : `(not run: ${cmds.slice(i + 1).join(', ')} — see above)`);
+          if (dec) save();
+        }
         break;
       }
     }

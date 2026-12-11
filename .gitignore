@@ -1,3 +1,4 @@
 world/
 node_modules/
 *.tmp
+.claude/worktrees/

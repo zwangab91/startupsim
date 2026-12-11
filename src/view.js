@@ -344,7 +344,7 @@ export function growthModel(G) {
     launched: G.p.launched, slots, full: x.run.length >= slots,
     running: x.run.map((r) => ({ key: r.k, name: name(r.k), weeksLeft: Math.max(0, r.at - G.week) })),
     won: x.won.map(name), total: Object.keys(E).length,
-    menu: x.menu.map((m, i) => ({ n: i + 1, key: m.k, name: name(m.k), desc: E[m.k] ? E[m.k].d : '', weeks: E[m.k] ? E[m.k].wks : 0 })),
+    menu: x.menu.map((m, i) => ({ n: i + 1, key: m.k, name: name(m.k), desc: E[m.k] ? E[m.k].d : '', weeks: E[m.k] ? E[m.k].wks : 0, used: !!m.used })).filter((m) => !m.used),
     energy: energyDelta(G, 'deck'), // the engine charges an experiment like `deck`
   };
 }

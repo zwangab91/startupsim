@@ -118,14 +118,24 @@ export function setTarget(G, arg, add) {
   }
   const seg = findSeg(G, a);
   if (!seg) return say(G, `No such segment. 'segments' lists them.`);
-  if (mk.served.includes(seg.i) && (add || mk.served[0] === seg.i)) return say(G, `You already serve ${seg.n}.`);
+  if (add === 'drop') {
+    if (!mk.served.includes(seg.i)) return say(G, `You aren't targeting ${seg.n}.`);
+    if (mk.served.length < 2) return say(G, `${seg.n} is your only segment. 'target <#>' switches to another one.`);
+    mk.served = mk.served.filter((i) => i !== seg.i);
+    G.b.leads *= 0.9;
+    marketWeekly(G);
+    return say(G, `🎯 You stop selling to ${seg.n}. Focus is back on ${servedSegs(G).map((x) => x.n).join(' + ')}; your customer mix (fit, price they accept, channels) shifts back over the next ~2 months.`);
+  }
+  if (mk.served.includes(seg.i) && (add || mk.served[0] === seg.i)) return say(G, `You already serve ${seg.n}.${mk.served.length > 1 ? ` ('target drop ${seg.i}' stops serving them.)` : ''}`);
   if (mk.cd > G.week) return say(G, `You repositioned ${6 - (mk.cd - G.week)}w ago. Give it ${mk.cd - G.week} more week${mk.cd - G.week > 1 ? 's' : ''} before changing course again — the team (and the market) need consistency.`);
   if (add && mk.served.length) {
     if (seg.talks < 3) return say(G, `You've barely spoken to ${seg.n} (${seg.talks} interviews). Talk to at least 3 before expanding into them ('talk ${seg.i}').`);
     mk.served.push(seg.i);
     mk.cd = G.week + 6;
     marketWeekly(G);
-    say(G, `🎯 Expanding into ${seg.n}. Your market just got bigger (${Math.round(mk.reach * 100)}% of the sector) — your average fit now blends all ${mk.served.length} segments.`);
+    const cur = G.mk.segs[mk.served[0] - 1];
+    say(G, `🎯 Expanding into ${seg.n}. Your market just got bigger (${Math.round(mk.reach * 100)}% of the sector) — but fit, the price customers accept and the channels that work now BLEND across all ${mk.served.length} segments.`);
+    say(G, `   ${seg.n} vs ${cur.n}: fit ${segBonus(G, seg) >= segBonus(G, cur) ? 'as good or better' : segBonus(G, cur) - segBonus(G, seg) >= 8 ? 'much worse — this will pull PMF down until you ship their must-haves' : 'a little worse'}${seg.kp && cur.kp ? ` · pays ${seg.wtp}× vs ${cur.wtp}× list` : ''}${seg.kc && cur.kc && seg.chan !== cur.chan ? ` · reached via ${CHAN[seg.chan]}, not ${CHAN[cur.chan]}` : ''}. Changed your mind? 'target drop ${seg.i}'.`);
     return;
   }
   const had = mk.served.length > 0;
@@ -212,7 +222,7 @@ const expCost = (G, e) => Math.round((e.cost * [1, 1, 2, 4, 8, 15, 25, 25][G.co.
 export const expSlots = (G) => 1 + (dept(G, 'marketing').length >= 2 || hasExec(G, 'cmo') ? 1 : 0) + (G.co.stage >= 4 ? 1 : 0);
 function expRefresh(G, force) {
   const x = G.mk.exp;
-  if (!force && x.menu.length && G.week - x.menuAt < 8) return;
+  if (!force && G.week - x.menuAt < 8) return;
   const pool = Object.keys(EXPERIMENTS).filter((k) => !x.won.includes(k) && !x.run.some((r) => r.k === k) && (x.cool[k] || 0) <= G.week && (!EXPERIMENTS[k].when || EXPERIMENTS[k].when(G)));
   x.menu = shuffle(G, pool).slice(0, 3).map((k) => ({ k, gut: clamp(EXPERIMENTS[k].p(G) + gauss(G, 0, 0.12), 0, 1) }));
   x.menuAt = G.week;
@@ -226,9 +236,10 @@ export function expView(G) {
   for (const r of x.run) out.push(`  ⏳ ${EXPERIMENTS[r.k].n} — results in ${r.at - G.week}w`);
   x.menu.forEach((m, i) => {
     const e = EXPERIMENTS[m.k];
+    if (m.used) return void out.push(`  ${i + 1}) ${e.n.padEnd(30)} (started)`);
     out.push(`  ${i + 1}) ${e.n.padEnd(30)} ${e.d} · ${money(expCost(G, e))} + 1 focus · ${e.wks}w · your gut: ${gutWord(m.gut)}`);
   });
-  if (!x.menu.length) out.push('  (no new ideas right now — more appear as the company grows)');
+  if (!x.menu.some((m) => !m.used)) out.push(`  (no untried ideas right now — the next batch arrives in ~${Math.max(1, 8 - (G.week - x.menuAt))}w)`);
   out.push(`  'exp <#>' runs one. Wins are permanent. Odds depend on your segment's channel, PMF and your skills — a loss still teaches you where NOT to spend. New ideas every ~8 weeks.`);
   return out;
 }
@@ -237,6 +248,7 @@ export function expStart(G, arg) {
   const x = G.mk.exp;
   const m = x.menu[parseInt(arg, 10) - 1] || x.menu.find((q) => q.k === String(arg).toLowerCase());
   if (!m) return say(G, `Which experiment? 'exp' lists this quarter's ideas.`), false;
+  if (m.used) return say(G, `${EXPERIMENTS[m.k].n} is already under way. ('exp' lists the others.)`), false;
   if (x.run.length >= expSlots(G)) return say(G, `You're already running ${x.run.length} experiment${x.run.length > 1 ? 's' : ''} (max ${expSlots(G)}; a 2-person marketing team or a CMO adds a slot).`), false;
   const e = EXPERIMENTS[m.k];
   const c = expCost(G, e);
@@ -244,7 +256,7 @@ export function expStart(G, arg) {
   if (G.co.cash >= c) addCash(G, -c);
   else G.f.savings -= c;
   x.run.push({ k: m.k, at: G.week + e.wks, p: e.p(G) });
-  x.menu = x.menu.filter((q) => q !== m);
+  m.used = true; // keep the numbering stable for the rest of the list
   say(G, `🧪 Experiment started: ${e.n} (${e.d}). ${money(c)} committed. Results in ${e.wks} weeks.`);
   return true;
 }
@@ -283,7 +295,7 @@ export const OPPS = {
   journalist: { w: 2, t: () => `A ${MEDIA.pub} journalist wants a quote on where the industry is going`, c: { f: 1 }, r: (G) => (chance(G, 0.82) ? (brand(G, 25), rep(G, 2), `You're quoted, accurately, above a rival's founder. Screenshot saved.`) : (brand(G, -8), `You're misquoted into saying something dumb. Three people email you about it.`)) },
   mentor: { w: 2, t: () => `A founder who exited twice offers you an hour`, c: { f: 1 }, r: (G) => { const k = pick(G, ['product', 'sales', 'lead', 'raise']); xp(G, k, 4); energy(G, 6); return `One hour, eleven pages of notes. You feel less alone.`; } },
   gig: { w: 2, when: (G) => G.co.stage <= 1 && G.f.savings < 60000, s: (G) => ({ amt: ri(G, 5, 9) * 1000 }), t: (G, d) => `A former colleague needs a week of consulting: ${money(d.amt)}`, c: { f: 2 }, r: (G, d) => ((G.f.savings += d.amt), energy(G, -6), `Easy money, boring work. ${money(d.amt)} into your personal account.`) },
-  feedback: { w: 3, when: (G) => G.p.launched && G.p.backlog.some((f) => f.known < 2), t: () => `A power user sent a 3-page feedback doc`, c: { f: 1 }, r: (G) => { const fs = G.p.backlog.filter((f) => f.known < 2).slice(0, 3); for (const f of fs) (f.known = 2), (f.est = f.need); fitChange(G, 0.4); G.p.insight += 1; return `Gold. Real demand confirmed for: ${fs.map((f) => `“${f.n}” ${'★'.repeat(Math.round(f.need / 2)) || '—'}`).join(', ')}.`; } },
+  feedback: { w: 3, when: (G) => G.p.launched && G.p.backlog.some((f) => f.known < 2), t: () => `A power user sent a 3-page feedback doc`, c: { f: 1 }, r: (G) => { const fs = G.p.backlog.filter((f) => f.known < 2).slice(0, 3); for (const f of fs) (f.known = 2), (f.est = f.need); fitChange(G, 0.4); G.p.insight += 1; return `Gold. Now you know the real demand for: ${fs.map((f) => `“${f.n}” ${'★'.repeat(Math.round(f.need / 2))}${'☆'.repeat(5 - Math.round(f.need / 2))}${f.need < 4 ? ' (skip it)' : f.need >= 7 ? ' (build it)' : ''}`).join(', ')}.`; } },
   award: { w: 2, when: (G) => G.p.launched, t: () => `Applications close Friday for the “${S({ co: { sector: 'saas' } }) ? 'Startups to Watch' : ''}” list`, c: { f: 1 }, r: (G) => (chance(G, 0.3 + G.f.rep / 200 + Math.min(0.3, G.b.mrr / 200000)) ? (brand(G, 45), rep(G, 3), morale(G, 5), `You made the list. The badge goes on the website within the hour.`) : `“The standard of entries was exceptionally high this year.”`) },
   security: { w: 2, when: (G) => G.p.launched && S(G).scale <= 3, s: (G) => ({ co: pick(G, ENT_NAMES) }), t: (G, d) => `${d.co} sent a 212-question security questionnaire`, c: { f: 1 }, r: (G, d) => { if (chance(G, 0.35 + G.p.quality / 180)) { const n = scaleN(G, 3); addCust(G, n); recalcMrr(G); G.st.bigLogo = (G.st.bigLogo || 0) + 1; return `You answer all 212. ${d.co} signs a pilot (+${n} ${unitN(G, n)}) — a logo you can put on the homepage.`; } return `You answer all 212. Question 147 (“SOC 2 report?”) sinks you.`; } },
   discount: { w: 2, when: (G) => G.p.launched && G.b.cust >= 4 * S(G).scale, s: (G) => ({ co: pick(G, SMB_NAMES) }), t: (G, d) => `${d.co}: “Match our budget (−30%) or we have to cancel.”`, c: {}, r: () => `You match it. They stay, and promise not to tell anyone. (They will tell everyone.)`, x: (G, d) => (loseCust(G, scaleN(G, 1)), recalcMrr(G), `${d.co} cancelled after you ignored their discount request.`) },
