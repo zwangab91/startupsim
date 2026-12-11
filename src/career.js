@@ -168,9 +168,12 @@ export function switchIn(P, G) {
 // ───────────────────────── views ─────────────────────────
 export function empireLine(P) {
   const ss = liveSide(P);
-  if (!ss.length) return null;
+  const c = career(P);
+  // money you made before this company: say so, or a founder with millions outside plays as if broke
+  const own = c.wealth >= 50000 ? `your own money outside this company: ${money(c.wealth)} → 'fund <$>' puts it to work here, no dilution` : '';
+  if (!ss.length) return own ? `🏛 ${own[0].toUpperCase()}${own.slice(1)}` : null;
   const need = ss.filter((g) => g.auto.esc);
-  return `🏛 Also yours: ${ss.map((g) => `${g.co.name} ${money(g.b.mrr)} MRR${g.auto.esc ? ' ⚠' : ''}`).join(' · ')} → 'companies'${need.length ? ` · ${need[0].co.name} needs its chairman` : ''}`;
+  return `🏛 Also yours: ${ss.map((g) => `${g.co.name} ${money(g.b.mrr)} MRR${g.auto.esc ? ' ⚠' : ''}`).join(' · ')} → 'companies'${need.length ? ` · ${need[0].co.name} needs its chairman` : ''}${own ? ` · ${own}` : ''}`;
 }
 export function careerView(P) {
   const c = career(P);

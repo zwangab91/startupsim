@@ -76,7 +76,7 @@ ev('clone', {
   title: 'They Shipped It First',
   text: (G, d) => `Your phone buzzes at breakfast: three friends sent the same link. ${d.r} just announced ${G.p.launched ? 'a feature set that looks exactly like your roadmap' : 'a product that looks exactly like yours'}. ${MEDIA.pub} is calling them “the future of the category.”`,
   choices: [
-    { l: 'Ignore the noise. Call five customers.', r: (G) => { G.p.insight += 2; fitChange(G, 1.5); return `Customers barely noticed the announcement. You learn two things ${'they'} got wrong. (+insight)`; } },
+    { l: 'Ignore the noise. Call five customers.', r: (G) => { G.p.insight += 2; fitChange(G, 1.5); focusPenalty(G, 1); return `Customers barely noticed the announcement. You learn two things they got wrong. The calls eat a day you had other plans for. (+insight, −1 focus next week)`; } },
     { l: 'Crunch. Ship faster than them.', r: (G) => { G.p.built += 18; debt(G, 8); energy(G, -14); return `A brutal week of 16-hour days. Big progress, sloppy code, and your eye is twitching.`; } },
     { l: 'Study them obsessively.', r: (G) => { energy(G, -6); G.flags.knowRival = true; return `You lose two days to their docs and pricing page. You know exactly where they're strong now. You also feel sick.`; } },
   ],
@@ -599,7 +599,7 @@ ev('imposter', {
   title: '3 AM',
   text: (G) => `You're awake again. The thought loop: ${pick(G, ['everyone is going to find out you have no idea what you\'re doing', 'the competitor\'s founder went to a better school and has more funding', 'you\'re wasting the best years of your life', G.team.length ? 'your employees trusted you with their careers' : 'everyone you used to work with just got promoted'])}. The ceiling offers no counterargument.`,
   choices: [
-    { l: 'Text a founder friend who\'s been there.', r: (G) => { energy(G, 8); G.p.insight += 1; return `They reply in two minutes: “lol same. every week. coffee tomorrow?” It helps more than it should.`; } },
+    { l: 'Text a founder friend who\'s been there.', r: (G) => { energy(G, 8); G.p.insight += 1; focusPenalty(G, 1); return `They reply in two minutes: “lol same. every week. coffee tomorrow?” Coffee becomes lunch becomes most of the day. It helps more than it should. (+energy, −1 focus next week)`; } },
     { l: 'Write it all down, then sleep.', r: (G) => { energy(G, 5); return `On paper, the fears look smaller. A few are even to-do items.`; } },
     { l: 'Get up and work.', r: (G) => { energy(G, -6); G.p.built += 4; return `You ship a small fix at 4:30 AM. Tomorrow is going to hurt.`; } },
   ],

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Default Alive: one self-contained file (build 8f7e612281). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build 666755a485). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -519,7 +519,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build 8f7e612281: 19 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build 666755a485: 19 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -2505,7 +2505,7 @@ ev('clone', {
   title: 'They Shipped It First',
   text: (G, d) => `Your phone buzzes at breakfast: three friends sent the same link. ${d.r} just announced ${G.p.launched ? 'a feature set that looks exactly like your roadmap' : 'a product that looks exactly like yours'}. ${MEDIA.pub} is calling them “the future of the category.”`,
   choices: [
-    { l: 'Ignore the noise. Call five customers.', r: (G) => { G.p.insight += 2; fitChange(G, 1.5); return `Customers barely noticed the announcement. You learn two things ${'they'} got wrong. (+insight)`; } },
+    { l: 'Ignore the noise. Call five customers.', r: (G) => { G.p.insight += 2; fitChange(G, 1.5); focusPenalty(G, 1); return `Customers barely noticed the announcement. You learn two things they got wrong. The calls eat a day you had other plans for. (+insight, −1 focus next week)`; } },
     { l: 'Crunch. Ship faster than them.', r: (G) => { G.p.built += 18; debt(G, 8); energy(G, -14); return `A brutal week of 16-hour days. Big progress, sloppy code, and your eye is twitching.`; } },
     { l: 'Study them obsessively.', r: (G) => { energy(G, -6); G.flags.knowRival = true; return `You lose two days to their docs and pricing page. You know exactly where they're strong now. You also feel sick.`; } },
   ],
@@ -3028,7 +3028,7 @@ ev('imposter', {
   title: '3 AM',
   text: (G) => `You're awake again. The thought loop: ${pick(G, ['everyone is going to find out you have no idea what you\'re doing', 'the competitor\'s founder went to a better school and has more funding', 'you\'re wasting the best years of your life', G.team.length ? 'your employees trusted you with their careers' : 'everyone you used to work with just got promoted'])}. The ceiling offers no counterargument.`,
   choices: [
-    { l: 'Text a founder friend who\'s been there.', r: (G) => { energy(G, 8); G.p.insight += 1; return `They reply in two minutes: “lol same. every week. coffee tomorrow?” It helps more than it should.`; } },
+    { l: 'Text a founder friend who\'s been there.', r: (G) => { energy(G, 8); G.p.insight += 1; focusPenalty(G, 1); return `They reply in two minutes: “lol same. every week. coffee tomorrow?” Coffee becomes lunch becomes most of the day. It helps more than it should. (+energy, −1 focus next week)`; } },
     { l: 'Write it all down, then sleep.', r: (G) => { energy(G, 5); return `On paper, the fears look smaller. A few are even to-do items.`; } },
     { l: 'Get up and work.', r: (G) => { energy(G, -6); G.p.built += 4; return `You ship a small fix at 4:30 AM. Tomorrow is going to hurt.`; } },
   ],
@@ -8400,9 +8400,12 @@ function switchIn(P, G) {
 // ───────────────────────── views ─────────────────────────
 function empireLine(P) {
   const ss = liveSide(P);
-  if (!ss.length) return null;
+  const c = career(P);
+  // money you made before this company: say so, or a founder with millions outside plays as if broke
+  const own = c.wealth >= 50000 ? `your own money outside this company: ${money(c.wealth)} → 'fund <$>' puts it to work here, no dilution` : '';
+  if (!ss.length) return own ? `🏛 ${own[0].toUpperCase()}${own.slice(1)}` : null;
   const need = ss.filter((g) => g.auto.esc);
-  return `🏛 Also yours: ${ss.map((g) => `${g.co.name} ${money(g.b.mrr)} MRR${g.auto.esc ? ' ⚠' : ''}`).join(' · ')} → 'companies'${need.length ? ` · ${need[0].co.name} needs its chairman` : ''}`;
+  return `🏛 Also yours: ${ss.map((g) => `${g.co.name} ${money(g.b.mrr)} MRR${g.auto.esc ? ' ⚠' : ''}`).join(' · ')} → 'companies'${need.length ? ` · ${need[0].co.name} needs its chairman` : ''}${own ? ` · ${own}` : ''}`;
 }
 function careerView(P) {
   const c = career(P);
@@ -10889,8 +10892,12 @@ function exec(P, input, world) {
 function summary(P) {
   // the company you run, or the biggest one a CEO runs for you
   const G = P.G && !P.G.over ? P.G : (P.side || []).filter((x) => !x.over).sort((a, b) => b.b.mrr - a.b.mrr)[0] || P.G;
-  if (!G) return { player: P.profile.name, co: null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0 };
+  // the founder outlives the company: what they are worth today and how much they have going at once
+  const side = (P.side || []).filter((x) => !x.over);
+  const car = { nw: Math.round(netWorth(P).total), cos: side.length + (P.G && !P.G.over ? 1 : 0), ceo: side.length, bets: career(P).angel.port.filter((h) => h.alive).length };
+  if (!G) return { player: P.profile.name, co: null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0, ...car };
   return {
+    ...car,
     player: P.profile.name, co: G.co.name, sector: G.co.sector, stage: STAGES[G.co.stage], week: G.week, mrr: G.b.mrr, val: G.over ? 0 : valuation(G),
     cash: G.co.cash, team: G.team.length, over: G.over ? G.over.title : null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0,
     mrr8: G.h.mrr.length > 8 ? G.h.mrr[G.h.mrr.length - 9] : 0, t: Date.now(),

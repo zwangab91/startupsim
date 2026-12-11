@@ -266,11 +266,14 @@ const world = {
     const out = ['LEADERBOARD — live companies by valuation'];
     if (!live.length) out.push('  (no live companies)');
     live.forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.co} (${s.player})${s.player === name ? ' ← you' : ''} · ${SECT[s.sector]}${s.seg ? ' → ' + s.seg : ''} · ${s.stage} · wk ${s.week} · MRR ${money(s.mrr)} · team ${s.team} · val ${money(s.val)}`));
-    const fd = sums.slice().sort((a, b) => b.lpTotal - a.lpTotal);
+    const fd = sums.slice().sort((a, b) => (b.nw || 0) - (a.nw || 0) || b.lpTotal - a.lpTotal);
     out.push(...showcaseLines());
     if (ecoLine()) out.push(ecoLine());
-    out.push('FOUNDERS — lifetime legacy');
-    fd.forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.player}${s.player === name ? ' ← you' : ''} · ${s.lpTotal} LP · ${s.runs} finished compan${s.runs === 1 ? 'y' : 'ies'} · best net worth ${money(s.best || 0)}`));
+    out.push('FOUNDERS — by what the whole career is worth today (companies end; this list does not)');
+    fd.forEach((s, i) => {
+      const doing = [s.cos ? `${s.cos} compan${s.cos === 1 ? 'y' : 'ies'} alive${s.ceo ? ` (${s.ceo} under a CEO)` : ''}` : 'between companies', s.runs ? `${s.runs} finished` : '', s.bets ? `${s.bets} angel bet${s.bets === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+      out.push(`  ${String(i + 1).padStart(2)}. ${s.player}${s.player === name ? ' ← you' : ''} · net worth ${money(s.nw || 0)} · ${doing} · ${s.lpTotal} LP`);
+    });
     out.push(`  'look <founder>' for a profile · 'dm <founder> <msg>' · 'partner <founder>' to propose co-marketing`);
     return out;
   },

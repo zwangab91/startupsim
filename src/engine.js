@@ -2169,8 +2169,12 @@ export function exec(P, input, world) {
 export function summary(P) {
   // the company you run, or the biggest one a CEO runs for you
   const G = P.G && !P.G.over ? P.G : (P.side || []).filter((x) => !x.over).sort((a, b) => b.b.mrr - a.b.mrr)[0] || P.G;
-  if (!G) return { player: P.profile.name, co: null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0 };
+  // the founder outlives the company: what they are worth today and how much they have going at once
+  const side = (P.side || []).filter((x) => !x.over);
+  const car = { nw: Math.round(netWorth(P).total), cos: side.length + (P.G && !P.G.over ? 1 : 0), ceo: side.length, bets: career(P).angel.port.filter((h) => h.alive).length };
+  if (!G) return { player: P.profile.name, co: null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0, ...car };
   return {
+    ...car,
     player: P.profile.name, co: G.co.name, sector: G.co.sector, stage: STAGES[G.co.stage], week: G.week, mrr: G.b.mrr, val: G.over ? 0 : valuation(G),
     cash: G.co.cash, team: G.team.length, over: G.over ? G.over.title : null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0,
     mrr8: G.h.mrr.length > 8 ? G.h.mrr[G.h.mrr.length - 9] : 0, t: Date.now(),
