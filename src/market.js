@@ -58,7 +58,7 @@ export function initMarket(G) {
       chan: chance(G, 0.25) ? pick(G, CHANS) : chan,
       aff: i === hero ? ri(G, 13, 22) : i === second ? ri(G, 4, 11) : clamp(Math.round(gauss(G, -7, 7)), -20, 5),
       wants: wantsFor(wtp),
-      talks: 0, read: null, kw: [false, false], kp: false, kc: false, ks: false,
+      talks: 0, read: null, kw: [false, false], kp: false, kc: false, ks: false, sc: (G.perks || []).includes('scars'),
     })),
     served: [], bonus: -8, wtp: 1, vol: 1, cd: 0,
     exp: prev.exp || { run: [], won: [], cool: {}, menu: [], menuAt: -99 },
@@ -102,7 +102,7 @@ export function findSeg(G, a) {
   return G.mk.segs.find((s) => s.n.toLowerCase().includes(k)) || null;
 }
 export const sePct = (fit) => Math.round(clamp(fit * 0.6, 0, 100));
-export const readErr = (seg) => Math.max(2, Math.round(11 / Math.sqrt(Math.max(1, seg.talks) / 3)));
+export const readErr = (seg) => Math.max(seg.sc ? 1 : 2, Math.round(((seg.sc ? 0.55 : 1) * 11) / Math.sqrt(Math.max(1, seg.talks) / 3)));
 export function segRead(seg) {
   return seg.read == null ? 'no data' : `${sePct(seg.read)}% ±${Math.round(readErr(seg) * 0.6) || 1}`;
 }
@@ -319,6 +319,7 @@ export function inboxWeekly(G) {
   for (const it of G.inbox.filter((x) => x.exp <= G.week)) {
     const o = OPPS[it.k];
     if (o && o.x) story(G, `📥 ${o.x(G, it.d)}`);
+    else story(G, `📭 Expired unanswered: ${oppTitle(G, it)}.`);
   }
   G.inbox = G.inbox.filter((x) => x.exp > G.week);
   if (G.week < 2 || G.inbox.length >= 3 || !chance(G, 0.5)) return;
@@ -420,6 +421,7 @@ export function okrWeekly(G) {
   const o = G.okr;
   if (!o) {
     if (G.week >= 1 && !G.flags.okrAsked) (G.flags.okrAsked = true), fireEvent(G, 'okr');
+    else if (G.flags.okrAsked && (G.flags.okrNext || 0) <= G.week && !G.evq.some((q) => q.id === 'okr')) fireEvent(G, 'okr');
     return;
   }
   const d = OKR[o.k];

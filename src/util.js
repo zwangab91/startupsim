@@ -51,6 +51,7 @@ export function money(n) {
   else if (n >= 1e6) s = (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M';
   else if (n >= 1e4) s = Math.round(n / 1e3) + 'k';
   else if (n >= 1e3) s = (n / 1e3).toFixed(1) + 'k';
+  else if (n > 0 && n < 10 && Math.abs(n - Math.round(n)) > 0.004) s = n.toFixed(2); // consumer prices live in cents
   else s = String(Math.round(n));
   return (neg ? '-$' : '$') + s;
 }

@@ -498,9 +498,9 @@ export function raiseWeekly(G) {
   if (G.raise) {
     const R = ROUNDS[r.type];
     const live = r.list.filter((e) => e.status !== 'passed').length;
-    if (R.safe && r.got >= r.target) {
+    if (R.safe && r.got >= r.target && !r.hitSaid) {
       say(G, `✅ ${R.name} target hit — ${money(r.got)} raised. You can keep pitching to oversubscribe (up to ${money(R.max)}) or 'raise close' to get back to work.`);
-      r.target = R.max + 1; // only announce once
+      r.hitSaid = true;
     }
     if (live === 0 && !r.closing) {
       say(G, `Every investor on your list has passed. The ${R.name} process is dead.${r.got ? ' (You keep the ' + money(r.got) + ' wired.)' : ''}`);

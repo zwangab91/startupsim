@@ -229,6 +229,16 @@ export const PERKS = {
   serial: { n: 'Unlock: Serial Founder', cost: 30, d: 'New founder background. Requires a prior exit.', unlock: true, needsExit: true },
 };
 
+// Multi-month product bets, offered from Seed on. Like any feature, demand is unknown until you ask customers.
+export const BETS = {
+  enterprise: { n: 'Enterprise tier', cost: 260, d: 'SSO, audit logs, procurement-friendly contracts. If customers want it: real pricing power.', w: 'bigger customers now pay real money for it (pricing power +25%)' },
+  platform: { n: 'Open API & platform', cost: 320, d: 'Let others build on you. If customers want it: a wider market and stickier accounts.', w: 'partners are building on you (market +40%, churn down)' },
+  copilot: { n: 'AI copilot', cost: 300, d: 'The thing every investor asks about. If customers want it: a real jump in product-market fit.', w: 'users call it the reason they stay (PMF up, plenty of buzz)' },
+  second: { n: 'Second product line', cost: 420, d: 'A new SKU for the customers you already have. If they want it: more revenue per account.', w: 'existing customers are buying it (revenue per account +20%)' },
+  selfserve: { n: 'Self-serve motion', cost: 240, d: 'Sign up, pay and onboard with no human involved. If customers want it: conversion and cheaper growth.', w: 'people now buy without talking to anyone (conversion +15%, more leads)' },
+  mobile: { n: 'Mobile-first rebuild', cost: 340, d: 'Rebuilt around the phone. If customers want it: retention and word of mouth.', w: 'usage is daily now (churn down, word of mouth up)' },
+};
+
 export const FIRST = ['Maya', 'Priya', 'Diego', 'Kenji', 'Amara', 'Lukas', 'Sofia', 'Tariq', 'Hannah', 'Wei', 'Jamal', 'Ingrid', 'Ravi', 'Chloe', 'Mateo', 'Yuki', 'Nadia', 'Oscar', 'Leila', 'Sam', 'Elena', 'Kofi', 'Mei', 'Jonas', 'Aisha', 'Theo', 'Carmen', 'Dmitri', 'Zoe', 'Arjun', 'Freya', 'Malik', 'Nora', 'Pablo', 'Sana', 'Viktor', 'Imani', 'Felix', 'Rosa', 'Hiro', 'Tessa', 'Omar', 'Greta', 'Luis', 'Anika', 'Ben', 'Dara', 'Emeka', 'Lena', 'Marco'];
 export const LAST = ['Okafor', 'Nakamura', 'Lindqvist', 'Rao', 'Castillo', 'Novak', 'Haddad', 'Fischer', 'Tanaka', 'Mensah', 'Petrov', 'Alvarez', 'Chen', 'Dubois', 'Iyer', 'Kowalski', 'Moreau', 'Nguyen', 'Osei', 'Park', 'Quinn', 'Rossi', 'Silva', 'Torres', 'Ueda', 'Vasquez', 'Weber', 'Yilmaz', 'Zhang', 'Abbasi', 'Bergstrom', 'Cohen', 'Das', 'Eze', 'Farouk', 'Goldberg', 'Hoang', 'Ivanova', 'Jensen', 'Kim'];
 

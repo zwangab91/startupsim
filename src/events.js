@@ -280,7 +280,7 @@ ev('poach', {
   title: 'The Counter-Offer',
   text: (G, d) => { const e = emp(G, d.id); return e ? `${e.name} asks for a quick chat and closes the door. “${d.co} offered me ${money(e.salary * 1.7 + 60000)}. I don't want to leave, but... I have to think about it.”\nThey're your best engineer. Current pay: ${money(e.salary)} + ${e.equity.toFixed(2)}%.` : 'Your engineer already left.'; },
   choices: [
-    { l: 'Match with cash: +30% salary.', r: (G, d) => { const e = emp(G, d.id); if (!e) return 'Gone.'; e.salary = Math.round(e.salary * 1.3); e.morale = clamp(e.morale + 12, 0, 100); return `${first(e.name)} stays. The rest of the team will find out about the raise. They always do.`; } },
+    { l: 'Match with cash: +30% salary.', r: (G, d) => { const e = emp(G, d.id); if (!e) return 'Gone.'; e.salary = Math.max(Math.round(e.salary * 1.3), 60000); e.morale = clamp(e.morale + 12, 0, 100); return `${first(e.name)} stays. The rest of the team will find out about the raise. They always do.`; } },
     { l: 'Match with equity: +0.5%.', r: (G, d) => { const e = emp(G, d.id); if (!e) return 'Gone.'; if (e.traits.includes('mercenary') && chance(G, 0.7)) { removeEmployee(G, e); morale(G, -5); return `“Equity doesn't pay my mortgage.” ${first(e.name)} takes the ${d.co} offer.`; } dilute(G, 0.005); e.equity += 0.5; G.cap.emp += 0.5; e.morale = clamp(e.morale + 15, 0, 100); return `“...I'd rather own a piece of this.” ${first(e.name)} stays.`; } },
     { l: 'Appeal to the mission.', r: (G, d) => { const e = emp(G, d.id); if (!e) return 'Gone.'; xp(G, 'lead', 2); if (chance(G, 0.2 + G.f.skills.lead * 0.06 + (e.traits.includes('loyal') || e.traits.includes('missionary') ? 0.3 : 0) + (growthMo(G) > 10 ? 0.15 : 0))) { e.morale = clamp(e.morale + 8, 0, 100); return `You talk for two hours about what you're building. ${first(e.name)} turns ${d.co} down. No raise needed.`; } removeEmployee(G, e); morale(G, -7); debt(G, 4); return `${first(e.name)} listens kindly, and takes the offer. Their last day is Friday. The team is shaken.`; } },
     { l: 'Wish them well.', r: (G, d) => { const e = emp(G, d.id); if (!e) return 'Gone.'; removeEmployee(G, e); morale(G, -6); debt(G, 4); return `You shake hands. ${first(e.name)} was load-bearing; you'll feel this for months.`; } },
@@ -734,9 +734,13 @@ export function rollEvents(G) {
   const sinceLast = G.week - (G.flags.lastEvent || 0);
   const p = sinceLast >= 4 ? 0.85 : sinceLast >= 2 ? 0.45 : 0.2;
   if (!chance(G, p)) return;
-  const pool = Object.values(EVENTS).filter((e) => e.w > 0 && eligible(G, e));
-  const e = weighted(G, pool, (x) => x.w / (1 + ((G.evn || {})[x.id] || 0) * 2));
+  const at = G.evAt || (G.evAt = {});
+  let pool = Object.values(EVENTS).filter((e) => e.w > 0 && eligible(G, e));
+  const fresh = pool.filter((e) => G.week - (at[e.id] ?? -999) >= 45); // nothing twice within the same year
+  if (fresh.length) pool = fresh;
+  const e = weighted(G, pool, (x) => x.w / (1 + ((G.evn || {})[x.id] || 0) * 6));
   if (e) {
+    at[e.id] = G.week;
     fireEvent(G, e.id);
     G.flags.lastEvent = G.week;
   }

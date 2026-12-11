@@ -1,5 +1,5 @@
 // Text rendering: dashboard, views, help.
-import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA } from './data.js';
+import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA, BETS } from './data.js';
 import { money, num, pct, bar, spark, clamp } from './util.js';
 import { dealsLine } from './deals.js';
 import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept } from './core.js';
@@ -29,6 +29,7 @@ const aliveNow = (G) => (G.flags.da == null ? defaultAlive(G) : G.flags.da);
 // How much PMF (in displayed %) a feature is expected to add, as far as the founder can tell.
 export function pmfGain(G, f) {
   if (!f.known) return null;
+  if (f.bet) return f.est >= 6 ? 3.5 : f.est >= 4 ? 1.5 : 0;
   const ins = 1 + Math.min(G.p.insight, 25) * 0.02;
   const room = clamp((G.p.fitCap - G.p.fit) / 35, 0.12, 1);
   let g = (Math.max(0, f.est - 2) * 0.5 * ins + (f.fx === 'fit' ? 1 : 0)) * (f.est > 2 ? room : 1);
@@ -58,13 +59,13 @@ export function bottleneck(G) {
     }
     if (!building && (best || G.p.backlog.length)) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar) and nobody built anything last week. Features are what move PMF. Next: ${best ? `'build ${best.f.id}' and 'code' on “${best.f.n}” (≈ +${best.g.toFixed(1)}% PMF)` : "'code'"}${G.team.some((e) => e.role === 'eng') ? '' : " — or 'recruit eng' so it gets built without you"}.`;
     if (p.kw.includes(false)) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar). You don't yet know both must-haves of ${p.n}. Next: 'talk ${p.i}' until they tell you.`;
-    if (G.p.fit >= G.p.fitCap - 3 && !(best && best.g >= 2)) return `🧭 Bottleneck: THE IDEA — PMF ${pmf}% and the core product is near its ceiling for these customers. Next: a segment that wants it more ('segments', 'talk <#>'), or 'pivot'.`;
+    if (G.p.fit >= G.p.fitCap - 3 && !(best && best.g >= 2)) return `🧭 Bottleneck: THE IDEA — PMF ${pmf}% and the core product is near its ceiling for these customers. Next: raise the ceiling — sequels (“… v2”) and 🎲 big bets deepen the product, and every dozen customer interviews ('talk') lifts it a little — or find a segment that wants it more ('segments'), or 'pivot'.`;
     if (best) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar). Next: ship “${best.f.n}” (≈ +${best.g.toFixed(1)}% PMF, ${wks(best.f)})${G.p.cur === best.f.id ? ' — in progress' : ` → 'build ${best.f.id}'`}. Low-demand features add nothing.`;
     return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar) and you don't know what to build. Next: 'talk' / 'support' to learn which features customers actually want.`;
   }
   const hands = G.team.length + (G.cof ? 1 : 0);
   const rw = runwayWeeks(G);
-  if ((W.leadsIn || 0) + (W.oneoff || 0) < Math.max(3, G.b.cust * 0.04) * S(G).scale) return `🧭 Bottleneck: DEMAND — the product works (PMF ${pmf}%) but few people hear about it. Next: 'market', a growth experiment ('exp')${G.b.ads === 0 && rw > 26 ? ", or 'ads <$/wk>'" : ''}${p.kc ? ` — ${p.n} are reached via ${CHAN[p.chan]}` : ''}.`;
+  if ((W.leadsIn || 0) + (W.oneoff || 0) < Math.max(3, G.b.cust * 0.04) * S(G).scale) return `🧭 Bottleneck: DEMAND — the product works (PMF ${pmf}%) but few people hear about it. Next: ${p.kc ? { content: "'market' (they find products through content/SEO)", ads: `'ads <$/wk>' (they respond to paid ads)${rw < 26 ? ' once you can afford it' : ''}`, sales: "'sell' and 'recruit sales' (they buy through direct sales)", viral: "ship sharing/virality features and run a referral experiment (they spread it by word of mouth)" }[p.chan] : "'market'"}, plus a growth experiment ('exp').`;
   if (hands <= 1 && rw > 30) return `🧭 Bottleneck: HANDS — demand and product are fine; you are the limit. Next: 'recruit sales' / 'recruit eng'${G.st.raised ? '' : ", or 'raise' to afford a team"}.`;
   if (!G.raise && G.co.stage < 2 && G.b.mrr >= 8000) return `🧭 Bottleneck: CAPITAL — this works; money would make it work faster. Next: 'raise' (see what investors would say now).`;
   return null;
@@ -358,7 +359,7 @@ export function actionsList(G) {
 export function roadmapView(G) {
   const out = [];
   const stars = (f) => (f.known === 0 ? 'demand ?????' : 'demand ' + '★'.repeat(Math.round(clamp(f.est, 0, 10) / 2)) + '☆'.repeat(5 - Math.round(clamp(f.est, 0, 10) / 2)) + (f.known === 1 ? ' (rough guess)' : ' (confirmed)'));
-  const FX = { churn: 'retention', fit: 'core value', viral: 'virality', arpa: 'pricing power', ent: 'sales-ready', quality: 'quality', hype: 'hype', conv: 'conversion', leads: 'top-of-funnel', tam: 'bigger market', margin: 'gross margin' };
+  const FX = { churn: 'retention', bet: '🎲 BIG BET', fit: 'core value', viral: 'virality', arpa: 'pricing power', ent: 'sales-ready', quality: 'quality', hype: 'hype', conv: 'conversion', leads: 'top-of-funnel', tam: 'bigger market', margin: 'gross margin' };
   if (!G.p.launched) out.push(`MVP: ${Math.round(G.p.built)}/${G.p.need} build points. Feature ideas below are for after launch.`);
   out.push(`Engineering mode: ${G.p.mode} · tech debt ${Math.round(G.p.debt)}% · quality ${Math.round(G.p.quality)} · shipped: ${G.p.shipped.length ? G.p.shipped.slice(-6).join(', ') : 'nothing yet'}`);
   for (const f of G.p.backlog) {
@@ -367,6 +368,7 @@ export function roadmapView(G) {
     const fans = G.mk.segs.filter((x) => x.wants.includes(f.n) && x.kw[x.wants.indexOf(f.n)]);
     const tag = fans.length ? `  🎯 must-have for ${fans.map((x) => x.n + (G.mk.served.includes(x.i) ? ' ◀ your target' : '')).join(' & ')}` : '';
     out.push(` ${cur} ${String(f.id).padStart(2)}  ${f.n.padEnd(30)} ${f.done > 0 ? bar(f.done / f.cost, 6) + ' ' + Math.round(f.done) + '/' + f.cost : 'cost ' + String(f.cost).padEnd(4)}  ${stars(f)}  [${FX[f.fx]}]${f.known ? (pmfGain(G, f) >= 0.4 ? ` ≈ +${pmfGain(G, f).toFixed(1)}% PMF` : ' ≈ no PMF gain') : ''}${q}${tag}`);
+    if (f.bet) out.push(`       🎲 ${BETS[f.bet].d} A flop costs the same as a hit.`);
   }
   out.push(`  'build <#>' sets current work ('build <#> <#> ...' queues several) · 'build refactor' / 'build polish' · 'talk' reveals demand; 'talk <segment#>' reveals that segment's must-haves`);
   out.push(`  PMF moves when you ship what customers demand: must-haves of your target first, then the highest-demand features. Low-demand ones are wasted weeks.`);

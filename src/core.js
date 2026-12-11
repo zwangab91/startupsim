@@ -18,7 +18,8 @@ export function queueEvent(G, id, d = {}) {
 // ---- founder -------------------------------------------------------------
 export function energy(G, d) {
   const f = G.f;
-  if (d < 0) d *= f.costMult || 1;
+  // an ops hire takes payroll, legal and scheduling off the founder's plate
+  if (d < 0) d *= (f.costMult || 1) * (1 - Math.min(0.3, 0.15 * (G.team || []).filter((e) => e.role === 'ops' || e.role === 'coo').length));
   f.energy = clamp(f.energy + d, 0, 100);
 }
 export function eff(G) {
