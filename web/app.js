@@ -18,6 +18,7 @@ import * as view$ from '../src/view.js';
 import * as career$ from '../src/career.js';
 import { ORDERS, execOrder } from '../src/exec.js';
 import { crisisView } from '../src/crisis.js';
+import { casesView, casesModel } from '../src/cases.js';
 
 // ───────────────────────── storage ─────────────────────────
 const KEY = { save: 'default-alive:v1:save', world: 'default-alive:v1:world', ui: 'default-alive:v1:ui' };
@@ -738,6 +739,24 @@ function crisisSec() {
   return section(G.crx.on || G.crx.wall ? 'On fire' : 'Past crises', null, term(text, 'term-paper'), row.length ? h('div', { class: 'paper-row' }, row) : null);
 }
 
+// An open question: the board as text, the three sources and the four fixes as buttons.
+function caseSec() {
+  const G = P.G;
+  if (!G.cs || !((G.cs.on && G.cs.on.t0 != null) || G.cs.past.length)) return null;
+  const m = casesModel(G);
+  const text = casesView(G).join('\n');
+  const noF = G.focus.left < 1;
+  const why = noF ? 'No focus left this week' : '';
+  const row = [];
+  if (m && m.pend == null) {
+    if (m.dataLeft > 0) row.push(cmdBtn('Read the records', 'case data', { ...P_BTN, focus: true, ok: !noF, why, title: 'Never wrong, but only rules one explanation out' }));
+    if (m.seeLeft > 0) row.push(cmdBtn('Go and see', 'case see', { ...P_BTN, focus: true, ok: !noF, why, title: `Right about 4 times in 5; costs ${m.seeCost.t}` }));
+    for (const w of m.who.slice(0, 4)) row.push(cmdBtn(`Ask ${w.name.split(' ')[0]}`, `case ask ${w.id}`, { ...P_BTN, focus: true, ok: !noF, why, title: w.note || 'Right about 2 times in 3' }));
+    m.sus.forEach((s, i) => { if (!s.out) row.push(cmdBtn(`Fix #${i + 1}: ${s.fix.length > 50 ? s.fix.slice(0, 48) + '…' : s.fix}`, `case call ${i + 1}`, { ...P_BTN, title: `${s.n} — ${s.price}`, confirm: `Commit to: ${s.fix} (${s.price})?` })); });
+  }
+  return section(m ? 'Open question' : 'Past questions', null, term(text, 'term-paper'), row.length ? h('div', { class: 'paper-row' }, row) : null);
+}
+
 function panelTeam() {
   const G = P.G;
   const rows = teamRows(G);
@@ -1276,7 +1295,7 @@ function panelGoals() {
   const obj = v.objective
     ? section('This quarter’s objective', `${v.objective.weeksLeft}w left, +${v.objective.lp} LP`, h('p', { class: 'obj' }, v.objective.label), h('div', { class: 'meter-row' }, h('span', { class: 'meter-cap' }, `${v.objective.pct}%`), meter(v.objective.frac, v.objective.frac >= 1 ? 'good' : 'ok')))
     : section('This quarter’s objective', null, h('p', { class: 'empty' }, 'None right now. Quarterly planning comes up as a decision; pick one objective and hitting it banks legacy points.'));
-  return [crisisSec(), obj, section('Milestones', `${m.banked} LP banked this run`, list(m.main)), section('Side quests', m.okrLp ? `${m.okrLp} LP from ${plural(m.okrs, 'objective')}` : null, list(m.side)), h('p', { class: 'note' }, 'Legacy points are banked the moment you hit a milestone or an objective. Spend them under Legacy; perks apply from your next company.')];
+  return [crisisSec(), caseSec(), obj, section('Milestones', `${m.banked} LP banked this run`, list(m.main)), section('Side quests', m.okrLp ? `${m.okrLp} LP from ${plural(m.okrs, 'objective')}` : null, list(m.side)), h('p', { class: 'note' }, 'Legacy points are banked the moment you hit a milestone or an objective. Spend them under Legacy; perks apply from your next company.')];
 }
 
 function perkShop(src) {

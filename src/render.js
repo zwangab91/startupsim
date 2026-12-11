@@ -10,6 +10,7 @@ import { mLP } from './endgame.js';
 import { mechLine, mechHelp, mechManual } from './mech.js';
 import { leakLine, leakOpen } from './leak.js';
 import { crisisLine } from './crisis.js';
+import { casesLine } from './cases.js';
 import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, wantPts, CHAN, EXPERIMENTS, expSlots } from './market.js';
 
 export function milestoneProgress(G, m) {
@@ -152,6 +153,7 @@ export function status(G, world) {
   if (mechLine(G)) out.push(mechLine(G));
   if (leakLine(G)) out.push(leakLine(G));
   if (crisisLine(G)) out.push(crisisLine(G));
+  if (casesLine(G)) out.push(casesLine(G));
   if (G.empire) out.push(G.empire);
   const m = avgMorale(G);
   const teamStr = G.team.length ? `${G.team.length} staff (morale ${Math.round(m)}${m < 45 ? ' ⚠' : ''})` : 'no employees';
@@ -203,6 +205,7 @@ export function dash(G, world, profile) {
   if (mechLine(G)) out.push(mechLine(G));
   if (leakLine(G)) out.push(leakLine(G));
   if (crisisLine(G)) out.push(crisisLine(G));
+  if (casesLine(G)) out.push(casesLine(G));
   if (G.empire) out.push(G.empire);
   const m = avgMorale(G);
   const en = Math.round(f.energy);
@@ -376,6 +379,7 @@ export function actionsList(G) {
     L('market', 'content, launches, community → brand & leads');
     L('support', 'handle tickets yourself: cuts churn, surfaces insight');
     if (G.crx && (G.crx.on || G.crx.wall)) L('crisis [move]', `🔥 what is on fire, what it costs each week, what ends it ('reorg' once the org has the executives)`);
+    if (G.cs && G.cs.on && G.cs.on.t0 != null) L('case ask|data|see', `🔎 look into the open question: ask a person, read the records, or go and see; 'case call <#>' commits to a fix ('case' shows the board)`);
     if (leakOpen(G)) L('leavers', `call three customers who cancelled: find the real reasons people leave ('leaks' shows the pattern, 'plug <#>' fixes one)`);
   } else {
     L('sell', 'pre-sell: letters of intent & waitlist (investors love LOIs)');
@@ -523,6 +527,8 @@ export function helpText(topic) {
       'If a decision pops up mid-chain, the rest of the line is paused — `choose <n>` answers it and picks the line back up; `go` runs anything still waiting.',
       'THE CAREER: no company is the end of the game. Sell one, lose one, or `handover` one to a CEO and it keeps running while you found the next — same world, same you, same money. `companies` shows everything you own; `fund <$>` puts your own money into a company and `angel` backs other founders with it; `ambitions` is what you are playing for.',
       'TROUBLE: once a company is comfortable, the world comes back for it — a price war, an outage, a funding winter, a raid on your best people, a customer too big to lose. A crisis shows what it costs each week and what ends it (`crisis`); every answer has a price. Past 20, 50 and 120 people the org itself becomes the problem until it has executives and a `reorg`.',
+      'OPEN QUESTIONS: later on, the problems nobody brings to you show up as a number quietly getting worse — engineering ships less, deals go to the same rival, spending creeps up. `case` shows the question, what it costs each week and four explanations, one of them true. `case ask <name>` (a person: right about 2 times in 3, less with low morale or a stake), `case data` (the records: never wrong, only rule one out) and `case see` (go yourself: right about 4 times in 5, costs something else) each take 1 focus. `case call <#>` pays for the fix: right ends the drag and leaves a lasting gain; wrong is paid anyway and the drag grows. Left alone, it breaks into the open in about 8 weeks.',
+      'RIVALS: `rivals` shows the field. From $60k MRR or a Series A, `rival` opens the war room: `rival poach` (hire their best engineer), `rival switch` (a six-week switching programme), `rival compare` (a public benchmark: only if your product holds up). In a shared world a buyer sometimes shortlists you and another player at once: first signature wins, and `work <#>` adds your own push to your rep\'s.',
       'EXECUTIVES run things so you do not have to: `execs` shows what each one did, `order <role> <what>` changes what they do.',
       'THE STORY: a company grows through four ACTS, each opening with its own decision and new things to do. The `📅 Coming up` line in `status` is your calendar: everything already scheduled that will need you.',
       '',

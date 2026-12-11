@@ -71,6 +71,27 @@ runs the interrupted commands up to the next `end`; `go` runs whatever is still 
   in — a price war, a major outage, a funding winter, a talent raid, a customer too big to
   lose, a shock particular to your sector. Each opens with choices that all cost something,
   shows its weekly price, names what ends it, and leaves a scar or a strength behind.
+- **Open questions** (`case`): from about the end of the first year, the problems nobody
+  brings to the CEO show up as a number quietly getting worse — engineering ships less,
+  deals keep going to the same rival, good people get restless, spending creeps up,
+  sign-ups flatten, someone is talking to the rival. Each has four explanations, one true.
+  `case ask <name>` asks a person (right about 2 times in 3; less if their morale is low or
+  they are one of the names), `case data` reads the records (never wrong, but only rules
+  one out), `case see` goes to look (right about 4 times in 5, and costs something else).
+  `case call <#>` pays for the fix: right ends the drag and leaves a lasting gain, wrong is
+  paid anyway and the drag grows. Ignored, it breaks into the open after about 8 weeks.
+- **The war room** (`rival`): from $60k MRR or a Series A, three things a CEO can do about
+  the strongest rival besides polishing the product. `rival poach` goes after their best
+  engineer (a signing bonus, odds you can read first), `rival switch` runs a six-week
+  switching programme that moves their customers over, `rival compare` publishes a
+  benchmark that helps only if your product holds up. Rivals also find the last points of
+  product strength harder to gain than the first.
+- **Delegated deals** (`deals`): salespeople carry named deals themselves and come to you
+  for a price, a promise, or a closing meeting with a buyer who wants the founder in the
+  room. `deal <#> take` pulls one back to your desk, `deal <#> give` hands it over.
+- **The same account, two founders**: in a shared world a buyer sometimes shortlists two
+  players' companies at once. Both see the other's name, the first signature wins, and
+  your own `work <#>` is an extra push each week on top of your rep's.
 - **Scaling walls** at 20, 50 and 120 people: output per head sags until the org has enough
   executives and a `reorg`.
 - **Executives** (`execs`, `order <role> <what>`): a VP Sales works the hottest deal or opens
@@ -133,7 +154,7 @@ runs the interrupted commands up to the next `end`; `go` runs whatever is still 
 
 ## Layout
 
-- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `acts.js`, `arcs.js`, `leak.js`, `career.js`, `crisis.js`, `exec.js`, `mech.js`, `sectors.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
+- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `acts.js`, `arcs.js`, `leak.js`, `career.js`, `crisis.js`, `cases.js`, `exec.js`, `mech.js`, `sectors.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
 - `cli.js`, `play` — terminal client and the file-backed shared world
 - `web/`, `src/view.js`, `server.js` — browser client, its view models and a static dev server
 - `tools/build-web.js` — bundles the browser client into `dist/default-alive.html`

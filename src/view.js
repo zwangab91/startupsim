@@ -25,6 +25,7 @@ import { leakLine } from './leak.js';
 import { crisisLine } from './crisis.js';
 import { warOpen, warView } from './war.js';
 import { ownerOf } from './deals.js';
+import { casesLine } from './cases.js';
 
 const sePct = (fit) => (mkt.sePct ? mkt.sePct(fit) : Math.round(clamp(fit * 0.6, 0, 100)));
 
@@ -122,7 +123,7 @@ export function vitals(G) {
     mech: mechLine(G), // the sector's own status line (inventory, compute, liquidity, compliance) or null
     deals: G.p.launched && G.dl && Array.isArray(G.dl.list) ? G.dl.list.length : 0,
     // strip the CLI command hints, e.g. "2 candidates waiting ('cands')"
-    pending: [...pendingList(G).map((p) => p.replace(/\s*\('[^']*'\)/g, '').replace(/\s+—\s+'[^']*'.*$/, '')), ...[planLine(G), resLine(G), leakLine(G), crisisLine(G), agendaLine(G)].filter(Boolean).map((l) => l.replace(/^\S+\s/, ''))],
+    pending: [...pendingList(G).map((p) => p.replace(/\s*\('[^']*'\)/g, '').replace(/\s+—\s+'[^']*'.*$/, '')), ...[planLine(G), resLine(G), leakLine(G), crisisLine(G), casesLine(G), agendaLine(G)].filter(Boolean).map((l) => l.replace(/^\S+\s/, ''))],
   };
 }
 

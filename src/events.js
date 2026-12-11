@@ -72,7 +72,7 @@ ev('consulting', {
 ev('clone', {
   w: 2, cd: 50,
   when: (G) => G.week >= 5 && G.rivals.some((r) => r.alive),
-  setup: (G) => ({ r: liveRival(G).name }),
+  setup: (G) => ({ r: (liveRival(G) || { name: 'a well-funded newcomer' }).name }),
   title: 'They Shipped It First',
   text: (G, d) => `Your phone buzzes at breakfast: three friends sent the same link. ${d.r} just announced ${G.p.launched ? 'a feature set that looks exactly like your roadmap' : 'a product that looks exactly like yours'}. ${MEDIA.pub} is calling them “the future of the category.”`,
   choices: [
@@ -157,7 +157,7 @@ ev('badreview', {
 ev('pricewar', {
   w: 2, cd: 40,
   when: (G) => G.week < 30 && G.p.launched && G.b.cust > 15 && G.rivals.some((r) => r.alive && r.str > 35),
-  setup: (G) => ({ r: liveRival(G).name }),
+  setup: (G) => ({ r: (liveRival(G) || { name: 'a well-funded newcomer' }).name }),
   title: 'Price War',
   text: (G, d) => `${d.r} just cut prices 40% and bought billboards that say “Why pay more?” with an arrow pointing, effectively, at you. Two customers have already forwarded you the ad.`,
   choices: [
@@ -820,7 +820,7 @@ export function resolveEvent(G, n) {
 ev('megarival', {
   w: 2, cd: 60,
   when: (G) => G.co.stage >= 2 && G.b.mrr > 60000 && G.rivals.some((r) => r.alive),
-  setup: (G) => ({ r: liveRival(G).name, amt: ri(G, 6, 15) * 1e7 }),
+  setup: (G) => ({ r: (liveRival(G) || { name: 'a well-funded newcomer' }).name, amt: ri(G, 6, 15) * 1e7 }),
   title: 'The War Chest',
   text: (G, d) => `${MEDIA.pub} has the scoop before you finish your coffee: ${d.r} just raised ${money(d.amt)}. Their CEO's quote: “We intend to win this category.” Your best engineer got a recruiter email from them eleven minutes later.`,
   choices: [
