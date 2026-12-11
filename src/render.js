@@ -2,8 +2,8 @@
 import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA, BETS } from './data.js';
 import { money, num, pct, bar, spark, clamp } from './util.js';
 import { dealsLine } from './deals.js';
-import { unlockLine, ladderView, motionLine } from './acts.js';
-import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept } from './core.js';
+import { unlockLine, ladderView, motionLine, THESES } from './acts.js';
+import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept, adoptF, adoptX, earlyPool } from './core.js';
 import { currentEvent } from './events.js';
 import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, CHAN, EXPERIMENTS, expSlots } from './market.js';
 
@@ -71,6 +71,11 @@ export function bottleneck(G) {
   }
   const hands = G.team.length + (G.cof ? 1 : 0);
   const rw = runwayWeeks(G);
+  if (adoptF(G) < 0.85) {
+    const nx = G.mk.segs.filter((x) => !G.mk.served.includes(x.i)).sort((a, b) => (b.read ?? -1) - (a.read ?? -1))[0];
+    const ready = nx && nx.talks >= 3 && !nx.kw.includes(false) && nx.wants.every((w) => G.p.shipped.includes(w));
+    return `🧭 Bottleneck: MARKET — you've reached ${Math.round(adoptX(G) * 100)}% of the early adopters among ${sv.map((x) => x.n).join(' + ')}; new-lead flow is ×${adoptF(G).toFixed(2)} and falling. Next: ${nx ? (ready ? `'target add ${nx.i}' — ${nx.n} have their must-haves and are ready for you` : nx.talks < 3 || nx.kw.includes(false) ? `open a second segment — 'talk ${nx.i}' to learn what ${nx.n} must have, build it, then 'target add ${nx.i}'` : `build ${nx.n}' must-haves (${nx.wants.filter((w) => !G.p.shipped.includes(w)).map((w) => '“' + w + '”').join(', ')}), then 'target add ${nx.i}'`) : 'widen the market you have'}; or widen this one: brand (marketers), quality 80+ (now ${Math.round(G.p.quality)}), a 🎲 big bet.`;
+  }
   if (late) return null;
   if ((W.leadsIn || 0) + (W.oneoff || 0) < Math.max(3, G.b.cust * 0.04) * S(G).scale) return `🧭 Bottleneck: DEMAND — the product works (PMF ${pmf}%) but few people hear about it. Next: ${p.kc ? { content: "'market' (they find products through content/SEO)", ads: `'ads <$/wk>' (they respond to paid ads)${rw < 26 ? ' once you can afford it' : ''}`, sales: "'sell' and 'recruit sales' (they buy through direct sales)", viral: "ship sharing/virality features and run a referral experiment (they spread it by word of mouth)" }[p.chan] : "'market'"}, plus a growth experiment ('exp').`;
   if (hands <= 1 && rw > 30) return `🧭 Bottleneck: HANDS — demand and product are fine; you are the limit. Next: 'recruit sales' / 'recruit eng'${G.st.raised ? '' : ", or 'raise' to afford a team"}.`;
@@ -196,6 +201,10 @@ export function dash(G, world, profile) {
     if (can) goals.push(`✦ ${profile.lp} LP banked — enough for “${can[1].n}”${can[1].now ? ' (helps this company right now)' : ''} → 'legacy'`);
   }
   if (goals.length) out.push(goals.join(' · '));
+  if (G.ghost && G.week >= 1 && G.week <= G.ghost.mrr.length) {
+    const gm = G.ghost.mrr[G.week - 1] || 0;
+    if (gm > 0 || G.b.mrr > 0) out.push(`👻 ${G.ghost.co} at week ${G.week}: ${money(gm)} MRR — ${G.b.mrr >= gm ? `you're ahead by ${money(G.b.mrr - gm)}` : `you're behind by ${money(gm - G.b.mrr)}`}${G.thesis ? ` · thesis: ${THESES[G.thesis].n}` : ''}`);
+  }
   const pend = pendingList(G);
   if (pend.length) out.push(`⏳ ${pend.join(' · ')}`);
   const dls = dealsLine(G);
@@ -230,6 +239,7 @@ export function whyView(G) {
   const churnMo = W.churnRate != null ? W.churnRate * 4.33 * 100 : s.churn * 100;
   out.push(` CHURN    ${churnMo.toFixed(1)}%/mo = sector ${(s.churn * 100).toFixed(1)}% · PMF ${x(clamp(1.9 - fitF(G) * 0.75, 0.3, 2.4))} · price ${x(clamp(Math.pow(priceF(G), -0.6), 0.85, 2.4))} · retention work ${x(G.m.churn)}`);
   out.push(` LEADS    last week ${fmtCust(G, W.leadsIn || 0)} = content ${fmtCust(G, W.content || 0)} (brand ${Math.round(G.co.brand)}, channel ${x(chanMult(G, 'content'))}) · ads ${fmtCust(G, W.adLeads || 0)} (${money(G.b.ads)}/wk, channel ${x(chanMult(G, 'ads'))}) · outbound ${fmtCust(G, W.outbound || 0)} (channel ${x(chanMult(G, 'sales'))}) · word of mouth ${fmtCust(G, W.wom || 0)} (channel ${x(chanMult(G, 'viral'))})`);
+  out.push(` MARKET   early adopters among ${servedSegs(G).length ? servedSegs(G).map((s2) => s2.n).join(' + ') : 'everyone'}: ~${fmtCust(G, earlyPool(G))} of them, you have ${fmtCust(G, G.b.cust)} (${Math.round(adoptX(G) * 100)}%) → new-lead flow ${x(adoptF(G))}${adoptF(G) < 1 ? ` — widen it: a second segment ('target add <#>'), brand (${Math.round(G.co.brand)}), quality 80+ (${Math.round(G.p.quality)}), big bets` : ' (plenty of room; it tightens past 60%)'}`);
   if (p) out.push(`          ${p.kc ? `${p.n} are best reached via ${CHAN[p.chan]}.` : `You don't know yet how ${p.n} discover products — interviews and experiments reveal it.`}`);
   if (motionLine(G)) out.push(` MOTION   ${motionLine(G)} ('motion <sales|product|community>' to change)`);
   if (W.build) out.push(` BUILD    ${Math.round(W.build.total)} pts last week = you ${Math.round(W.build.you)} + team ${Math.round(W.build.team)}, ${x(W.build.mult)} (mode ${G.p.mode}, tech debt ${Math.round(G.p.debt)}%)`);

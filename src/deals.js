@@ -2,7 +2,7 @@
 // Each has a size, a stage, a deadline and usually one concrete thing standing in the way.
 import { SMB_NAMES, ENT_NAMES, FIRST, FEATURES, SECTOR_FEATURES } from './data.js';
 import { ri, rf, pick, chance, clamp, money, weighted } from './util.js';
-import { S, say, story, xp, rep, brand, addCust, loseCust, recalcMrr, fmtCust, rivalPressure, dept, hasExec, refPrice, gtm } from './core.js';
+import { S, say, story, xp, rep, brand, addCust, loseCust, recalcMrr, fmtCust, rivalPressure, dept, hasExec, refPrice, gtm, adoptF } from './core.js';
 import { primary, servedSegs, segBonus } from './market.js';
 
 const STAGE = ['new lead', 'demo done', 'proposal out'];
@@ -295,7 +295,7 @@ export function dealsWeekly(G, W) {
   // new opportunities
   if (dl.list.length < dealMax(G)) {
     const first = !dl.seen && G.week - G.p.launchWeek >= 1;
-    const p = clamp((0.2 + Math.min(0.3, (W.outbound || 0) / (45 * s.scale)) + Math.min(0.25, G.co.brand / 700) + dl.refs * 0.02) * gtm(G, 'dealP'), 0.1, 0.85);
+    const p = clamp((0.2 + Math.min(0.3, (W.outbound || 0) / (45 * s.scale)) + Math.min(0.25, G.co.brand / 700) + dl.refs * 0.02) * gtm(G, 'dealP') * (0.3 + 0.7 * adoptF(G)), 0.06, 0.85);
     if (first || chance(G, p)) {
       const d = newDeal(G, 'inbound');
       story(G, first ? `📨 A bigger fish: ${d.n} asks for a demo — ${unit(G, d.size)} if it lands. Big deals have names, deadlines and something in the way. ('deals', then 'work ${d.id}')` : `📨 New deal: ${d.n} (${unit(G, d.size)}) wants to talk. ('deals')`);

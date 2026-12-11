@@ -4,7 +4,7 @@ import { ROLES, BIGCOS, SMB_NAMES, ENT_NAMES, MEDIA } from './data.js';
 import { rnd, ri, rf, pick, chance, clamp, money, weighted } from './util.js';
 import {
   S, say, story, news, later, queueEvent, energy, xp, rep, morale, avgMorale, addCash, addLeads, addCust, losePct, loseCust, recalcMrr,
-  fitChange, qual, debt, brand, valuation, runwayWeeks, growthMo, costs, netBurnW, waterfall, dilute, effFit, dept, hasExec, climLabel, tam, defaultAlive,
+  fitChange, qual, debt, brand, valuation, runwayWeeks, growthMo, costs, netBurnW, waterfall, dilute, effFit, dept, hasExec, climLabel, tam, defaultAlive, acqPrice,
 } from './core.js';
 import { removeEmployee, marketSalary, personName, genCand, addEmployee } from './team.js';
 import { endRun } from './endgame.js';
@@ -454,7 +454,7 @@ ev('acquihire2', {
 ev('acqoffer', {
   w: 2, cd: 45,
   when: (G) => G.p.launched && G.b.mrr > 25000 && G.week > 40,
-  setup: (G) => ({ co: bigco(G), price: Math.round((valuation(G) * rf(G, 0.8, 1.7)) / 1e5) * 1e5 }),
+  setup: (G) => ({ co: bigco(G), price: Math.round(acqPrice(G, rf(G, 0.8, 1.7)) / 1e5) * 1e5 }),
   title: 'The Offer',
   text: (G, d) => { const w = waterfall(G, d.price); const veto = G.board.i + G.board.ind > G.board.f && d.price < (G.co.lastPost || 0) * 2.5; return `The CEO of ${d.co} calls you directly. “I'll get to the point. We want to buy ${G.co.name}. ${money(d.price)}, mostly cash.”\nYour stake (${G.cap.founder.toFixed(1)}%), after liquidation preferences: ~${money(w.founder)} to you personally.${veto ? '\n⚠ Your investors control the board, and at this price they barely make a return. They will fight it.' : ''}`; },
   choices: [

@@ -4,7 +4,7 @@ import { SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTO
 import { rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct } from './util.js';
 import {
   S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel,
-  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm,
+  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool,
 } from './core.js';
 import { recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName } from './team.js';
 import { genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView } from './raise.js';
@@ -121,6 +121,20 @@ export function newRun(profile, o) {
     fireEvent(G, 'split');
   }
   if (G.perks.includes('believer')) later(G, 1, 'believer', {});
+  // a founder's next company starts differently
+  const prior = profile.runs.length;
+  if (prior) {
+    G.nth = prior + 1;
+    G.p.need = Math.round((s.mvp * 0.75) / 5) * 5; // you know which corners matter
+    if (G.perks.includes('headstart')) G.p.built = Math.round(G.p.need * 0.5);
+    const bank = Math.max(0, ...profile.runs.map((r) => r.netWorth || 0));
+    if (bank >= 1e6) {
+      G.flags.selfFund = Math.min(400000, Math.round((bank * 0.05) / 1e4) * 1e4);
+      f.savings += G.flags.selfFund;
+    }
+    if (profile.ghost && profile.ghost.mrr && profile.ghost.mrr.length > 8) G.ghost = profile.ghost;
+    fireEvent(G, 'thesis');
+  }
   return G;
 }
 function mkRival(G) {
@@ -279,7 +293,7 @@ function doSell(G) {
     return;
   }
   const conv = baseConv(G);
-  const tries = (4 + sk) * s.scale * eff(G) * lever(G, 'sales', 45) * (G.mk.vol || 1);
+  const tries = (4 + sk) * s.scale * eff(G) * lever(G, 'sales', 45) * (G.mk.vol || 1) * (0.25 + 0.75 * adoptF(G));
   const used = Math.min(G.b.leads, tries);
   // early customers buy from the founder, not the product
   const founderLed = 1 + 0.6 * clamp(1 - G.b.cust / (150 * s.scale), 0, 1);
@@ -438,6 +452,7 @@ function shipBet(G, f) {
   }
   G.p.fitCap += 5 * k;
   fitChange(G, 4 * k);
+  G.flags.betWins = (G.flags.betWins || 0) + k;
   ({
     enterprise: () => ((G.b.ref = Math.min(3.5, G.b.ref * (1 + 0.25 * k))), (m.conv = Math.min(1.5, m.conv * (1 + 0.05 * k)))),
     platform: () => ((m.tam = Math.min(3, m.tam * (1 + 0.4 * k))), (m.churn = Math.max(0.55, m.churn * (1 - 0.1 * k)))),
@@ -643,7 +658,7 @@ function processPending(G) {
       case 'banker': {
         G.flags.banker = 0;
         const hot = growthMo(G) > 8 ? 1.25 : 1;
-        fireEvent(G, 'acqoffer', { co: pick(G, BIGCOS), price: Math.round((valuation(G) * rf(G, 0.9, 1.5) * hot) / 1e5) * 1e5 });
+        fireEvent(G, 'acqoffer', { co: pick(G, BIGCOS), price: Math.round(acqPrice(G, rf(G, 0.9, 1.5) * hot) / 1e5) * 1e5 });
         break;
       }
       case 'believer': {
@@ -772,7 +787,19 @@ function endWeek(G, world) {
   // growth
   if (G.p.launched) {
     const ff = fitF(G), qf = qualF(G), pf = priceF(G);
-    const sat = clamp(1 - Math.pow(G.b.cust / (tam(G) * 0.5), 0.6), 0.03, 1); // early adopters run out long before the market does
+    const ad = adoptF(G);
+    const sat = clamp(1 - Math.pow(G.b.cust / (tam(G) * 0.5), 0.6), 0.03, 1) * ad; // early adopters run out long before the market does
+    W.adopt = ad;
+    if (ad < 0.97 && !G.flags.chasm) {
+      G.flags.chasm = G.week;
+      const sv = servedSegs(G);
+      story(G, `🧗 THE CHASM — you have sold to most of the early adopters among ${sv.length ? sv.map((x) => x.n).join(' + ') : 'your market'} (${fmtCust(G, G.b.cust)} of roughly ${fmtCust(G, earlyPool(G))}). They bought on a demo and a promise; the mainstream won't. New-lead flow now fades as you run out of them. Ways across: open a SECOND SEGMENT (learn its must-haves with 'talk <#>', build them, then 'target add <#>'), or widen this one — brand (marketers, 'market'), quality 80+, a 🎲 big bet that lands. 'why' tracks it.`);
+    }
+    if (ad >= 0.97 && G.flags.chasm && G.flags.chasmLow && !G.flags.chasmWon) {
+      G.flags.chasmWon = G.week;
+      story(G, `🧗 You are across the chasm: there is room to grow again. It will come back at the next order of magnitude — it always does.`);
+    }
+    if (ad < 0.6) G.flags.chasmLow = true;
     const h2h = world && world.others && primary(G) ? world.others().filter((o) => o.sector === G.co.sector && o.seg === primary(G).n && o.mrr > 0) : [];
     if (h2h.length && (G.flags.h2hSaid || 0) <= G.week) {
       G.flags.h2hSaid = G.week + 12;
@@ -1304,6 +1331,7 @@ function runCmd0(P, line, world) {
       spend(G, 'launch');
       return doLaunch(G);
     case 'apply':
+      if (G.thesis === 'boot') return say(G, `Accelerators take equity. Bootstrapped means bootstrapped.`);
       if (G.co.stage > 1) return say(G, `You're past the accelerator stage.`);
       if (G.flags.accelDone || G.flags.accel) return say(G, `You already went through ${MEDIA.accel}.`);
       if (G.flags.applied > G.week) return say(G, `Application pending.`);
@@ -1444,6 +1472,7 @@ function runCmd0(P, line, world) {
       return hireBatch(G, n, r);
     }
     case 'raise': {
+      if (G.thesis === 'boot') return say(G, `Bootstrapped means bootstrapped: no investors in ${G.co.name}. (Your thesis for this company — every milestone pays double LP for it.)`);
       const a0 = (args[0] || '').toLowerCase();
       if (!a0) return showRaise(G);
       if (a0 === 'cancel' || a0 === 'close' || a0 === 'stop') return G.raise ? cancelRaise(G) : say(G, 'No round in progress.');
@@ -1564,6 +1593,7 @@ function finalize(P) {
   pr.lpTotal += dlp;
   G.lpPaid = o.lp;
   pr.best = Math.max(pr.best || 0, o.netWorth);
+  if (G.h.mrr.length > 8 && (!pr.ghost || o.peakMrr >= (pr.ghost.peak || 0))) pr.ghost = { co: G.co.name, peak: o.peakMrr, mrr: G.h.mrr.slice(0, 320).map((x) => Math.round(x)) };
   pr.runs.push({ co: G.co.name, sector: G.co.sector, outcome: o.outcome, title: o.title, week: o.week, peakMrr: o.peakMrr, peakVal: o.peakVal, netWorth: o.netWorth, lp: o.lp });
   if (o.outcome === 'acquired' || o.outcome === 'acquihire') G.ach.exit = G.week;
   if (o.outcome === 'ipo') (G.ach.ipo = G.week), (G.ach.exit = G.week);
@@ -1581,7 +1611,8 @@ function finalize(P) {
   const afford = Object.entries(PERKS).filter(([k, p]) => !pr.perks.includes(k) && p.cost <= pr.lp);
   if (afford.length) out.push(`  You can afford: ${afford.slice(0, 5).map(([k, p]) => `${p.n} (${p.cost})`).join(' · ')} → 'legacy'`);
   out.push('');
-  out.push(`  Every founder you admire has a graveyard behind them. → 'new' to start the next one${pr.runs.length ? ' (investors remember you: +rep)' : ''}.`);
+  out.push(`  Every founder you admire has a graveyard behind them. → 'new' to start the next one.`);
+  out.push(`  The next company is a different game: you pick a THESIS that rewrites its rules (bootstrapped, blitzscale, contrarian, hot market, open core), the MVP takes 25% less work${o.netWorth >= 1e6 ? ', you can put some of this money in' : ''}, and you race ${pr.ghost ? pr.ghost.co : 'this one'}'s numbers week by week.`);
   return out;
 }
 
@@ -1701,10 +1732,17 @@ export function exec(P, input, world) {
       out.push(`╔══════════════════════════════════════════════════════════╗`);
       out.push(`  DAY ONE — ${name}`);
       out.push(`╚══════════════════════════════════════════════════════════╝`);
-      out.push(`You quit your job on a Friday. On Monday it's you, a laptop, ${money(G2.f.savings)} in savings${G2.cof ? ', and ' + G2.cof.name + ' — your cofounder' : ''}.`);
+      if (G2.nth) {
+        out.push(`No job to quit this time. On Monday it's you, a laptop, ${money(G2.f.savings)} in savings${G2.cof ? ', and ' + G2.cof.name + ' — your cofounder' : ''}.`);
+        out.push(`What's different in company #${G2.nth}:`);
+        out.push(`  · You've built an MVP before — this one needs 25% less work.`);
+        if (G2.flags.selfFund) out.push(`  · You put ${money(G2.flags.selfFund)} of your own money from the last one into this.`);
+        out.push(`  · Investors and candidates know your name (reputation ${Math.round(G2.f.rep)}).`);
+        if (G2.ghost) out.push(`  · 👻 You are racing ${G2.ghost.co}: it had ${money(G2.ghost.mrr[25] || 0)} MRR at week 26 and ${money(G2.ghost.mrr[51] || G2.ghost.mrr[G2.ghost.mrr.length - 1] || 0)} at week ${G2.ghost.mrr.length > 51 ? 52 : G2.ghost.mrr.length}. Beat it.`);
+        out.push(`  · And you get to pick a thesis that changes the rules (below).`);
+      } else out.push(`You quit your job on a Friday. On Monday it's you, a laptop, ${money(G2.f.savings)} in savings${G2.cof ? ', and ' + G2.cof.name + ' — your cofounder' : ''}.`);
       out.push(`The idea: a ${s.name.toLowerCase()} startup. You think it's brilliant. The market has not been consulted.`);
       out.push(`Three rivals are already out there: ${G2.rivals.map((r) => r.name).join(', ')}.`);
-      if (P.profile.runs.length) out.push(`This is company #${P.profile.runs.length + 1}. You're not the same founder you were.`);
       out.push('');
       G2.out = [];
       out.push(...status(G2, world));

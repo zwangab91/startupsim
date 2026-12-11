@@ -124,6 +124,18 @@ export function priceF(G) {
 }
 export const margin = (G) => clamp(S(G).margin + G.m.margin, 0.1, 0.95);
 export const tam = (G) => S(G).tam * G.m.tam * (G.mk && G.mk.reach ? G.mk.reach : 1);
+// Early adopters are a thin slice of any segment. Past them the mainstream wants references, polish and a name
+// it has heard of — or you go and find the early adopters of the next segment.
+export function earlyPool(G) {
+  const widen = Math.log10(1 + G.co.brand / 300) + Math.max(0, (G.p.quality - 60) / 50) + 0.5 * (G.flags.betWins || 0);
+  const s = S(G);
+  return (((s.arpa >= 1000 ? 90e3 : 36e3) * (1 + (G.flags.expansions || 0) * 0.5)) / s.arpa) * ((G.mk && G.mk.served.length ? G.mk.reach || 0.2 : 0.2) / 0.2) * G.m.tam * (1 + widen);
+}
+export const adoptX = (G) => G.b.cust / earlyPool(G);
+export function adoptF(G) {
+  const x = adoptX(G);
+  return x < 0.6 ? 1 : 1 / (1 + Math.pow((x - 0.6) / 0.5, 2));
+}
 export function climF(G) {
   return 1 + G.clim.v * 0.35;
 } // 0.65 .. 1.35
@@ -215,6 +227,16 @@ export function valuation(G) {
   premium = Math.min(premium, 9e6);
   const floor = G.co.lastPost ? G.co.lastPost * clamp(0.9 - (G.week - (G.co.lastRoundWeek || 0)) * 0.004, 0.35, 0.9) : 0;
   return Math.max(base + premium * clamp(1 - arr / 3e6, 0, 1), floor * (g < -5 ? 0.6 : 1), 250e3);
+}
+// What a strategic buyer will actually write a cheque for: the paper valuation, capped at a multiple of revenue
+// that an acquirer's board can defend (the richest multiples go to companies still growing fast).
+export function acqPrice(G, k = 1) {
+  const arr = G.b.mrr * 12;
+  const v = valuation(G) * k;
+  if (arr < 250e3) return v;
+  const g = growthQ(G) * 0.6 + growthMo(G) * 0.4;
+  const cap = arr * clamp(9 + g * 0.9, 7, 24) * climF(G) + 2e6;
+  return Math.min(v, Math.max(cap, (G.co.lastPost || 0) * 0.8));
 }
 export function ownership(G) {
   const c = G.cap;

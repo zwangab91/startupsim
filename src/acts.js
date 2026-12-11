@@ -27,6 +27,73 @@ export function setMotion(G, k, first) {
   say(G, `🧭 ${G.co.name} is now ${MOTION_TEXT[k]}${first ? '' : ' The switch costs you: half the pipeline no longer fits, the team grumbles, and building runs at half speed for a month.'}`);
 }
 
+// A founder's second company is never the same game: they choose what to do differently.
+export const THESES = {
+  boot: {
+    n: 'Bootstrapped',
+    l: 'Bootstrapped — no investors, ever. Customers fund it: they pay 15% more, and every milestone is worth double LP.',
+    r: (G) => ((G.b.ref *= 1.15), `No pitch decks this time. If it grows, it grows on revenue — and all of it stays yours.`),
+  },
+  blitz: {
+    n: 'Blitzscale',
+    l: 'Blitzscale — your old backers wire $600k today for 12%. The whole market hears about it: every rival arms up.',
+    r: (G) => {
+      G.cap.founder *= 0.88;
+      if (G.cap.cof) G.cap.cof *= 0.88;
+      G.cap.inv.push({ id: 0, name: 'Your old backers', pct: 12, amount: 600000, pref: 1, part: false, round: 'Angel', safe: true });
+      addCash(G, 600000);
+      G.st.raised += 600000;
+      G.co.stage = Math.max(G.co.stage, 1);
+      G.co.lastPost = 5e6;
+      G.co.lastRoundWeek = G.week;
+      for (const r of G.rivals) r.str = Math.min(95, r.str + 12);
+      return `💸 $600k lands before you have a logo. Hire now, find the market fast — the money came with a clock, and your rivals read the same announcement.`;
+    },
+  },
+  contrarian: {
+    n: 'Contrarian',
+    l: 'Contrarian — a market nobody believes in: half the size and almost no rivals, but the customers who exist need it badly (PMF ceiling +10).',
+    r: (G) => {
+      G.m.tam *= 0.5;
+      G.rivals = G.rivals.slice(0, 1);
+      for (const r of G.rivals) r.str = Math.max(8, r.str - 10);
+      G.p.fitCap += 10;
+      G.p.fit += 5;
+      return `Investors will call it “a feature, not a company”. The few customers who have this problem will call you weekly.`;
+    },
+  },
+  hot: {
+    n: 'Hot market',
+    l: 'Hot market — the space everyone is piling into: twice the market, 30% more leads… and stronger, better-funded rivals from day one.',
+    r: (G) => {
+      G.m.tam *= 2;
+      G.m.leads *= 1.3;
+      for (const r of G.rivals) (r.str = Math.min(95, r.str + 14)), (r.funding += 3e6);
+      return `Every week brings a new competitor's launch post. The pie is enormous. So is the queue for it.`;
+    },
+  },
+  open: {
+    n: 'Open core',
+    l: 'Open core — give the core away: community-led from day one, brand and word of mouth compound early; customers pay 20% less.',
+    r: (G) => {
+      G.gtm = 'community';
+      G.flags.motionCd = 26;
+      G.co.brand += 60;
+      G.m.viral += S(G).viral * 0.6;
+      G.b.ref *= 0.8;
+      return `The repo goes public on day one. Stars are not revenue — but they are distribution, and you'll need less of everything else.`;
+    },
+  },
+};
+EVENTS.thesis = {
+  id: 'thesis', w: 0, cd: 999,
+  when: () => false,
+  setup: (G) => { const ks = Object.keys(THESES); const opts = []; while (opts.length < 3) { const k = pick(G, ks); if (!opts.includes(k)) opts.push(k); } return { opts }; },
+  title: 'What Will You Do Differently?',
+  text: (G) => `Company #${G.nth || 2}. You already know how the first year goes — so change the game. Pick a thesis for ${G.co.name}; it rewrites the rules for this company only.`,
+  choices: [0, 1, 2].map((i) => ({ l: (G, d) => THESES[d.opts[i]].l, r: (G, d) => { const k = d.opts[i]; G.thesis = k; return THESES[k].r(G); } })).concat([{ l: 'No thesis. Same rules, better founder.', r: () => `Fine. Experience is its own unfair advantage.` }]),
+};
+
 EVENTS.motion = {
   id: 'motion', w: 0, force: true, once: true, cd: 999,
   when: (G) => G.p.launched && !G.gtm && G.b.mrr >= 3000,

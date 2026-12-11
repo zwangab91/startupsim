@@ -15,7 +15,7 @@ const TITLES = {
 };
 
 // A milestone you already reached with an earlier company is worth a third: no farming the easy ones.
-export const mLP = (G, m) => ((G.seenMiles || []).includes(m.id) ? Math.floor(m.lp / 3) : m.lp);
+export const mLP = (G, m) => ((G.seenMiles || []).includes(m.id) ? Math.floor(m.lp / 3) : m.lp) * (G.thesis === 'boot' ? 2 : 1);
 export function milestoneLP(G) {
   let lp = 0;
   for (const m of [...MILESTONES, ...SIDE_MILESTONES]) if (G.miles[m.id] != null) lp += mLP(G, m);

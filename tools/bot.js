@@ -3,7 +3,7 @@
 //   node tools/bot.js fuzz [runs=30]                       random commands
 import { exec, newProfile } from '../src/engine.js';
 import { SECTORS, BACKGROUNDS, ROUNDS } from '../src/data.js';
-import { runwayWeeks, growthMo, valuation, costs, refPrice } from '../src/core.js';
+import { runwayWeeks, growthMo, valuation, costs, refPrice, adoptF } from '../src/core.js';
 import { primary } from '../src/market.js';
 import { availableRounds, traction } from '../src/raise.js';
 import { currentEvent } from '../src/events.js';
@@ -54,9 +54,20 @@ export function botWeek(P, world, log) {
     if (!cur && known.length >= 4) run('target ' + known[0].i);
     else if (cur && known[0] && known[0] !== cur && known[0].talks >= 6 && known[0].read > (cur.read ?? 0) + 9) run('target ' + known[0].i);
   }
+  // crossing the chasm: learn the next segment, build what it needs, then expand into it
+  const nxt = G.p.launched && adoptF(G) < 0.9 ? mk.segs.filter((x) => !mk.served.includes(x.i)).sort((a, b) => (b.read ?? 30) - (a.read ?? 30))[0] : null;
+  if (nxt && !process.env.NOCHASM) {
+    const need = nxt.wants.filter((w, i) => nxt.kw[i] && !G.p.shipped.includes(w));
+    if (nxt.talks >= 3 && !nxt.kw.includes(false) && !need.length && !(mk.cd > G.week)) run('target add ' + nxt.i);
+    else if (need.length) {
+      const ids = need.map((w) => G.p.backlog.find((f) => f.n === w)).filter(Boolean).map((f) => f.id);
+      if (ids.length && !ids.includes(G.p.cur)) run('build ' + ids.join(' '));
+    }
+  }
   const talkCmd = () => {
     const cur = primary(G);
     if (!cur) return 'talk';
+    if (nxt && !process.env.NOCHASM && (nxt.talks < 3 || nxt.kw.includes(false)) && nxt.talks < 14) return 'talk ' + nxt.i;
     const other = mk.segs.filter((x) => x !== cur).sort((a, b) => a.talks - b.talks)[0];
     return cur.talks >= 10 && other.talks < 6 && Math.random() < 0.4 ? 'talk ' + other.i : 'talk';
   };
@@ -116,7 +127,7 @@ export function botWeek(P, world, log) {
       else run('build ' + b.slice(0, 2).map((x) => x.id).join(' '));
     }
     if (G.p.cur === 'refactor' && G.p.debt < 15) run('build ' + (G.p.backlog[0] ? G.p.backlog[0].id : 'polish'));
-    if (G.p.backlog.some((x) => x.known < 2) || G.week % 4 === 0 || (primary(G) && primary(G).kw.includes(false))) use(talkCmd());
+    if (G.p.backlog.some((x) => x.known < 2) || G.week % 4 === 0 || (primary(G) && primary(G).kw.includes(false)) || (nxt && (nxt.talks < 3 || nxt.kw.includes(false)))) use(talkCmd());
     if (primary(G) && primary(G).kp && Math.abs(G.b.price / refPrice(G) - 0.95) > 0.2 && G.week % 6 === 0) run('price ' + Math.max(1, Math.round(refPrice(G) * 0.95)));
     if (G.week > 230 && G.b.mrr >= 15000 && !G.flags.banker && Math.random() < 0.03) run('banker confirm');
     // hiring plan
