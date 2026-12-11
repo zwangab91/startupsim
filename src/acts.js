@@ -413,12 +413,14 @@ EVENTS.update1 = {
 const PLAN = { 3: { lp: 4, conf: 10, x: 1.06, miss: 8, lo: 0.92 }, 5: { lp: 8, conf: 15, x: 1.14, miss: 14, lo: 0.86 }, 10: { lp: 15, conf: 25, x: 1.28, miss: 22, lo: 0.78 } };
 EVENTS.act3 = {
   id: 'act3', w: 0, cd: 40,
-  setup: (G) => { const lead = (G.cap.inv || []).slice().sort((a, b) => b.amount - a.amount)[0]; return { who: lead ? lead.name : 'your lead investor', m: Math.max(G.b.mrr, 3000), again: !!G.flags.plans12 }; },
+  setup: (G) => { const lead = (G.cap.inv || []).slice().sort((a, b) => b.amount - a.amount)[0]; return { who: lead ? lead.name : 'your lead investor', m: Math.max(G.b.mrr, 3000), again: !!G.flags.plans12, hot: !!G.flags.planHot }; },
   title: (G, d) => (d.again ? 'The Next Twelve Months' : G.co.stage >= 2 ? `ACT III — Other People's Money` : 'ACT III — The Climb'),
-  text: (G, d) => `${d.again ? `${G.cap.inv.length ? 'The board wants' : 'The team wants'} next year's number.` : G.co.stage >= 2 ? `The wire from ${d.who} clears on a Tuesday. On Wednesday their partner calls: “Congratulations. Now — what do I tell my partnership the next twelve months look like?”` : `${money(G.b.mrr)} a month, and you got here mostly on customers' money. The all-hands goes quiet when someone asks the obvious question: “So what does next year look like?”`}\nYou are at ${money(G.b.mrr)} MRR. Whatever you say goes onto a slide you will see again in exactly one year. ${G.cap.inv.length ? 'Investors price the next round off the plan you sell — and they remember the one you miss.' : 'The people who work here will plan their lives around it — and the next investor you meet will ask whether you hit it.'}`,
+  text: (G, d) => `${d.again ? `${G.cap.inv.length ? 'The board wants' : 'The team wants'} next year's number.` : G.co.stage >= 2 ? `The wire from ${d.who} clears on a Tuesday. On Wednesday their partner calls: “Congratulations. Now — what do I tell my partnership the next twelve months look like?”` : `${money(G.b.mrr)} a month, and you got here mostly on customers' money. The all-hands goes quiet when someone asks the obvious question: “So what does next year look like?”`}\nYou are at ${money(G.b.mrr)} MRR. ${d.hot ? 'You beat the last plan with quarters to spare, so nobody in the room will accept “triple” again. ' : ''}Whatever you say goes onto a slide you will see again in exactly one year. ${G.cap.inv.length ? 'Investors price the next round off the plan you sell — and they remember the one you miss.' : 'The people who work here will plan their lives around it — and the next investor you meet will ask whether you hit it.'}`,
   choices: [3, 5, 10].map((k) => ({
     l: (G, d) => `${k === 3 ? '“We triple it.”' : k === 5 ? '“Five times.”' : '“Ten times. Go big.”'} ${money(d.m * k)} MRR by week ${G.week + 52}.`,
+    if: (G, d) => k !== 3 || !d.hot,
     r: (G, d) => {
+      G.flags.planHot = 0;
       G.plan = { k, t: d.m * k, base: G.b.mrr, at: G.week, by: G.week + 52 };
       G.flags.plans12 = (G.flags.plans12 || 0) + 1;
       agendaAdd(G, G.plan.by, 'the plan you sold comes due', 'plan');
@@ -472,10 +474,20 @@ function actsFlow(G) {
   const p = G.plan;
   if (p) {
     const w = G.week - p.at;
-    if (G.week >= p.by) {
+    const early = G.week < p.by && w > 0 && w % 13 === 0 && G.b.mrr >= p.t;
+    if (G.week >= p.by || early) {
       const r = G.b.mrr / p.t;
       const K = PLAN[p.k];
-      if (r >= 1) {
+      if (early) {
+        G.okrLp = (G.okrLp || 0) + K.lp;
+        G.board.conf = clamp(G.board.conf + K.conf, 0, 100);
+        G.flags.planBoost = { x: K.x, until: G.week + 30 };
+        for (const i of G.inv || []) if (i.type === 'vc' || i.type === 'growth') i.warm = true;
+        rep(G, 2);
+        story(G, `📌 THE PLAN, BEATEN EARLY — you promised ${money(p.t)} MRR by week ${p.by}; it is week ${G.week} and you are at ${money(G.b.mrr)}. ${G.cap.inv.length ? 'Your lead investor forwards the update to the whole partnership with one line: “told you.”' : 'The team prints the slide and tapes it to the wall.'} The next round prices ${Math.round((K.x - 1) * 100)}% higher for 30 weeks (+${K.lp} LP) — and a plan you beat in ${w / 13 === 1 ? 'one quarter' : w / 13 + ' quarters'} was not a plan. They want a new number.`);
+        G.flags.planHot = 1;
+        news(G, `${G.co.name} beats its ${p.k}× plan ${Math.round((p.by - G.week) / 4.33)} months early`);
+      } else if (r >= 1) {
         G.okrLp = (G.okrLp || 0) + K.lp;
         G.board.conf = clamp(G.board.conf + K.conf, 0, 100);
         G.flags.planBoost = { x: K.x, until: G.week + 30 };
@@ -497,7 +509,8 @@ function actsFlow(G) {
       }
       G.plan = null;
       agendaDrop(G, 'plan');
-      if (!G.over) soon(G, 2, 'act3', `next year's plan is due`);
+      agendaDrop(G, 'plancheck');
+      if (!G.over) soon(G, 2, 'act3', early ? 'the new plan is due' : `next year's plan is due`);
     } else if (w > 0 && w % 13 === 0) {
       if (w < 39) agendaAdd(G, G.week + 13, `plan check-in, quarter ${w / 13 + 1} of 4`, 'plancheck');
       const exp = p.base * Math.pow(p.t / Math.max(1, p.base), w / 52);
