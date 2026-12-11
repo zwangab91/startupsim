@@ -982,6 +982,10 @@ function runCmd(P, line, world) {
       if ((G.flags.partnerUntil || 0) > G.week) return say(G, `You're already in a partnership (${G.flags.partnerUntil - G.week}w left).`);
       if ((G.flags.partnerAsk || 0) > G.week) return say(G, `You proposed a partnership recently. Give it a few weeks.`);
       const aud = clamp(4 + Math.sqrt(G.b.cust / S(G).scale) * 1.2, 4, 40);
+      if (world && world.others) {
+        const o = world.others().find((x) => x.player === to);
+        if (o && !o.launched) return say(G, `${o.co} hasn't launched yet — there's nothing to co-market. Try again once they're live.`);
+      }
       const res = world && world.send ? world.send(to, { kind: 'partner_req', co: G.co.name, aud }) : ['(offline)'];
       if (res && res.length) return res.forEach((l) => say(G, l));
       G.flags.partnerAsk = G.week + 4;
