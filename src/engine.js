@@ -1578,10 +1578,12 @@ function runCmd0(P, line, world) {
     case 'expand': {
       if (G.co.stage < 3) return say(G, `Expansion needs Series A scale.`);
       if ((G.flags.expansions || 0) >= 3) return say(G, `You're already everywhere.`);
-      const cost = Math.max(750000, G.b.mrr * 4);
+      if (G.flags.expDisc && G.agenda && !G.agenda.some((a) => a.key === 'expdisc')) G.flags.expDisc = null;
+      const cost = Math.max(750000, G.b.mrr * 4) * (G.flags.expDisc || 1);
       if (G.co.cash < cost) return say(G, `Expansion costs ${money(cost)}. You have ${money(G.co.cash)}.`);
       if ((args[0] || '').toLowerCase() !== 'confirm') return say(G, `OPEN A NEW MARKET: ${money(cost)} up front (you have ${money(G.co.cash)}), live in ~16 weeks. Your addressable market grows 80% and lead flow 20% — a way across the chasm when the early adopters run out. ${3 - (G.flags.expansions || 0)} of 3 expansions left. → 'expand confirm'`);
       addCash(G, -cost);
+      if (G.flags.expDisc) (G.flags.expDisc = null), (G.agenda = (G.agenda || []).filter((a) => a.key !== 'expdisc'));
       G.flags.expansions = (G.flags.expansions || 0) + 1;
       later(G, 16, 'expand', {});
       return say(G, `🌍 You commit ${money(cost)} to opening a new market. Live in ~16 weeks.`);

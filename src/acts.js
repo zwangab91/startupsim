@@ -388,6 +388,17 @@ EVENTS.stuck = {
     } },
   ],
 };
+EVENTS.act4 = {
+  id: 'act4', w: 0, cd: 999,
+  setup: (G) => ({ r: (topRival(G) || {}).name || null, n: G.team.length }),
+  title: () => 'ACT IV — Bigger Than You',
+  text: (G, d) => `The Series A closes and the company stops fitting in your head. ${d.n} people, a board that meets every quarter, customers you have never spoken to. New on the table: buying rivals ('acquire'), new markets ('expand'), a banker-run sale ('banker') and, far off, the bell ('ipo').\nYour lead investor asks the only question that matters now: “What kind of CEO does this company need for the next two years?”`,
+  choices: [
+    { l: (G, d) => `Wartime: ${d.r ? `take ${d.r}'s customers before they take yours` : 'take the category before anyone else does'}.`, r: (G, d) => { const rv = topRival(G); if (rv) rv.str = Math.max(5, rv.str - 8); brand(G, 20); morale(G, -3); G.m.conv = Math.min(1.5, G.m.conv * 1.05); return `Comparison pages, a switching team, a bounty on their logo. ${rv ? `${rv.name} loses a step (strength −8)` : 'The market notices'}; the team runs hot (conversion +5%, brand +20, morale −3).`; } },
+    { l: () => `Builder: hire people better than you and get out of their way.`, r: (G) => { G.f.skills.lead = Math.min(10, G.f.skills.lead + 2); G.board.conf = clamp(G.board.conf + 8, 0, 100); morale(G, 5); return `You write down everything only you can do, and start giving it away (leadership +2: you can manage more people before things fray; board confidence +8, morale +5). 'recruit cto | vpsales | cmo | coo' finds the executives.`; } },
+    { l: () => `Explorer: the next market, before this one runs out.`, r: (G) => { G.flags.expDisc = 0.5; agendaAdd(G, G.week + 26, 'the half-price expansion offer lapses', 'expdisc'); return `A partner in the new market offers to share the launch cost if you move within six months: your first 'expand' is half price until week ${G.week + 26}.`; } },
+  ],
+};
 const PLAN = { 3: { lp: 4, conf: 10, x: 1.06, miss: 8, lo: 0.92 }, 5: { lp: 8, conf: 15, x: 1.14, miss: 14, lo: 0.86 }, 10: { lp: 15, conf: 25, x: 1.28, miss: 22, lo: 0.78 } };
 EVENTS.act3 = {
   id: 'act3', w: 0, cd: 40,
@@ -426,7 +437,7 @@ function actsFlow(G) {
     fireEvent(G, 'act3');
   } else if (act < 4 && G.co.stage >= 3) {
     G.act = 4;
-    story(G, `🎬 ACT IV — THE ENDGAME. A board, a war chest, and a company bigger than any one person in it. New on the table: buying rivals ('acquire'), new markets ('expand'), a banker-run sale ('banker') — and, far off, the bell ('ipo').`);
+    fireEvent(G, 'act4');
   }
   // stalled before product-market fit: one honest lunch, once
   if (act < 2 && !(G.evn || {}).stuck && G.week - G.p.launchWeek >= 9 && G.week >= 16 && G.h.mrr.length > 7 && G.b.mrr <= (G.h.mrr[G.h.mrr.length - 7] || 0) * 1.12 && pmf < 38 && !G.evq.length) fireEvent(G, 'stuck');
