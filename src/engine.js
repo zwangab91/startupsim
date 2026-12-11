@@ -240,7 +240,7 @@ function doTalk(G, seg) {
     learned.push(`they circle around a ${wi === 0 ? '' : 'second '}thing they can't quite name yet — ${seg.dry >= 2 ? 'the next conversation will get it out of them' : 'another conversation or two will'}`);
   }
   // needs move on: once a served segment has everything it first asked for, more listening surfaces what it wants next
-  if (G.p.launched && wi < 0 && G.mk.served.includes(seg.i) && seg.wants.length < 4 && seg.wants.every((w) => G.p.shipped.includes(w)) && seg.talks - (seg.deepAt || 0) >= 5 && chance(G, pr + 0.2)) {
+  if (G.p.launched && wi < 0 && G.mk.served.includes(seg.i) && seg.wants.length < 5 && seg.wants.every((w) => G.p.shipped.includes(w)) && seg.talks - (seg.deepAt || 0) >= 5 && chance(G, pr + 0.2)) {
     const last = seg.wants[seg.wants.length - 1];
     const takenW = new Set(G.mk.segs.flatMap((x) => x.wants));
     const pool = featurePool(G).filter((t) => !takenW.has(t.n) && t.fx !== 'ent');
@@ -307,7 +307,7 @@ function doSell(G) {
   const used = Math.min(G.b.leads, tries);
   // early customers buy from the founder, not the product
   const founderLed = 1 + 0.6 * clamp(1 - G.b.cust / (150 * s.scale), 0, 1);
-  const rate = clamp((conv * 4 * Math.sqrt(chanMult(G, 'sales')) + sk * 0.022) * founderLed * gtm(G, 'sell'), 0.03, 0.8);
+  const rate = clamp((conv * 4 * Math.sqrt(chanMult(G, 'sales')) + sk * 0.022) * founderLed * gtm(G, 'sell') * ((G.flags.handSell || 0) > G.week ? 2 : 1), 0.03, 0.8);
   let won = used * rate;
   let msg = '';
   if (used < tries) {
@@ -455,7 +455,7 @@ function shipBet(G, f) {
   const m = G.m;
   G.p.backlog = G.p.backlog.filter((x) => x !== f);
   G.p.shipped.push(f.n);
-  debt(G, (f.cost / 16) * { ship: 1.6, balanced: 1, craft: 0.4 }[G.p.mode]);
+  debt(G, Math.min(14, f.cost / 16) * { ship: 1.6, balanced: 1, craft: 0.4 }[G.p.mode]);
   const k = f.need >= 6 ? 1 : f.need >= 4 ? 0.5 : 0;
   if (!k) {
     morale(G, -6);
@@ -482,10 +482,15 @@ function betWeekly(G) {
   if (!G.p.launched || ((G.act || 1) < 2 && G.co.stage < 2 && G.b.mrr < 15000) || (G.flags.betAt || 0) > G.week) return;
   if (G.p.backlog.filter((f) => f.bet).length >= 2) return;
   const have = new Set([...G.p.backlog.map((f) => f.n), ...G.p.shipped]);
-  const keys = Object.keys(BETS).filter((k) => !have.has(BETS[k].n));
+  let keys = Object.keys(BETS).filter((k) => !have.has(BETS[k].n));
+  let gen = '';
+  if (!keys.length && G.co.stage >= 3) (gen = ' II'), (keys = Object.keys(BETS).filter((k) => !have.has(BETS[k].n + gen)));
   if (!keys.length) return;
   const k = pick(G, keys);
-  const f = mkFeature(G, { n: BETS[k].n, cost: BETS[k].cost, fx: 'bet', base: 5.6 });
+  // a bet is always months of the whole team's work, however big the team has become
+  const cap = G.lastW && G.lastW.build ? G.lastW.build.total : 0;
+  const f = mkFeature(G, { n: BETS[k].n + gen, cost: BETS[k].cost, fx: 'bet', base: gen ? 5.2 : 5.6 });
+  f.cost = Math.max(f.cost, Math.round((cap * (gen ? 9 : 7)) / 10) * 10);
   f.bet = k;
   G.p.backlog.push(f);
   G.flags.betAt = G.week + 10;
@@ -513,7 +518,7 @@ function shipFeature(G, f) {
     case 'tam': m.tam = Math.min(2.5, m.tam * 1.2); break;
     case 'margin': m.margin = Math.min(0.25, m.margin + 0.05); break;
   }
-  debt(G, (f.cost / 11) * { ship: 1.6, balanced: 1, craft: 0.4 }[G.p.mode]);
+  debt(G, Math.min(12, f.cost / 15) * { ship: 1.6, balanced: 1, craft: 0.4 }[G.p.mode]);
   qual(G, { ship: -1.5, balanced: 0.5, craft: 2.5 }[G.p.mode]);
   G.flags.shipSince = (G.flags.shipSince || 0) + 1;
   if (G.p.launched && G.flags.shipSince >= 4 && G.week - (G.flags.lastLaunch || 0) >= 26 && !G.flags.canRelaunch) {
@@ -804,6 +809,7 @@ function endWeek(G, world) {
   mult *= mod(G, 'build');
   W.build = { you: W.codePts, team: pts - W.codePts, mult, total: pts * mult };
   applyBuild(G, pts * mult);
+  { const ne = G.team.filter((e) => e.role === 'eng').length; if (ne >= 3 && G.p.debt > 0) debt(G, -Math.min(1.6, ne * 0.12)); }
   qual(G, desOut * 0.04 - G.p.debt / 220 + (G.p.mode === 'craft' ? 0.15 : 0));
   if (G.p.launched) {
     G.flags.noBuild = W.build.total < 1 ? (G.flags.noBuild || 0) + 1 : 0;

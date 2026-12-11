@@ -2,7 +2,7 @@
 // between launch and scale keep changing what a week looks like.
 import { EVENTS, fireEvent } from './events.js';
 import { pick, chance, clamp, money, bar, ri } from './util.js';
-import { S, say, story, news, later, agendaAdd, agendaDrop, addCash, addCust, losePct, recalcMrr, fitChange, qual, brand, morale, rep, xp, growthMo, netBurnW, runwayWeeks, fmtCust, MOTION, CULTURE, STRAT, stratNow } from './core.js';
+import { S, say, story, news, later, agendaAdd, agendaDrop, addCash, addCust, losePct, recalcMrr, fitChange, qual, brand, morale, rep, xp, growthMo, netBurnW, personalBurnW, runwayWeeks, fmtCust, MOTION, CULTURE, STRAT, stratNow } from './core.js';
 import { primary, sePct } from './market.js';
 import { genCand, addEmployee } from './team.js';
 import { ROLES, TRAITS, SMB_NAMES, ENT_NAMES, FIRST, LAST } from './data.js';
@@ -180,7 +180,12 @@ export const ACTS = { 1: 'ACT I · THE SEARCH', 2: 'ACT II · THE MACHINE', 3: '
 export const actName = (G) => ACTS[G.act || 1];
 const topRival = (G) => G.rivals.filter((r) => r.alive).sort((a, b) => b.str - a.str)[0] || null;
 const aCust = (G) => pick(G, G.co.sector === 'enterprise' || (G.mk && G.mk.wtp > 1.6) ? ENT_NAMES : SMB_NAMES);
-const burnMo = (G) => netBurnW(G) * 4.33;
+const selfFunded = (G) => G.co.stage === 0 && !G.st.raised;
+// same number the status line shows: while self-funded, the founder's own rent is part of the burn
+const burnMo = (G) => (netBurnW(G) + (selfFunded(G) ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
+const fundsNow = (G) => G.co.cash + (selfFunded(G) ? Math.max(0, G.f.savings) : 0);
+const monthsWith = (G, extraMo) => { const b = burnMo(G) + extraMo; return b <= 0 ? Infinity : fundsNow(G) / b; };
+const moStr = (m) => (m === Infinity ? 'unlimited' : m < 1 ? 'under a month' : Math.round(m) + ' months');
 const burnStr = (x) => (x > 0 ? 'burn ' + money(x) : 'profit ' + money(-x)) + '/mo';
 // schedule a card and put it on the founder's calendar
 function soon(G, weeks, id, text) {
@@ -215,12 +220,15 @@ EVENTS.hire3 = {
     const role = hireRole(G);
     const mk = (bonus) => { const c = genCand(G, role, bonus); c.interviewed = true; c.shown = c.skill; return c; };
     const c = [mk(2.6), mk(0.6), mk(-1)].sort((a, b) => b.ask - a.ask);
-    return { role, c, first: !G.team.length };
+    // a company that cannot pay market rate hires on belief: a fraction of the salary, several times the equity
+    const lean = monthsWith(G, (c[1].ask * 1.2) / 12) < 9;
+    if (lean) for (const x of c) (x.ask = Math.round((x.ask * 0.35) / 1000) * 1000), (x.askEq = Math.round((x.askEq * 4 + 0.6) * 100) / 100);
+    return { role, c, first: !G.team.length, lean };
   },
   title: (G, d) => (d.first ? 'The First Hire' : 'Three Résumés'),
-  text: (G, d) => `${d.first ? `You are the bottleneck for everything, and you know it.` : `The team keeps saying it in different words: we need help.`} Your network sent three people for the ${ROLES[d.role].name.toLowerCase()} seat. You've done the calls and the references — ${burnStr(burnMo(G))} today, runway ${runwayWeeks(G) === Infinity ? 'unlimited' : Math.round(runwayWeeks(G) / 4.33) + ' months'}.\n` + d.c.map((c, i) => `  ${i + 1}) ${c.name} — skill ${c.skill}/10, wants ${money(c.ask)} + ${c.askEq}%: ${candRead(G, c)}.`).join('\n'),
+  text: (G, d) => `${d.first ? `You are the bottleneck for everything, and you know it.` : `The team keeps saying it in different words: we need help.`} Your network sent three people for the ${ROLES[d.role].name.toLowerCase()} seat. You've done the calls and the references. ${d.lean ? `You can't pay market rate on ${moStr(monthsWith(G, 0))} of runway, and said so; all three would join for mostly equity to get in early.` : `Today: ${burnStr(burnMo(G))}, runway ${moStr(monthsWith(G, 0))}.`}\n` + d.c.map((c, i) => `  ${c.name} — skill ${c.skill}/10: ${candRead(G, c)}.`).join('\n'),
   choices: [0, 1, 2].map((i) => ({
-    l: (G, d) => (d.c && d.c[i] ? `Hire ${d.c[i].name} (${money(d.c[i].ask)} + ${d.c[i].askEq}%, about +${money((d.c[i].ask * 1.2) / 12)}/mo).` : '—'),
+    l: (G, d) => (d.c && d.c[i] ? `Hire ${d.c[i].name}: ${money(d.c[i].ask)}/yr + ${d.c[i].askEq}% (runway → ${moStr(monthsWith(G, (d.c[i].ask * 1.2) / 12))}).` : '—'),
     if: (G, d) => !!(d.c && d.c[i]),
     r: (G, d) => {
       const c = d.c[i];
@@ -228,7 +236,7 @@ EVENTS.hire3 = {
       addEmployee(G, c, c.ask, c.askEq);
       morale(G, 2);
       if (G.team.length === 1) story(G, `First hire: ${c.name}. It's not just you anymore.`);
-      return `${c.name} signs and starts Monday. ${burnStr(b0)} → ${burnStr(burnMo(G))}, runway ${runwayWeeks(G) === Infinity ? 'unlimited' : Math.round(runwayWeeks(G) / 4.33) + ' months'}. ('team' shows who you have; '1on1 <name>' keeps them.)`;
+      return `${c.name} signs and starts Monday. ${burnStr(b0)} → ${burnStr(burnMo(G))}, runway ${moStr(monthsWith(G, 0))}. ('team' shows who you have; '1on1 <name>' keeps them.)`;
     },
   })).concat([{ l: 'None of them. Keep the burn where it is.', r: (G) => { G.flags.hireLater = G.week + 10; return `You thank all three. The work stays on your desk. ('recruit <role>' whenever you change your mind.)`; } }]),
 };
@@ -284,6 +292,39 @@ EVENTS.act2 = {
     { l: 'Customers: make sure the ones you have never leave.', r: (G) => { G.m.churn = Math.max(0.55, G.m.churn * 0.9); fitChange(G, 1.5); G.p.insight += 3; brand(G, 6); soon(G, 2, 'hire3', 'three candidates to meet'); soon(G, 4, 'coffee', 'coffee with a seed investor'); soon(G, 6, 'noticed', 'a rival makes a move'); return `A week of calls, fixes and handwritten notes. Churn −10%, PMF +1.5, and two customers offer to be references. The candidates and the investor both get “two weeks, I promise.”`; } },
   ],
 };
+// the lifeline: a stalled company gets one honest lunch
+EVENTS.stuck = {
+  id: 'stuck', w: 0, cd: 999,
+  setup: (G) => {
+    const segs = G.mk.segs.slice().sort((a, b) => b.aff - a.aff);
+    return { who: pick(G, FIRST) + ' ' + pick(G, LAST), best: segs[0].i, cur: (primary(G) || {}).i || 0 };
+  },
+  title: 'The Honest Lunch',
+  text: (G, d) => `${d.who} ran product at your last job and has seen forty startups die. They pay for lunch, read your dashboard upside down, and put the phone back on the table. “${money(G.b.mrr)} a month and flat. That's not a growth problem. You haven't found the thing yet. Want my opinion, or do you want to be told it's fine?”`,
+  choices: [
+    { l: '“Who actually loves this?” — go through every customer together.', r: (G, d) => {
+      const seg = G.mk.segs[d.best - 1];
+      seg.talks += 4; seg.read = seg.read == null ? G.p.fit + seg.aff : (seg.read + G.p.fit + seg.aff) / 2; seg.sc = true;
+      const w = seg.wants.findIndex((x, i) => !seg.kw[i]);
+      if (w >= 0) seg.kw[w] = true;
+      for (const n of seg.wants) { const f = G.p.backlog.find((x) => x.n === n); if (f) (f.known = 2), (f.est = f.need), (f.seg = seg.i); }
+      G.p.insight += 4;
+      return d.best === d.cur
+        ? `Three hours with the customer list. The ones who'd miss you are all ${seg.n} — you were right about who, and now you know what they're still waiting for: ${seg.wants.filter((n) => !G.p.shipped.includes(n)).map((n) => `“${n}”`).join(' and ') || 'nothing more — it is a reach problem now'}. ('roadmap' has them marked.)`
+        : `Three hours with the customer list, and a pattern: the handful who would really miss you are all ${seg.n} — not who you've been building for. (segment #${seg.i}: now well understood, must-haves marked on the roadmap. 'target ${seg.i}' commits to them.)`;
+    } },
+    { l: '“Go get twenty customers by hand.” — no code for a month.', r: (G) => {
+      G.flags.handSell = G.week + 4; G.m.conv = Math.min(1.4, G.m.conv * 1.08);
+      const n = addCust(G, Math.max(3, Math.min(20, G.b.cust * 0.25 + 3))); recalcMrr(G); xp(G, 'sales', 4);
+      agendaAdd(G, G.week + 4, 'the month of selling by hand ends', 'handsell');
+      return `You stop hiding in the roadmap. Cold emails, a meetup, two favours called in: ${fmtCust(G, n)} new ${S(G).unit} this week alone, and every 'sell' lands twice as well for the next 4 weeks. You also finally hear, live, why people say no (sales skill up, conversion +8%).`;
+    } },
+    { l: '“Fix what’s broken before you add anything.”', r: (G) => {
+      qual(G, 10); G.p.debt = clamp(G.p.debt - 10, 0, 100); G.m.churn = Math.max(0.55, G.m.churn * 0.85); morale(G, 3);
+      return `You cancel the roadmap for two weeks and fix the forty things customers keep politely mentioning. Quality +10, churn −15%. The people who stay now have a reason to tell someone.`;
+    } },
+  ],
+};
 const PLAN = { 3: { lp: 4, conf: 10, x: 1.06, miss: 8, lo: 0.92 }, 5: { lp: 8, conf: 15, x: 1.14, miss: 14, lo: 0.86 }, 10: { lp: 15, conf: 25, x: 1.28, miss: 22, lo: 0.78 } };
 EVENTS.act3 = {
   id: 'act3', w: 0, cd: 40,
@@ -324,6 +365,8 @@ function actsFlow(G) {
     G.act = 4;
     story(G, `🎬 ACT IV — THE ENDGAME. A board, a war chest, and a company bigger than any one person in it. New on the table: buying rivals ('acquire'), new markets ('expand'), a banker-run sale ('banker') — and, far off, the bell ('ipo').`);
   }
+  // stalled before product-market fit: one honest lunch, once
+  if (act < 2 && !(G.evn || {}).stuck && G.week - G.p.launchWeek >= 9 && G.week >= 16 && G.h.mrr.length > 7 && G.b.mrr <= (G.h.mrr[G.h.mrr.length - 7] || 0) * 1.12 && pmf < 38 && !G.evq.length) fireEvent(G, 'stuck');
   // first hire: money in the bank and nobody to spend it on
   if (!G.team.length && !(G.evn || {}).hire3 && G.co.cash >= 90000 && runwayWeeks(G) > 40 && !G.evq.some((q) => q.id === 'act2')) fireEvent(G, 'hire3');
   // later: the team asks for help when the company can afford it
