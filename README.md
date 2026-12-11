@@ -43,8 +43,8 @@ A world can run untimed (the default: `end` returns immediately, good for solo p
 in real time. Put `{ "tick": 20 }` in `world/config.json` (or set `DA_TICK=20` when the
 world is first created) and one game week takes 20 real seconds for every founder:
 `end` returns when the next Monday arrives, at most 4 weeks per command line. Everything
-else stays instant. If a decision interrupts a command line, `choose <n>, go` answers it
-and runs the rest.
+else stays instant. If a decision interrupts a command line, `choose <n>` answers it and
+runs the interrupted commands up to the next `end`; `go` runs whatever is still waiting.
 
 ## What is simulated
 
@@ -65,13 +65,27 @@ and runs the rest.
   a go-to-market motion (sales-led, product-led or community-led) at $3k MRR, pricing
   plans at $8k, a rival that races you to a feature at $10k, big roadmap bets,
   recruiters and executives from Seed, a board and M&A from Series A
+- Four acts, each opening with its own decision: the search for product-market fit;
+  the machine (first hires chosen from three candidates, a seed investor's coffee, a
+  rival that notices you); other people's money (a twelve-month plan you sell to your
+  investors, which prices the next round when you hit it and costs you when you miss);
+  and the endgame (a board, M&A, new markets, a sale or an IPO)
+- A founder's calendar: everything already scheduled that will ask for a decision shows
+  on a `Coming up` line — candidates to meet, an investor's coffee, a rival's move, plan
+  check-ins, the industry's big conference week, the year-end review and its resolution
+- Multi-week story arcs whose later cards depend on what you chose earlier, and
+  proposals from named members of your team
+- Sector mechanics that change what you do each week: production runs and inventory in
+  hardware, the compute bill and model generations in AI tools, two-sided liquidity and
+  the take rate in marketplaces, compliance and a sponsor bank in fintech
 - Growth experiments with permanent wins, an inbox of expiring opportunities,
   quarterly objectives
 - The chasm: early adopters in a segment run out (around $50–100k MRR), and growth fades
   until you open a second segment, build brand and quality, or land a big bet
 - Second companies that play differently: a thesis that rewrites the rules (bootstrapped,
   blitzscale, contrarian, hot market, open core), a shorter MVP, money from your last
-  exit, and a week-by-week race against your best earlier company
+  exit, a week-by-week race against your best earlier company, milestones that pay in
+  full only when you beat your own record week, and a second shelf of legacy perks
 - Named employees with hidden traits, morale, attrition, management span
 - Angels, SAFEs, priced rounds, term sheets, dilution, boards, liquidation preferences
 - Rivals, funding climate cycles, acquisition offers, a banker-run sale, acquiring
@@ -81,7 +95,7 @@ and runs the rest.
 
 ## Layout
 
-- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `acts.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
+- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `acts.js`, `arcs.js`, `mech.js`, `sectors.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
 - `cli.js`, `play` — terminal client and the file-backed shared world
 - `web/`, `src/view.js`, `server.js` — browser client, its view models and a static dev server
 - `tools/build-web.js` — bundles the browser client into `dist/default-alive.html`

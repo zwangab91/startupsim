@@ -12,7 +12,8 @@ import {
   S, costs, netBurnW, personalBurnW, selfFunded, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel,
   stageName, fmtCust, ownership, hasExec, margin, rivalPressure,
 } from './core.js';
-import { nextMilestone, milestoneProgress, pendingList, fitLabel } from './render.js';
+import { nextMilestone, milestoneProgress, pendingList, fitLabel, agendaLine } from './render.js';
+import { actName, planLine, resLine } from './acts.js';
 import { availableRounds, traction, fairPost } from './raise.js';
 // Newer engine modules are read through their namespace and every use is
 // guarded, so a renamed helper degrades one widget instead of the whole client.
@@ -85,7 +86,7 @@ export function vitals(G) {
   const m = avgMorale(G);
   const own = ownership(G);
   return {
-    name: G.co.name, sector: s.name, sectorKey: G.co.sector, stage: stageName(G), week: G.week, year: Math.floor(G.week / 52) + 1, climate: climLabel(G),
+    name: G.co.name, sector: s.name, sectorKey: G.co.sector, stage: `${actName(G).split(' · ')[0].replace('ACT', 'Act')} · ${stageName(G)}`, week: G.week, year: Math.floor(G.week / 52) + 1, climate: climLabel(G),
     selfFunded: self,
     cash: showSavings ? f.savings : G.co.cash,
     cashLabel: showSavings ? 'Savings' : 'Cash',
@@ -115,7 +116,7 @@ export function vitals(G) {
     inbox: (G.inbox || []).length,
     deals: G.p.launched && G.dl && Array.isArray(G.dl.list) ? G.dl.list.length : 0,
     // strip the CLI command hints, e.g. "2 candidates waiting ('cands')"
-    pending: pendingList(G).map((p) => p.replace(/\s*\('[^']*'\)/g, '').replace(/\s+—\s+'[^']*'.*$/, '')),
+    pending: [...pendingList(G).map((p) => p.replace(/\s*\('[^']*'\)/g, '').replace(/\s+—\s+'[^']*'.*$/, '')), ...[planLine(G), resLine(G), agendaLine(G)].filter(Boolean).map((l) => l.replace(/^\S+\s/, ''))],
   };
 }
 
