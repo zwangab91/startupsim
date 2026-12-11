@@ -43,6 +43,7 @@ export function botWeek(P, world, log) {
     }
   };
   const rw = runwayWeeks(G);
+  if (!G.p.launched && G.p.built >= G.p.need) use('launch');
   if (f.energy < 30) use('rest');
   if (f.energy < 18) use('rest');
   const hasEng = G.team.some((e) => e.role === 'eng') || (G.cof && G.cof.role === 'tech');
@@ -110,8 +111,7 @@ export function botWeek(P, world, log) {
     if (best && (rw < 60 || G.co.stage === 0)) run(`raise ${best}`);
   }
   if (!G.p.launched) {
-    if (G.p.built >= G.p.need) use('launch');
-    else {
+    if (G.p.built < G.p.need) {
       if (G.p.interviews < 16) use(talkCmd());
       if (G.p.interviews < 8) use(talkCmd());
       if (G.co.stage <= 1 && !G.flags.accel && !G.flags.accelDone && !(G.flags.applied > G.week) && !(G.flags.accelRetry > G.week) && G.week > 3) use('apply');
@@ -161,6 +161,7 @@ export function botWeek(P, world, log) {
     if (rw < 8 && G.team.length > 3 && !G.raise) run('layoff ' + Math.ceil(G.team.length / 3));
     if (fr < 38 && G.week - G.p.launchWeek > 30 && !(G.flags.pivotCd > G.week) && G.p.fit >= G.p.fitCap - 5) run('pivot confirm');
     if (G.flags.canRelaunch) use('launch');
+    if (f.skills.tech >= 5 && !hasEng && G.p.cur != null) use('code'), use('code');
     // named deals: unblock what can be unblocked, then work the closest ones
     if (G.dl && !process.env.NODEALS) {
       let worked = 0;

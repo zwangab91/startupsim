@@ -67,8 +67,9 @@ export function initMarket(G) {
 }
 export const primary = (G) => (G.mk.served.length ? G.mk.segs[G.mk.served[0] - 1] : null);
 export const servedSegs = (G) => G.mk.served.map((i) => G.mk.segs[i - 1]);
+export const wantPts = (i) => (i < 2 ? 9 : 6);
 export function segBonus(G, seg) {
-  return seg.aff + 7 * seg.wants.filter((w) => G.p.shipped.includes(w)).length;
+  return seg.aff + seg.wants.reduce((a, w, i) => a + (G.p.shipped.includes(w) ? wantPts(i) : 0), 0);
 }
 function targetVals(G) {
   const sv = servedSegs(G);
@@ -92,7 +93,7 @@ export function marketWeekly(G) {
   // the mix of customers you HAVE only shifts as new ones arrive: fast for a tiny company, slow for a big one
   const turn = G.b.cust > 0 ? ((G.lastW && G.lastW.newC) || 0) / G.b.cust : 1;
   const k = G.b.cust > 0 ? clamp(0.04 + turn * 1.5, 0.04, 0.22) : 1;
-  G.mk.bonus += (t.bonus - G.mk.bonus) * k;
+  G.mk.bonus += (t.bonus - G.mk.bonus) * Math.max(k, 0.45); // what you ship reaches every customer at once
   G.mk.wtp += (t.wtp - G.mk.wtp) * k;
   G.mk.vol = (G.mk.vol || 1) + (t.vol - (G.mk.vol || 1)) * k;
   G.mk.reach = t.reach;

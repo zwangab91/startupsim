@@ -13,7 +13,7 @@ import { sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, s
 import { endRun, obituary } from './endgame.js';
 import { initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax } from './deals.js';
 import { status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView } from './render.js';
-import { initMarket, primary, servedSegs, segBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
+import { initMarket, primary, servedSegs, segBonus, wantPts, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
 import { milestoneLP, mLP } from './endgame.js';
 import { actsWeekly, setMotion, ladderView } from './acts.js';
 
@@ -25,7 +25,7 @@ export function newProfile(name) {
 
 function mkFeature(G, t) {
   const cx = 1 + Math.min(G.p.shipped.length, 40) * 0.06;
-  return { id: G.p.fid++, n: t.n, cost: Math.round((t.cost * cx) / 5) * 5, fx: t.fx, need: clamp(Math.round(gauss(G, t.base, 2.2)), 0, 10), known: 0, est: 0, done: 0 };
+  return { id: G.p.fid++, n: t.n, cost: Math.round((t.cost * cx * 0.75) / 5) * 5, fx: t.fx, need: clamp(Math.round(gauss(G, t.base, 2.2)), 0, 10), known: 0, est: 0, done: 0 };
 }
 function featurePool(G) {
   const have = new Set([...G.p.backlog.map((f) => f.n), ...G.p.shipped]);
@@ -95,7 +95,7 @@ export function newRun(profile, o) {
   // the idea
   const adj = { consumer: -8, marketplace: -5, ai: -3, enterprise: 3 }[o.sector] || 0;
   G.p.fitCap = clamp(Math.round(gauss(G, 54, 8)) + Math.round(adj / 2), 38, 72);
-  G.p.fit = clamp(ri(G, 8, 22) + (b.fitBonus || 0) + f.skills.product + adj, 5, G.p.fitCap - 8);
+  G.p.fit = clamp(ri(G, 12, 26) + (b.fitBonus || 0) + f.skills.product + adj, 5, G.p.fitCap - 8);
   initMarket(G);
   initDeals(G);
   if (G.perks.includes('headstart')) G.p.built = Math.round(G.p.need * 0.5);
@@ -225,10 +225,15 @@ function doTalk(G, seg) {
   const learned = [];
   const pr = 0.36 + G.f.skills.product * 0.025;
   const wi = seg.kw.indexOf(false);
-  if (wi >= 0 && chance(G, pr + (wi === 0 ? 0.14 : -0.04))) {
+  // the third conversation without an answer always gets one
+  if (wi >= 0 && (chance(G, pr + (wi === 0 ? 0.14 : -0.04)) || (seg.dry || 0) >= 2)) {
     seg.kw[wi] = true;
+    seg.dry = 0;
     const f = ensureIdea(G, seg.wants[wi], seg);
     learned.push(`MUST-HAVE for them: “${seg.wants[wi]}”${f ? ` (roadmap #${f.id})` : ' ✔ shipped'}`);
+  } else if (wi >= 0) {
+    seg.dry = (seg.dry || 0) + 1;
+    learned.push(`they circle around a ${wi === 0 ? '' : 'second '}thing they can't quite name yet — ${seg.dry >= 2 ? 'the next conversation will get it out of them' : 'another conversation or two will'}`);
   }
   // needs move on: once a served segment has everything it first asked for, more listening surfaces what it wants next
   if (G.p.launched && wi < 0 && G.mk.served.includes(seg.i) && seg.wants.length < 4 && seg.wants.every((w) => G.p.shipped.includes(w)) && seg.talks - (seg.deepAt || 0) >= 5 && chance(G, pr + 0.2)) {
@@ -470,7 +475,7 @@ function shipBet(G, f) {
   story(G, k === 1 ? `🎲 BIG BET PAID OFF — “${f.n}”: ${b.w}. The ceiling on this product just moved.` : `🎲 “${f.n}” shipped to a lukewarm reception: some customers use it, most don't. Half the upside, all of the cost.`);
 }
 function betWeekly(G) {
-  if (!G.p.launched || (G.co.stage < 2 && G.b.mrr < 15000) || (G.flags.betAt || 0) > G.week) return;
+  if (!G.p.launched || ((G.act || 1) < 2 && G.co.stage < 2 && G.b.mrr < 15000) || (G.flags.betAt || 0) > G.week) return;
   if (G.p.backlog.filter((f) => f.bet).length >= 2) return;
   const have = new Set([...G.p.backlog.map((f) => f.n), ...G.p.shipped]);
   const keys = Object.keys(BETS).filter((k) => !have.has(BETS[k].n));
@@ -520,7 +525,7 @@ function shipFeature(G, f) {
     G.p.fitCap += 1.5;
     react += ' Depth like this raises the ceiling on what the product can be.';
   }
-  if (sv.length) react = `🎯 A must-have for ${sv.map((x) => x.n).join(' & ')} — their PMF jumps (+8 fit).`;
+  if (sv.length) react = `🎯 A must-have for ${sv.map((x) => x.n).join(' & ')} — their PMF jumps (+${wantPts(sv[0].wants.indexOf(f.n))} fit).`;
   else if (fans.length) react += ` (${fans.map((x) => x.n).join(' & ')} would love this — you're not targeting them.)`;
   G.wk.fitGain = (G.wk.fitGain || 0) + gain;
   const capped = before + gain > G.p.fitCap + 0.5 ? ' (PMF is near this idea\'s ceiling.)' : '';
@@ -771,7 +776,7 @@ function endWeek(G, world) {
   pts += engOut + desOut * 0.3;
   if (G.cof && G.cof.role === 'tech') pts += G.cof.skill * 3.4 * (0.6 + G.cof.conviction / 250);
   if (G.flags.contractWeeks > 0) {
-    pts += 13;
+    pts += 16;
     debt(G, 1.2);
   }
   let mult = { ship: 1.3, balanced: 1, craft: 0.72 }[G.p.mode] * (1 - G.p.debt / 160);

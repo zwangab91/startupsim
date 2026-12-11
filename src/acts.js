@@ -1,9 +1,11 @@
 // The middle of the game: systems that unlock as the company grows, so the months
 // between launch and scale keep changing what a week looks like.
-import { EVENTS } from './events.js';
-import { pick, chance, clamp, money, bar } from './util.js';
-import { S, say, story, news, addCash, addCust, losePct, recalcMrr, fitChange, brand, morale, fmtCust, MOTION, CULTURE, STRAT, stratNow } from './core.js';
-import { primary } from './market.js';
+import { EVENTS, fireEvent } from './events.js';
+import { pick, chance, clamp, money, bar, ri } from './util.js';
+import { S, say, story, news, later, agendaAdd, agendaDrop, addCash, addCust, losePct, recalcMrr, fitChange, qual, brand, morale, rep, xp, growthMo, netBurnW, runwayWeeks, fmtCust, MOTION, CULTURE, STRAT, stratNow } from './core.js';
+import { primary, sePct } from './market.js';
+import { genCand, addEmployee } from './team.js';
+import { ROLES, TRAITS, SMB_NAMES, ENT_NAMES, FIRST, LAST } from './data.js';
 
 const MOTION_TEXT = {
   sales: 'SALES-LED — people sell it. Your selling and your reps close 30% more, named deals come 50% more often and 30% bigger; self-serve signups −20%, word of mouth −10%.',
@@ -173,8 +175,204 @@ EVENTS.showdown = {
   ],
 };
 
+// ───────────────────────── acts: every payoff opens the next chapter ─────────────────────────
+export const ACTS = { 1: 'ACT I · THE SEARCH', 2: 'ACT II · THE MACHINE', 3: 'ACT III · THE CLIMB', 4: 'ACT IV · THE ENDGAME' };
+export const actName = (G) => ACTS[G.act || 1];
+const topRival = (G) => G.rivals.filter((r) => r.alive).sort((a, b) => b.str - a.str)[0] || null;
+const aCust = (G) => pick(G, G.co.sector === 'enterprise' || (G.mk && G.mk.wtp > 1.6) ? ENT_NAMES : SMB_NAMES);
+const burnMo = (G) => netBurnW(G) * 4.33;
+const burnStr = (x) => (x > 0 ? 'burn ' + money(x) : 'profit ' + money(-x)) + '/mo';
+// schedule a card and put it on the founder's calendar
+function soon(G, weeks, id, text) {
+  later(G, weeks, 'ev', { id });
+  agendaAdd(G, G.week + weeks, text, 'ev:' + id);
+}
+function hireRole(G) {
+  const has = (r) => G.team.some((e) => e.role === r);
+  if (!has('eng') && G.f.skills.tech < 6 && !(G.cof && G.cof.role === 'tech')) return 'eng';
+  if (G.gtm === 'sales' && !has('sales')) return 'sales';
+  if (!has('eng')) return 'eng';
+  if (!has('marketing') && G.gtm !== 'sales') return 'marketing';
+  if (!has('sales')) return 'sales';
+  if (!has('support')) return 'support';
+  return pick(G, ['eng', 'eng', 'sales', 'marketing', 'design']);
+}
+const candRead = (G, c) => {
+  const t = c.traits;
+  if (t.includes('rockstar')) return 'the references use words like “best I ever worked with”';
+  if (t.includes('toxic')) return 'brilliant in the room; two references paused before answering';
+  if (t.includes('coaster')) return 'polished answers; the references were oddly lukewarm';
+  if (t.includes('mentor')) return 'former teammates still ask them for advice';
+  if (t.includes('flight')) return 'four jobs in five years, a good reason for each';
+  if (t.includes('workhorse')) return 'not flashy; everything they touched shipped';
+  if (t.includes('missionary')) return 'has used the product since launch week and has opinions';
+  if (t.includes('mercenary')) return 'asked about the bonus plan before the product';
+  return pick(G, ['solid, no surprises', 'came prepared, asked good questions', 'quiet, careful, hard to read']);
+};
+EVENTS.hire3 = {
+  id: 'hire3', w: 0, cd: 12,
+  setup: (G) => {
+    const role = hireRole(G);
+    const mk = (bonus) => { const c = genCand(G, role, bonus); c.interviewed = true; c.shown = c.skill; return c; };
+    const c = [mk(2.6), mk(0.6), mk(-1)].sort((a, b) => b.ask - a.ask);
+    return { role, c, first: !G.team.length };
+  },
+  title: (G, d) => (d.first ? 'The First Hire' : 'Three Résumés'),
+  text: (G, d) => `${d.first ? `You are the bottleneck for everything, and you know it.` : `The team keeps saying it in different words: we need help.`} Your network sent three people for the ${ROLES[d.role].name.toLowerCase()} seat. You've done the calls and the references — ${burnStr(burnMo(G))} today, runway ${runwayWeeks(G) === Infinity ? 'unlimited' : Math.round(runwayWeeks(G) / 4.33) + ' months'}.\n` + d.c.map((c, i) => `  ${i + 1}) ${c.name} — skill ${c.skill}/10, wants ${money(c.ask)} + ${c.askEq}%: ${candRead(G, c)}.`).join('\n'),
+  choices: [0, 1, 2].map((i) => ({
+    l: (G, d) => (d.c && d.c[i] ? `Hire ${d.c[i].name} (${money(d.c[i].ask)} + ${d.c[i].askEq}%, about +${money((d.c[i].ask * 1.2) / 12)}/mo).` : '—'),
+    if: (G, d) => !!(d.c && d.c[i]),
+    r: (G, d) => {
+      const c = d.c[i];
+      const b0 = burnMo(G);
+      addEmployee(G, c, c.ask, c.askEq);
+      morale(G, 2);
+      if (G.team.length === 1) story(G, `First hire: ${c.name}. It's not just you anymore.`);
+      return `${c.name} signs and starts Monday. ${burnStr(b0)} → ${burnStr(burnMo(G))}, runway ${runwayWeeks(G) === Infinity ? 'unlimited' : Math.round(runwayWeeks(G) / 4.33) + ' months'}. ('team' shows who you have; '1on1 <name>' keeps them.)`;
+    },
+  })).concat([{ l: 'None of them. Keep the burn where it is.', r: (G) => { G.flags.hireLater = G.week + 10; return `You thank all three. The work stays on your desk. ('recruit <role>' whenever you change your mind.)`; } }]),
+};
+EVENTS.coffee = {
+  id: 'coffee', w: 0, cd: 30,
+  setup: (G) => {
+    const type = G.co.stage >= 2 ? 'vc' : 'seed';
+    const inv = (G.inv || []).find((i) => i.type === type && !i.warm) || (G.inv || []).find((i) => i.type === type);
+    return { inv: inv ? inv.id : null, fund: inv ? inv.name : 'Northlight Seed', who: pick(G, FIRST) + ' ' + pick(G, LAST) };
+  },
+  title: 'The Coffee',
+  text: (G, d) => `${d.who}, a partner at ${d.fund}, picks the café and the table by the window. Twenty minutes of small talk, then: “If I could only look at one thing about ${G.co.name}, what should it be?”`,
+  choices: [
+    { l: 'The growth curve.', k: 'g' },
+    { l: 'The customers. Call any three of them.', k: 'c' },
+    { l: 'The market. How big this gets.', k: 'm' },
+  ].map((o) => ({
+    l: o.l,
+    r: (G, d) => {
+      xp(G, 'raise', 1);
+      const g = growthMo(G);
+      const pmf = G.p.fitRead == null ? 0 : sePct(G.p.fitRead);
+      const ok = o.k === 'g' ? g >= 12 : o.k === 'c' ? pmf >= 40 : chance(G, 0.3 + G.f.skills.raise * 0.07);
+      const inv = (G.inv || []).find((i) => i.id === d.inv);
+      if (ok) {
+        if (inv) (inv.warm = true), (inv.likes = true);
+        rep(G, 2);
+        return `${o.k === 'g' ? `You turn the laptop around: ${Math.round(g)}% a month. ${d.who} stops stirring.` : o.k === 'c' ? `You hand over three phone numbers. ${d.who} calls two of them from the car — ${pmf}% of your customers would be very disappointed to lose you, and it shows.` : `You draw the market on a napkin. It's a good napkin.`} “Send me the deck the day you open a round.” (${d.fund} is now a warm lead — 'raise' shows which rounds are open to you.)`;
+      }
+      return `${o.k === 'g' ? `You show the curve: ${Math.round(g)}% a month. “Hm. Come back when that's a hockey stick.”` : o.k === 'c' ? `“Customers always say nice things.” Your ${pmf}% PMF read isn't a number that ends meetings early.` : `“Everyone's market is ten billion dollars.” ${d.who} has heard bigger, from people further along.`} A polite “keep me posted”. (You know what they want to see next time.)`;
+    },
+  })),
+};
+EVENTS.noticed = {
+  id: 'noticed', w: 0, cd: 60,
+  setup: (G) => { const r = topRival(G); const seg = primary(G); return { r: r ? r.name : 'A new competitor', f: r ? r.founder : 'their founder', seg: seg ? seg.n : 'your customers' }; },
+  title: (G, d) => `${d.r} Noticed`,
+  text: (G, d) => `${d.r}'s homepage changed overnight: “The #1 choice for ${d.seg}.” ${d.f} has started replying to your customers' posts. Yesterday a prospect asked, politely, how you compare.`,
+  choices: [
+    { l: 'Call your ten best customers this week. Personally.', r: (G) => { G.flags.focusPenalty = (G.flags.focusPenalty || 0) + 2; G.m.churn = Math.max(0.55, G.m.churn * 0.9); fitChange(G, 1); G.p.insight += 2; return `Ten calls, nine of them good. Nobody is leaving, and you learn what ${G.co.name} is really used for (churn −10%, PMF +1). It costs you half of next week (−2 focus).`; } },
+    { l: 'Answer with product: a four-week quality sprint.', r: (G) => { morale(G, -4); G.flags.qsprint = G.week + 4; agendaAdd(G, G.week + 4, 'the quality sprint lands', 'qsprint'); return `Bug bash, polish, the onboarding everyone apologises for. The team groans (morale −4). Results in four weeks.`; } },
+    { l: 'Go on offense: a switch offer for THEIR customers.', r: (G, d) => { const c = Math.max(1500, Math.round(G.b.mrr * 0.4)); addCash(G, -c); const n = addCust(G, Math.max(1, G.b.cust * 0.05)); recalcMrr(G); const rv = G.rivals.find((x) => x.name === d.r); if (rv) rv.str = Math.max(5, rv.str - 3); if (chance(G, 0.35)) { soon(G, 3, 'pricewar', `${d.r} answers your switch offer`); return `Free migration, three months off: ${money(c)}. ${fmtCust(G, n)} of their ${S(G).unit} come over. ${d.f} is not the type to let that stand.`; } return `Free migration, three months off: ${money(c)}. ${fmtCust(G, n)} of their ${S(G).unit} come over, and ${d.r} goes quiet for now.`; } },
+  ],
+};
+EVENTS.act2 = {
+  id: 'act2', w: 0, cd: 999,
+  setup: (G) => ({ c: aCust(G), r: (topRival(G) || {}).name || null }),
+  title: () => 'ACT II — It Works',
+  text: (G, d) => `It happened quietly. ${d.c} renewed without being asked. A stranger signed up, paid, and sent a thank-you note. ${G.p.fitRead != null && sePct(G.p.fitRead) >= 40 ? `${sePct(G.p.fitRead)}% of your customers say they'd be very disappointed to lose ${G.co.name}.` : `Revenue has passed ${money(G.b.mrr)} a month and keeps coming.`}\nThe search is over. You have a product people need and a company that is still ${G.team.length ? G.team.length + 1 + (G.cof ? 1 : 0) + ' people' : G.cof ? 'two people' : 'one person'}. From here the job changes: stop doing everything yourself, start building the machine that does it — people, money, and a moat${d.r ? ` before ${d.r} builds one` : ''}. (Big 🎲 roadmap bets are now open to you.)\nThree things want you this week. You can only start with one. The other two will find you anyway.`,
+  choices: [
+    { l: 'People: meet the three candidates your network sent.', r: (G) => { fireEvent(G, 'hire3'); soon(G, 3, 'coffee', 'coffee with a seed investor'); soon(G, 5, 'noticed', 'a rival makes a move'); return `You clear Thursday for interviews. The investor's coffee moves to week ${G.week + 3}.`; } },
+    { l: 'Money: take the coffee with the seed investor who keeps emailing.', r: (G) => { fireEvent(G, 'coffee'); soon(G, 2, 'hire3', 'three candidates to meet'); soon(G, 4, 'noticed', 'a rival makes a move'); return `You say yes to the coffee. The candidates agree to wait two weeks.`; } },
+    { l: 'Customers: make sure the ones you have never leave.', r: (G) => { G.m.churn = Math.max(0.55, G.m.churn * 0.9); fitChange(G, 1.5); G.p.insight += 3; brand(G, 6); soon(G, 2, 'hire3', 'three candidates to meet'); soon(G, 4, 'coffee', 'coffee with a seed investor'); soon(G, 6, 'noticed', 'a rival makes a move'); return `A week of calls, fixes and handwritten notes. Churn −10%, PMF +1.5, and two customers offer to be references. The candidates and the investor both get “two weeks, I promise.”`; } },
+  ],
+};
+const PLAN = { 3: { lp: 4, conf: 10, x: 1.06, miss: 8, lo: 0.92 }, 5: { lp: 8, conf: 15, x: 1.14, miss: 14, lo: 0.86 }, 10: { lp: 15, conf: 25, x: 1.28, miss: 22, lo: 0.78 } };
+EVENTS.act3 = {
+  id: 'act3', w: 0, cd: 40,
+  setup: (G) => { const lead = (G.cap.inv || []).slice().sort((a, b) => b.amount - a.amount)[0]; return { who: lead ? lead.name : 'your lead investor', m: Math.max(G.b.mrr, 3000), again: !!G.flags.plans12 }; },
+  title: (G, d) => (d.again ? 'The Next Twelve Months' : `ACT III — Other People's Money`),
+  text: (G, d) => `${d.again ? `The board wants next year's number.` : `The wire from ${d.who} clears on a Tuesday. On Wednesday their partner calls: “Congratulations. Now — what do I tell my partnership the next twelve months look like?”`}\nYou are at ${money(G.b.mrr)} MRR. Whatever you say goes onto a slide you will see again in exactly one year. Investors price the next round off the plan you sell — and they remember the one you miss.`,
+  choices: [3, 5, 10].map((k) => ({
+    l: (G, d) => `${k === 3 ? '“We triple it.”' : k === 5 ? '“Five times.”' : '“Ten times. Go big.”'} ${money(d.m * k)} MRR by week ${G.week + 52}.`,
+    r: (G, d) => {
+      G.plan = { k, t: d.m * k, base: G.b.mrr, at: G.week, by: G.week + 52 };
+      G.flags.plans12 = (G.flags.plans12 || 0) + 1;
+      agendaAdd(G, G.plan.by, 'the plan you sold comes due', 'plan');
+      if (k === 5) rep(G, 2);
+      if (k === 10) (rep(G, 4), brand(G, 15));
+      const need = (Math.pow(k, 1 / 12) - 1) * 100;
+      return `“${k === 3 ? 'Sensible' : k === 5 ? 'Ambitious. Good' : 'That is a fund-returning number'}.” It's on the slide: ${money(G.plan.t)} MRR by week ${G.plan.by} — about ${Math.round(need)}% a month, every month. Hit it and the next round prices ${Math.round((PLAN[k].x - 1) * 100)}% higher; miss it badly and it prices ${Math.round((1 - PLAN[k].lo) * 100)}% lower. ('status' tracks it.)`;
+    },
+  })),
+};
+export function planLine(G) {
+  const p = G.plan;
+  if (!p) return null;
+  const left = Math.max(1, p.by - G.week);
+  const need = G.b.mrr > 0 && G.b.mrr < p.t ? (Math.pow(p.t / G.b.mrr, 4.33 / left) - 1) * 100 : 0;
+  return `📌 Plan sold to investors: ${money(p.t)} MRR by w${p.by} — you're at ${Math.min(999, Math.round((G.b.mrr / p.t) * 100))}%${G.b.mrr >= p.t ? ' ✓ ahead of plan' : ` · needs ${need > 200 ? '200+' : Math.round(need)}%/mo from here (you: ${Math.round(growthMo(G))}%/mo)`}`;
+}
+function actsFlow(G) {
+  const act = G.act || 1;
+  if (!G.p.launched) return;
+  const pmf = G.p.fitRead == null ? 0 : sePct(G.p.fitRead);
+  if (act < 2 && ((pmf >= 40 && G.b.mrr >= 1500) || G.b.mrr >= 6000 || G.co.stage >= 2)) {
+    G.act = 2;
+    fireEvent(G, 'act2');
+  } else if (act < 3 && G.co.stage >= 2) {
+    G.act = 3;
+    fireEvent(G, 'act3');
+  } else if (act < 4 && G.co.stage >= 3) {
+    G.act = 4;
+    story(G, `🎬 ACT IV — THE ENDGAME. A board, a war chest, and a company bigger than any one person in it. New on the table: buying rivals ('acquire'), new markets ('expand'), a banker-run sale ('banker') — and, far off, the bell ('ipo').`);
+  }
+  // first hire: money in the bank and nobody to spend it on
+  if (!G.team.length && !(G.evn || {}).hire3 && G.co.cash >= 90000 && runwayWeeks(G) > 40 && !G.evq.some((q) => q.id === 'act2')) fireEvent(G, 'hire3');
+  // later: the team asks for help when the company can afford it
+  else if (G.team.length >= 1 && G.team.length < 14 && (G.evn || {}).hire3 && (G.cd.hire3 || 0) <= G.week && (G.flags.hireLater || 0) <= G.week && !G.cands.length && runwayWeeks(G) > 60 && !G.pend.some((x) => x.k === 'hire' || (x.k === 'ev' && x.d && x.d.id === 'hire3')) && chance(G, 0.3)) fireEvent(G, 'hire3');
+  if (G.flags.qsprint && G.flags.qsprint <= G.week) {
+    G.flags.qsprint = null;
+    qual(G, 9);
+    G.p.debt = clamp(G.p.debt - 6, 0, 100);
+    story(G, `✨ The quality sprint lands: the product is visibly better (quality ${Math.round(G.p.quality)}), and the bug backlog is the shortest it has ever been.`);
+  }
+  const p = G.plan;
+  if (p) {
+    const w = G.week - p.at;
+    if (G.week >= p.by) {
+      const r = G.b.mrr / p.t;
+      const K = PLAN[p.k];
+      if (r >= 1) {
+        G.okrLp = (G.okrLp || 0) + K.lp;
+        G.board.conf = clamp(G.board.conf + K.conf, 0, 100);
+        G.flags.planBoost = { x: K.x, until: G.week + 30 };
+        for (const i of G.inv || []) if (i.type === 'vc' || i.type === 'growth') i.warm = true;
+        rep(G, 3);
+        story(G, `📌 THE PLAN — you said ${money(p.t)} MRR by week ${p.by}, and you are at ${money(G.b.mrr)}. The slide goes up at the partner meeting with a green tick. Every investor you know is suddenly warm, the next round prices ${Math.round((K.x - 1) * 100)}% higher for the next 30 weeks, and the board trusts your numbers. (+${K.lp} LP)`);
+        news(G, `${G.co.name} hits its ${p.k}× year`);
+      } else if (r >= 0.7) {
+        G.board.conf = clamp(G.board.conf - 3, 0, 100);
+        story(G, `📌 THE PLAN — you said ${money(p.t)} MRR; you landed at ${money(G.b.mrr)} (${Math.round(r * 100)}%). Close enough that nobody is angry, far enough that everybody noticed.`);
+      } else {
+        G.board.conf = clamp(G.board.conf - K.miss, 0, 100);
+        G.flags.planBoost = { x: K.lo, until: G.week + 30 };
+        morale(G, -4);
+        rep(G, -2);
+        story(G, `📌 THE PLAN — you said ${money(p.t)} MRR; you are at ${money(G.b.mrr)} (${Math.round(r * 100)}%). The slide goes up at the partner meeting. Nobody says anything, which is worse. The next round prices ${Math.round((1 - K.lo) * 100)}% lower for 30 weeks, and the board's confidence drops.`);
+      }
+      G.plan = null;
+      agendaDrop(G, 'plan');
+      if (!G.over) soon(G, 2, 'act3', `next year's plan is due`);
+    } else if (w > 0 && w % 13 === 0) {
+      const exp = p.base * Math.pow(p.t / Math.max(1, p.base), w / 52);
+      story(G, `📌 Plan check-in, quarter ${w / 13} of 4: ${money(G.b.mrr)} MRR against a path of ${money(exp)} — ${G.b.mrr >= exp ? 'ahead. The board update writes itself.' : G.b.mrr >= exp * 0.8 ? 'a little behind. Explainable, once.' : 'well behind. Your investors have started asking “what changed?”'}`);
+      if (G.b.mrr < exp * 0.8 && G.co.stage >= 3) G.board.conf = clamp(G.board.conf - 3, 0, 100);
+    }
+  }
+}
+
 // weekly follow-through for the systems above; ensureIdea comes from the engine
 export function actsWeekly(G, ensureIdea) {
+  actsFlow(G);
+  if (G.agenda && G.agenda.length) G.agenda = G.agenda.filter((a) => a.at > G.week);
   if (G.culture && CULTURE[G.culture].moraleW) for (const e of G.team) e.morale = clamp(e.morale + CULTURE[G.culture].moraleW, 0, e.morale > 92 ? e.morale : 92);
   if (stratNow(G) === 'craft') (G.p.quality = clamp(G.p.quality + STRAT.craft.qualW, 0, 100)), (G.p.debt = clamp(G.p.debt + STRAT.craft.debtW, 0, 100));
   if (G.strat && G.strat.until === G.week) story(G, `📅 The year's big push is over. Time to decide what comes next.`);

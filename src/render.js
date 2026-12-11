@@ -2,10 +2,10 @@
 import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA, BETS } from './data.js';
 import { money, num, pct, bar, spark, clamp } from './util.js';
 import { dealsLine } from './deals.js';
-import { unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine } from './acts.js';
+import { unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine, actName, planLine } from './acts.js';
 import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept, adoptF, adoptX, earlyPool } from './core.js';
 import { currentEvent } from './events.js';
-import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, CHAN, EXPERIMENTS, expSlots } from './market.js';
+import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, wantPts, CHAN, EXPERIMENTS, expSlots } from './market.js';
 
 export function milestoneProgress(G, m) {
   let v = 0;
@@ -36,7 +36,7 @@ export function pmfGain(G, f) {
   let g = (Math.max(0, f.est - 2) * 0.5 * ins + (f.fx === 'fit' ? 1 : 0)) * (f.est > 2 ? room : 1);
   const sv = servedSegs(G);
   const tot = sv.reduce((a, x) => a + x.size, 0) || 1;
-  for (const x of sv) if (x.wants.includes(f.n) && x.kw[x.wants.indexOf(f.n)]) g += (7 * x.size) / tot;
+  for (const x of sv) if (x.wants.includes(f.n) && x.kw[x.wants.indexOf(f.n)]) g += (wantPts(x.wants.indexOf(f.n)) * x.size) / tot;
   return g * 0.6;
 }
 // One line: what is holding the company back right now, and the most concrete next move.
@@ -170,7 +170,7 @@ export function dash(G, world, profile) {
   const nb = (netBurnW(G) + (selfFund ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
   const cashStr = selfFund ? (G.co.cash < 1000 ? `savings ${money(f.savings)}` : `cash ${money(G.co.cash)} + savings ${money(f.savings)}`) : `cash ${money(G.co.cash)}`;
   const alive = G.p.launched && G.b.mrr > 500 && runwayWeeks(G) !== Infinity ? (aliveNow(G) ? ' · default alive ✓' : ' · default dead ✗') : '';
-  out.push(`═ ${G.co.name} · ${stageName(G)} · W${G.week} · market ${climLabel(G)} ═ ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) : 'profit ' + money(-nb)}/mo · runway ${runwayStr(G)}${alive}`);
+  out.push(`═ ${G.co.name} · ${actName(G).split(' · ')[0].replace('ACT', 'Act')} · ${stageName(G)} · W${G.week} · market ${climLabel(G)} ═ ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) : 'profit ' + money(-nb)}/mo · runway ${runwayStr(G)}${alive}`);
   let build;
   if (!G.p.launched) build = G.p.built >= G.p.need ? "MVP READY → 'launch'" : null;
   else if (G.p.cur === 'refactor') build = `refactoring (debt ${Math.round(G.p.debt)}%)`;
@@ -205,6 +205,10 @@ export function dash(G, world, profile) {
     if (can) goals.push(`✦ ${profile.lp} LP banked — enough for “${can[1].n}”${can[1].now ? ' (helps this company right now)' : ''} → 'legacy'`);
   }
   if (goals.length) out.push(goals.join(' · '));
+  const pl = planLine(G);
+  if (pl) out.push(pl);
+  const ag = agendaLine(G);
+  if (ag) out.push(ag);
   if (G.ghost && G.week >= 1 && G.week <= G.ghost.mrr.length) {
     const gm = G.ghost.mrr[G.week - 1] || 0;
     if (gm > 0 || G.b.mrr > 0) out.push(`👻 ${G.ghost.co} at week ${G.week}: ${money(gm)} MRR — ${G.b.mrr >= gm ? `you're ahead by ${money(G.b.mrr - gm)}` : `you're behind by ${money(gm - G.b.mrr)}`}${G.thesis ? ` · thesis: ${THESES[G.thesis].n}` : ''}`);
@@ -261,6 +265,17 @@ export function whyView(G) {
   const bn = bottleneck(G);
   if (bn) out.push(' ' + bn);
   return out;
+}
+
+// the founder's calendar: everything already scheduled that will ask for a decision or pay off
+export function agendaLine(G) {
+  const items = (G.agenda || []).filter((a) => a.at > G.week).map((a) => ({ at: a.at, text: a.text }));
+  if (G.okr && G.okr.due > G.week && G.okr.due - G.week <= 3) items.push({ at: G.okr.due, text: 'objectives come due' });
+  if (G.co.stage >= 3 && G.flags.nextBoard > G.week && G.flags.nextBoard - G.week <= 4) items.push({ at: G.flags.nextBoard, text: 'board meeting' });
+  if (!items.length) return null;
+  items.sort((a, b) => a.at - b.at);
+  const w = (n) => (n <= 1 ? 'next week' : `in ${n}w`);
+  return `📅 Coming up: ${items.slice(0, 4).map((a) => `${a.text} (${w(a.at - G.week)})`).join(' · ')}${items.length > 4 ? ` · +${items.length - 4} more` : ''}`;
 }
 
 export function pendingList(G) {
