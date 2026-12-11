@@ -2,7 +2,7 @@
 import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA, BETS } from './data.js';
 import { money, num, pct, bar, spark, clamp } from './util.js';
 import { dealsLine } from './deals.js';
-import { unlockLine, ladderView, motionLine, THESES } from './acts.js';
+import { unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine } from './acts.js';
 import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept, adoptF, adoptX, earlyPool } from './core.js';
 import { currentEvent } from './events.js';
 import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, CHAN, EXPERIMENTS, expSlots } from './market.js';
@@ -242,6 +242,8 @@ export function whyView(G) {
   out.push(` MARKET   early adopters among ${servedSegs(G).length ? servedSegs(G).map((s2) => s2.n).join(' + ') : 'everyone'}: ~${fmtCust(G, earlyPool(G))} of them, you have ${fmtCust(G, G.b.cust)} (${Math.round(adoptX(G) * 100)}%) → new-lead flow ${x(adoptF(G))}${adoptF(G) < 1 ? ` — widen it: a second segment ('target add <#>'), brand (${Math.round(G.co.brand)}), quality 80+ (${Math.round(G.p.quality)}), big bets` : ' (plenty of room; it tightens past 60%)'}`);
   if (p) out.push(`          ${p.kc ? `${p.n} are best reached via ${CHAN[p.chan]}.` : `You don't know yet how ${p.n} discover products — interviews and experiments reveal it.`}`);
   if (motionLine(G)) out.push(` MOTION   ${motionLine(G)} ('motion <sales|product|community>' to change)`);
+  if (cultureLine(G)) out.push(` CULTURE  ${cultureLine(G)}`);
+  if (stratLine(G)) out.push(` STRATEGY ${stratLine(G)}`);
   if (W.build) out.push(` BUILD    ${Math.round(W.build.total)} pts last week = you ${Math.round(W.build.you)} + team ${Math.round(W.build.team)}, ${x(W.build.mult)} (mode ${G.p.mode}, tech debt ${Math.round(G.p.debt)}%)`);
   const lv = [];
   if (!p) lv.push("pick a segment ('segments', 'target <#>')");

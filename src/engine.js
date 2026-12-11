@@ -4,7 +4,7 @@ import { SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTO
 import { rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct } from './util.js';
 import {
   S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel,
-  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool,
+  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod,
 } from './core.js';
 import { recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName } from './team.js';
 import { genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView } from './raise.js';
@@ -764,6 +764,7 @@ function endWeek(G, world) {
     else (G.flags.buildPenalty = null), (G.flags.buildPenaltyWeeks = 0);
   }
   if ((G.flags.distracted || 0) > G.week) mult *= 0.5;
+  mult *= mod(G, 'build');
   W.build = { you: W.codePts, team: pts - W.codePts, mult, total: pts * mult };
   applyBuild(G, pts * mult);
   qual(G, desOut * 0.04 - G.p.debt / 220 + (G.p.mode === 'craft' ? 0.15 : 0));
@@ -854,7 +855,7 @@ function endWeek(G, world) {
       G.flags.supWarn = G.week;
       story(G, `🎧 Support is drowning — tickets go unanswered and churn is rising. ('recruit support')`);
     }
-    const churnW = (s.churn / 4.33) * clamp(1.9 - ff * 0.75, 0.3, 2.4) * G.m.churn * supF * clamp(Math.pow(pf, -0.6), 0.85, 2.4) * (W.support ? 0.7 : 1);
+    const churnW = (s.churn / 4.33) * clamp(1.9 - ff * 0.75, 0.3, 2.4) * G.m.churn * supF * clamp(Math.pow(pf, -0.6), 0.85, 2.4) * (W.support ? 0.7 : 1) * mod(G, 'churn');
     const lost = loseCust(G, prob(G, G.b.cust * churnW));
     if (lost > 0 && sc < 0.5) story(G, `💔 ${lost > 1 ? lost + ' accounts' : 'An account'} churned.`);
     recalcMrr(G);

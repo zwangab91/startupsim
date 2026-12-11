@@ -67,6 +67,11 @@ and runs the rest.
   recruiters and executives from Seed, a board and M&A from Series A
 - Growth experiments with permanent wins, an inbox of expiring opportunities,
   quarterly objectives
+- The chasm: early adopters in a segment run out (around $50–100k MRR), and growth fades
+  until you open a second segment, build brand and quality, or land a big bet
+- Second companies that play differently: a thesis that rewrites the rules (bootstrapped,
+  blitzscale, contrarian, hot market, open core), a shorter MVP, money from your last
+  exit, and a week-by-week race against your best earlier company
 - Named employees with hidden traits, morale, attrition, management span
 - Angels, SAFEs, priced rounds, term sheets, dilution, boards, liquidation preferences
 - Rivals, funding climate cycles, acquisition offers, a banker-run sale, acquiring

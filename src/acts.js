@@ -2,7 +2,7 @@
 // between launch and scale keep changing what a week looks like.
 import { EVENTS } from './events.js';
 import { pick, chance, clamp, money, bar } from './util.js';
-import { S, say, story, news, addCash, addCust, losePct, recalcMrr, fitChange, brand, morale, fmtCust, MOTION } from './core.js';
+import { S, say, story, news, addCash, addCust, losePct, recalcMrr, fitChange, brand, morale, fmtCust, MOTION, CULTURE, STRAT, stratNow } from './core.js';
 import { primary } from './market.js';
 
 const MOTION_TEXT = {
@@ -94,6 +94,43 @@ EVENTS.thesis = {
   choices: [0, 1, 2].map((i) => ({ l: (G, d) => THESES[d.opts[i]].l, r: (G, d) => { const k = d.opts[i]; G.thesis = k; return THESES[k].r(G); } })).concat([{ l: 'No thesis. Same rules, better founder.', r: () => `Fine. Experience is its own unfair advantage.` }]),
 };
 
+const CULTURE_TEXT = {
+  perf: 'HIGH BAR — everyone ships 12% more; the pace wears on people (morale drifts down every week).',
+  people: 'PEOPLE FIRST — morale recovers on its own every week and people stay; output is 3% lower.',
+  customer: 'CUSTOMER-OBSESSED — churn is 10% lower; building is 7% slower because every feature gets tested with users first.',
+};
+const STRAT_TEXT = {
+  upmarket: 'MOVE UPMARKET — named deals come 30% more often and 40% bigger; self-serve signups −20%.',
+  landgrab: 'LAND GRAB — marketing brings 30% more leads, word of mouth +15%; costs +8%.',
+  lean: 'DEFAULT ALIVE — costs −14%; marketing −10%, the team ships 3% less.',
+  craft: 'THE YEAR OF QUALITY — quality climbs and tech debt falls every week, churn −7%; new features ship 15% slower.',
+};
+export const cultureLine = (G) => (G.culture ? CULTURE_TEXT[G.culture] : null);
+export const stratLine = (G) => (stratNow(G) ? `${STRAT_TEXT[G.strat.k]} (${G.strat.until - G.week}w left)` : null);
+EVENTS.culture = {
+  id: 'culture', w: 0, force: true, once: true, cd: 999,
+  when: (G) => !G.culture && G.team.length >= 6,
+  title: 'Who Are We?',
+  text: (G) => `${G.team.length} people now, and for the first time someone was hired by a person who isn't you. Two of them had an argument this week about whether it's OK to ship on a Friday. Nobody knew the answer, because you never wrote one down. What does ${G.co.name} optimise for? (This is permanent — culture is what you do, not what you say.)`,
+  choices: [
+    { l: 'A high bar: output +12%, but the pace wears people down (morale drifts lower).', r: (G) => ((G.culture = 'perf'), `“We are a pro sports team, not a family.” Some people sit up straighter. Some update their LinkedIn.`) },
+    { l: 'People first: morale heals by itself and people stay; output −3%.', r: (G) => ((G.culture = 'people'), `No heroics, real weekends, honest 1:1s. It's slower, and nobody is looking at the door.`) },
+    { l: 'Customer-obsessed: churn −10%; building 7% slower (everything gets tested with users).', r: (G) => ((G.culture = 'customer'), `Every engineer does a support shift. Every roadmap item has a customer's name on it.`) },
+  ],
+};
+EVENTS.strategy = {
+  id: 'strategy', w: 0, force: true, cd: 20,
+  when: (G) => G.p.launched && G.b.mrr >= 40000 && !stratNow(G),
+  title: 'The Offsite',
+  text: (G) => `${G.strat ? `Last year's push — ${STRAT_TEXT[G.strat.k].split(' — ')[0].toLowerCase()} — has run its course. ` : ''}A rented room, a whiteboard, too many sticky notes. ${money(G.b.mrr)} MRR means you can finally do one thing properly instead of five things badly. Pick ${G.co.name}'s big push for the next 26 weeks:`,
+  choices: [
+    { l: 'Move upmarket: named deals +30% and 40% bigger; self-serve −20%.', k: 'upmarket' },
+    { l: 'Land grab: marketing leads +30%, word of mouth +15%; costs +8%.', k: 'landgrab' },
+    { l: 'Default alive: costs −14%; marketing −10%, output −3%.', k: 'lean' },
+    { l: 'The year of quality: quality up and debt down weekly, churn −7%; features 15% slower.', k: 'craft' },
+  ].map((c) => ({ l: c.l, r: (G) => ((G.strat = { k: c.k, until: G.week + 26 }), `It goes on the wall: ${STRAT_TEXT[c.k].split(' — ')[0]}. For 26 weeks, everything else is a distraction.`) })),
+};
+
 EVENTS.motion = {
   id: 'motion', w: 0, force: true, once: true, cd: 999,
   when: (G) => G.p.launched && !G.gtm && G.b.mrr >= 3000,
@@ -138,6 +175,9 @@ EVENTS.showdown = {
 
 // weekly follow-through for the systems above; ensureIdea comes from the engine
 export function actsWeekly(G, ensureIdea) {
+  if (G.culture && CULTURE[G.culture].moraleW) for (const e of G.team) e.morale = clamp(e.morale + CULTURE[G.culture].moraleW, 0, e.morale > 92 ? e.morale : 92);
+  if (stratNow(G) === 'craft') (G.p.quality = clamp(G.p.quality + STRAT.craft.qualW, 0, 100)), (G.p.debt = clamp(G.p.debt + STRAT.craft.debtW, 0, 100));
+  if (G.strat && G.strat.until === G.week) story(G, `📅 The year's big push is over. Time to decide what comes next.`);
   const race = G.flags.race;
   if (race) {
     if (!race.set) {
@@ -172,6 +212,8 @@ const LADDER = [
   { n: `Pricing plans — annual contracts or tiers`, req: '$8k MRR', done: (G) => !!G.flags.plans, prog: (G) => G.b.mrr / 8000 },
   { n: `A rival picks a fight for your customers`, req: '$10k MRR', done: (G) => (G.evn || {}).showdown > 0, prog: (G) => G.b.mrr / 10000 },
   { n: `Recruiters, executives and 🎲 big roadmap bets`, req: 'a Seed round (investors want ~$10k+ MRR and growth)', done: (G) => G.co.stage >= 2, prog: (G) => G.b.mrr / 10000 },
+  { n: `Company culture — what the team optimises for`, req: 'a team of 6', done: (G) => !!G.culture, prog: (G) => G.team.length / 6 },
+  { n: `The annual offsite — one big strategic push at a time`, req: '$40k MRR', done: (G) => !!G.strat, prog: (G) => G.b.mrr / 40000 },
   { n: `A board, new markets, buying rivals, a banker-run sale`, req: 'a Series A (~$80k+ MRR)', done: (G) => G.co.stage >= 3, prog: (G) => G.b.mrr / 80000 },
   { n: `Going public`, req: 'Series C, $80M ARR and a CFO', done: (G) => !!G.flags.ipoPrep, prog: (G) => (G.b.mrr * 12) / 80e6 },
 ];

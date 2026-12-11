@@ -75,7 +75,21 @@ export const MOTION = {
   product: { sell: 0.85, self: 1.4, dealP: 0.6, dealSize: 1, market: 1, wom: 1.3, brandKeep: 0.975 },
   community: { sell: 0.95, self: 1.1, dealP: 1, dealSize: 1, market: 1.45, wom: 1, brandKeep: 0.986 },
 };
-export const gtm = (G, k) => (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : k === 'brandKeep' ? 0.975 : 1);
+// What the team optimises for (chosen once) and the one big push of the year (chosen at each offsite).
+export const CULTURE = {
+  perf: { out: 1.12, moraleW: -0.35 },
+  people: { out: 0.97, moraleW: 0.45 },
+  customer: { churn: 0.9, build: 0.93 },
+};
+export const STRAT = {
+  upmarket: { dealP: 1.3, dealSize: 1.4, self: 0.8 },
+  landgrab: { market: 1.3, wom: 1.15, cost: 1.08 },
+  lean: { cost: 0.86, market: 0.9, out: 0.97 },
+  craft: { build: 0.85, churn: 0.93, qualW: 0.7, debtW: -1.5 },
+};
+export const stratNow = (G) => (G.strat && G.strat.until > G.week ? G.strat.k : null);
+export const mod = (G, k) => ((G.culture && CULTURE[G.culture][k]) || 1) * ((stratNow(G) && STRAT[G.strat.k][k]) || 1);
+export const gtm = (G, k) => (k === 'brandKeep' ? (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : 0.975) : (G.gtm && MOTION[G.gtm] ? MOTION[G.gtm][k] : 1) * mod(G, k));
 export function deptOutput(G, d, role) {
   const members = dept(G, d).filter((e) => !ROLES[e.role].exec && (!role || e.role === role));
   const all = dept(G, d).filter((e) => !ROLES[e.role].exec);
@@ -91,7 +105,7 @@ export function deptOutput(G, d, role) {
   for (const e of members) sum += empOutput(G, e);
   // mentors lift the department
   const mentors = all.filter((e) => e.traits.includes('mentor')).length;
-  return sum * span * mult * (1 + Math.min(mentors, 3) * 0.06);
+  return sum * span * mult * (1 + Math.min(mentors, 3) * 0.06) * mod(G, 'out');
 }
 export function spanIssue(G) {
   for (const d of ['eng', 'sales', 'marketing', 'support', 'ops']) {
@@ -155,8 +169,9 @@ export function costs(G) {
   const ads = G.b.ads;
   const contract = G.flags.contractWeeks > 0 ? 6000 : 0;
   const debt = G.co.debtPay || 0;
-  const total = payroll + founderPay + tools + admin + cogs + ads + contract + debt;
-  return { payroll, founderPay, tools, admin, cogs, ads, contract, debt, total };
+  const k = mod(G, 'cost');
+  const total = (payroll + founderPay + tools + admin + cogs + ads + contract) * k + debt;
+  return { payroll: payroll * k, founderPay: founderPay * k, tools: tools * k, admin: admin * k, cogs: cogs * k, ads: ads * k, contract: contract * k, debt, total };
 }
 export const revenueW = (G) => (G.b.mrr * 12) / 52;
 export const netBurnW = (G) => costs(G).total - revenueW(G);

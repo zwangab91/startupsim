@@ -209,9 +209,12 @@ function showcase() {
   const round = Math.floor(ww / SHOW_EVERY);
   const st = readJson(F.show, { round: 0 });
   if (round <= st.round) return;
-  writeJson(F.show, { round }); // claim the round first so two players can't both judge it
-  const field = showField();
+  writeJson(F.show, { round, champ: st.champ || null }); // claim the round first so two players can't both judge it
+  // last round's winner sits on the jury this time, so the prize moves around
+  let field = showField();
+  if (field.filter((s) => s.player !== st.champ).length >= 2) field = field.filter((s) => s.player !== st.champ);
   if (field.length < 2) return;
+  writeJson(F.show, { round, champ: field[0].player });
   const g = (s) => Math.round(showScore(s) * 100);
   field.forEach((s, i) => append(F.mail(s.player), { from: 'showcase', kind: 'showcase', t: Date.now(), round, place: i + 1, of: field.length, growth: g(s), every: SHOW_EVERY }));
   append(F.feed, { kind: 'news', p: '', t: Date.now(), text: `🎤 FOUNDER SHOWCASE #${round}: ${field.slice(0, 3).map((s, i) => `${i + 1}. ${s.co} (${s.player}) ${g(s) >= 0 ? '+' : ''}${g(s)}%`).join(' · ')} — 8-week MRR growth. Winner takes $20k and the press.` });
@@ -220,8 +223,11 @@ function showcaseLines() {
   const ww = worldWeek();
   if (ww == null) return [];
   const left = SHOW_EVERY - (ww % SHOW_EVERY);
-  const field = showField();
-  const out = [`FOUNDER SHOWCASE — in ${left} week${left === 1 ? '' : 's'} · fastest 8-week MRR growth wins $20k, press and +3 LP`];
+  const champ = readJson(F.show, {}).champ;
+  let field = showField();
+  const jury = field.filter((s) => s.player !== champ).length >= 2 ? field.find((s) => s.player === champ) : null;
+  if (jury) field = field.filter((s) => s !== jury);
+  const out = [`FOUNDER SHOWCASE — in ${left} week${left === 1 ? '' : 's'} · fastest 8-week MRR growth wins $20k, press and +3 LP${jury ? ` · ${jury.co} (${jury.player}) won last time and sits on the jury this round` : ''}`];
   field.slice(0, 6).forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.co} (${s.player})${s.player === name ? ' ← you' : ''} · ${showScore(s) >= 0 ? '+' : ''}${Math.round(showScore(s) * 100)}% (MRR ${money(s.mrr8 || 0)} → ${money(s.mrr)})`));
   if (!field.length) out.push('  (no launched companies yet)');
   return out;

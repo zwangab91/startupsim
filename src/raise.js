@@ -377,8 +377,11 @@ export function negotiate(G, key, term) {
   const r = G.raise;
   if (!r) return say(G, 'No round in progress.');
   const idn = parseInt(String(key).replace('#', ''), 10);
-  const e = r.list.find((x) => x.id === idn);
-  if (!e || e.status !== 'sheet') return say(G, 'You can only negotiate a term sheet you have in hand.');
+  const sheets = r.list.filter((x) => x.status === 'sheet');
+  // 'negotiate valuation' with a single term sheet on the table means that one
+  if (isNaN(idn) && sheets.length === 1 && !term) term = key;
+  const e = isNaN(idn) && sheets.length === 1 ? sheets[0] : r.list.find((x) => x.id === idn);
+  if (!e || e.status !== 'sheet') return say(G, sheets.length ? `Which term sheet? negotiate <#> <valuation|board|pref|amount> — you hold ${sheets.map((x) => '#' + x.id).join(', ')}.` : 'You can only negotiate a term sheet you have in hand.');
   if (r.closing) return say(G, 'Too late — you signed.');
   const inv = G.inv.find((x) => x.id === e.id);
   term = (term || '').toLowerCase();
