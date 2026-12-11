@@ -1,6 +1,7 @@
 // Text rendering: dashboard, views, help.
 import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA, BETS } from './data.js';
 import { money, num, pct, bar, spark, clamp } from './util.js';
+import { paperVal } from './raise.js';
 import { dealsLine } from './deals.js';
 import { unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine, actName, planLine, resLine } from './acts.js';
 import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept, adoptF, adoptX, earlyPool } from './core.js';
@@ -155,7 +156,7 @@ export function status(G, world) {
   const m = avgMorale(G);
   const teamStr = G.team.length ? `${G.team.length} staff (morale ${Math.round(m)}${m < 45 ? ' ⚠' : ''})` : 'no employees';
   const cof = G.cof ? ` + cofounder ${G.cof.name.split(' ')[0]}${G.cof.conviction < 40 ? ' ⚠' : ''}` : ' · solo founder';
-  out.push(`👥 ${teamStr}${cof} · you own ${G.cap.founder.toFixed(1)}% · valuation ~${money(valuation(G))}`);
+  out.push(`👥 ${teamStr}${cof} · you own ${G.cap.founder.toFixed(1)}% · valuation ~${money(paperVal(G))}`);
   const en = Math.round(f.energy);
   out.push(`⚡ Energy ${bar(en / 100, 8)} ${en}${en < 25 ? ' ⚠ EXHAUSTED' : ''} · Focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, G.focus.max - G.focus.left))} (${G.focus.left} left this week) · personal savings ${money(f.savings)}`);
   const nm = nextMilestone(G);
@@ -205,7 +206,7 @@ export function dash(G, world, profile) {
   if (G.empire) out.push(G.empire);
   const m = avgMorale(G);
   const en = Math.round(f.energy);
-  out.push(`⚡ energy ${en}${en < 25 ? '⚠' : ''} · focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, 4 - G.focus.left))} · ${G.team.length ? `team ${G.team.length} (morale ${Math.round(m)}${m < 45 ? '⚠' : ''})` : 'no staff'}${G.cof ? ' + ' + G.cof.name.split(' ')[0] + (G.cof.conviction < 40 ? '⚠' : '') : ''} · you own ${G.cap.founder.toFixed(1)}% of ~${money(valuation(G))}`);
+  out.push(`⚡ energy ${en}${en < 25 ? '⚠' : ''} · focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, 4 - G.focus.left))} · ${G.team.length ? `team ${G.team.length} (morale ${Math.round(m)}${m < 45 ? '⚠' : ''})` : 'no staff'}${G.cof ? ' + ' + G.cof.name.split(' ')[0] + (G.cof.conviction < 40 ? '⚠' : '') : ''} · you own ${G.cap.founder.toFixed(1)}% of ~${money(paperVal(G))}`);
   if (!selfFund && personalBurnW(G) > 0) {
     const mo = f.savings / (personalBurnW(G) * 4.33);
     if (mo < 18) out.push(`🏠 your own savings: ${money(f.savings)} — ${mo < 1 ? 'under a month' : Math.round(mo) + ' mo'} of rent at your current salary (${money(f.salary)}/yr). 'salary <$/yr>' pays you from the company.`);

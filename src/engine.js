@@ -4,14 +4,14 @@ import { SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTO
 import { rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct } from './util.js';
 import {
   S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel,
-  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod, mxk,
+  costs, revenueW, netBurnW, waterfall, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod, mxk,
 } from './core.js';
 import { recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName } from './team.js';
-import { genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView } from './raise.js';
+import { genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView, paperVal, paperTick } from './raise.js';
 import { EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent } from './events.js';
 import { sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord } from './sectors.js';
 import { endRun, obituary } from './endgame.js';
-import { initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax } from './deals.js';
+import { initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax, myDeals, ownerOf } from './deals.js';
 import { execWeekly, execCmd, execLine } from './exec.js';
 import { status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView } from './render.js';
 import { initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
@@ -20,7 +20,7 @@ import { actsWeekly, setMotion, ladderView } from './acts.js';
 import { arcsWeekly } from './arcs.js';
 import { mechInit, mechWeekly, mechCmd, mechIntro } from './mech.js';
 import { leakWeekly, leakCmd } from './leak.js';
-import { crisisWeekly, crisisCmd } from './crisis.js';
+import { crisisRivalGone, crisisWeekly, crisisCmd } from './crisis.js';
 import { pickCeo as pickCeoSafe, career, carryFounder, careerOnEnd, angelCmd, angelWeekly, whatNow, backCmd, careerMail, refreshBacked, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth } from './career.js';
 
 export const VERSION = 2;
@@ -150,6 +150,9 @@ export function newRun(profile, o) {
     if (profile.ghost && profile.ghost.mrr && profile.ghost.mrr.length > 8) G.ghost = profile.ghost;
     else if (lh && lh.h && lh.h.mrr && lh.h.mrr.length > 8) G.ghost = { co: lh.co.name, peak: Math.max(...lh.h.mrr), mrr: lh.h.mrr.slice(0, 320).map((x) => Math.round(x)) };
     fireEvent(G, 'thesis');
+    // the second time, people and money come to you: former colleagues, and a cheque from someone who made money on the last one
+    const proven = (lh && (lh.team.length >= 3 || lh.b.mrr >= 10000)) || (lr && (['acquired', 'ipo', 'acquihire'].includes(lr.outcome) || (lr.peakMrr || 0) >= 10000));
+    if (proven) fireEvent(G, 'alumni'), fireEvent(G, 'firstcheck');
   }
   mechInit(G);
   return G;
@@ -320,7 +323,12 @@ function doSell(G) {
     return;
   }
   const conv = baseConv(G);
-  const tries = (4 + sk) * s.scale * eff(G) * lever(G, 'sales', 45) * (G.mk.vol || 1) * (0.25 + 0.75 * adoptF(G));
+  // the founder's own calls matter less once a sales team works the same list, and the best leads go first
+  const reps = G.team.filter((e) => e.role === 'sales' || e.role === 'vpsales').length;
+  const again = G.wk.sells || 0;
+  G.wk.sells = again + 1;
+  const crowd = (1 / (1 + reps * 0.4)) * Math.pow(0.65, again);
+  const tries = (4 + sk) * s.scale * eff(G) * lever(G, 'sales', 45) * (G.mk.vol || 1) * (0.25 + 0.75 * adoptF(G)) * crowd;
   const used = Math.min(G.b.leads, tries);
   // early customers buy from the founder, not the product
   const founderLed = 1 + 0.6 * clamp(1 - G.b.cust / (150 * s.scale), 0, 1);
@@ -342,13 +350,13 @@ function doSell(G) {
     } else {
       addCust(G, n);
       recalcMrr(G);
-      say(G, `📞 You sell. Closed ${fmtCust(G, n)} new ${unitN(G, n)} (+${money(n * G.b.price)} MRR).${msg}`);
+      say(G, `📞 You sell. Closed ${fmtCust(G, n)} new ${unitN(G, n)} (+${money(n * G.b.price)} MRR).${msg}${reps >= 2 && !G.flags.sellTold ? ((G.flags.sellTold = 1), ` (With ${reps} people in sales working the same list, your own calls add less than they used to — and a second day of calls in the same week less again.)`) : ''}`);
     }
   } else say(G, `📞 You sell all day. Nothing closed — ${lossReasons(G).list[0] || '“maybe next quarter”'}.${msg}`);
   // prospecting sometimes surfaces a bigger, named opportunity
   if (G.dl.list.length < dealMax(G) && chance(G, 0.22 + sk * 0.025)) {
     const d = newDeal(G, 'outbound');
-    say(G, `   …and a bigger fish bites: ${d.n} wants a proper demo (${fmtCust(G, d.size)} ${unitN(G, d.size)} if it lands) → 'work ${d.id}'`);
+    say(G, `   …and a bigger fish bites: ${d.n} wants a proper demo (${fmtCust(G, d.size)} ${unitN(G, d.size)} if it lands) → ${ownerOf(G, d) ? `${ownerOf(G, d).name.split(' ')[0]} takes it from here ('deals')` : `'work ${d.id}'`}`);
     G.dl.seen = true;
   }
 }
@@ -719,6 +727,12 @@ function processPending(G) {
       case 'banker': {
         G.flags.banker = 0;
         const hot = growthMo(G) > 8 ? 1.25 : 1;
+        if (p.d && p.d.second) {
+          // the bidder who lost the process, a little lower than the winner was
+          const other = pick(G, BIGCOS.filter((c) => c !== p.d.was));
+          fireEvent(G, 'acqoffer', { co: other, was: p.d.was, price: p.d.price, banker: true, second: true });
+          break;
+        }
         fireEvent(G, 'acqoffer', { co: pick(G, BIGCOS), price: Math.round(acqPrice(G, rf(G, 0.9, 1.5) * hot) / 1e5) * 1e5, banker: true });
         break;
       }
@@ -1022,7 +1036,7 @@ function endWeek(G, world) {
   G.h.mrr.push(G.b.mrr);
   G.h.cash.push(G.co.cash);
   G.h.cust.push(G.b.cust);
-  const val = valuation(G);
+  const val = paperTick(G);
   G.h.val.push(val);
   for (const k of ['mrr', 'cash', 'cust', 'val']) if (G.h[k].length > 80) G.h[k].shift();
   G.st.peakVal = Math.max(G.st.peakVal, val);
@@ -1275,13 +1289,21 @@ function runCmd0(P, line, world) {
       if (!G.p.launched) return say(G, `Nothing to sell yet — deals show up after launch.`);
       // no number: the deal closest to closing, then the one closest to its deadline
       const named = findDeal(G, args[0]);
-      const d = named || G.dl.list.slice().sort((a, b) => b.stage - a.stage || a.due - b.due)[0];
-      if (!d) return say(G, `No open deals right now. 'sell' and inbound interest bring them in.`);
+      // no number: a closing meeting you were asked into, then the deal on your own desk closest to closing
+      const mine = myDeals(G);
+      const d = named || mine.slice().sort((a, b) => (b.ask >= G.week ? 1 : 0) - (a.ask >= G.week ? 1 : 0) || b.stage - a.stage || a.due - b.due)[0];
+      if (!d) return say(G, G.dl.list.length ? `Nothing on your own desk: the sales team carries all ${G.dl.list.length} open deal${G.dl.list.length === 1 ? '' : 's'} and comes to you when a buyer needs the founder. ('deals')` : `No open deals right now. 'sell' and inbound interest bring them in.`);
+      const own = ownerOf(G, d);
+      const asked = own && d.ask >= G.week;
+      if (own && !asked) {
+        const fn = own.name.split(' ')[0];
+        return say(G, `[${d.id}] ${d.n} is ${fn}'s deal. ${fn} works it every week and comes to you for a price, a promise, or a closing meeting with a big buyer. ('deal ${d.id} take' puts it back on your desk — ${fn} will read that as a verdict: morale −8.)`);
+      }
       if (!needFocus(G, 1, cmd)) return;
       if (!named && args[0] != null) say(G, `(deal ${args[0]} is closed or gone — working the most urgent one instead: [${d.id}] ${d.n})`);
-      else if (!named && G.dl.list.length > 1) say(G, `(most urgent deal: [${d.id}] ${d.n})`);
+      else if (!named && mine.length > 1) say(G, `(most urgent deal: [${d.id}] ${d.n})`);
       spend(G, 'work');
-      workDeal(G, d, null, eff(G)).forEach((l) => say(G, (l.startsWith('✍') ? '' : '🤝 ') + l));
+      workDeal(G, d, null, eff(G), asked ? { decide: true, with: `you and ${own.name.split(' ')[0]}` } : {}).forEach((l) => say(G, (l.startsWith('✍') ? '' : '🤝 ') + l));
       return dealIdeas(G);
     }
     case 'deal': {
@@ -1385,7 +1407,7 @@ function runCmd0(P, line, world) {
       if (G.flags.banker) return say(G, `Your banker is running a sale process: offers expected in ~${Math.max(1, G.flags.banker - G.week)}w.`);
       if (!G.p.launched || G.b.mrr < 15000) return say(G, `No banker will take the mandate yet (you need $15k+ MRR). Acquirers show up when there's something to buy.`);
       const fee = Math.max(20000, Math.round((valuation(G) * 0.004) / 1000) * 1000);
-      if ((args[0] || '').toLowerCase() !== 'confirm') return say(G, `EXPLORE A SALE: a banker shops ${G.co.name} to strategic buyers. Retainer ${money(fee)} now; a real offer arrives in 5–9 weeks (your valuation is ~${money(valuation(G))}; strong growth and a warm market raise the bid). You can still say no. → 'banker confirm'`);
+      if ((args[0] || '').toLowerCase() !== 'confirm') return say(G, `EXPLORE A SALE: a banker shops ${G.co.name} to strategic buyers. Retainer ${money(fee)} now; a real offer arrives in 5–9 weeks. Buyers today would pay ${acqPrice(G, 1.5) > acqPrice(G, 0.9) * 1.03 ? `roughly ${money(acqPrice(G, 0.9))}–${money(acqPrice(G, 1.5))}` : `about ${money(acqPrice(G, 1.2))}`} (strong growth and a warm market raise the bid).${(() => { const held = G.board.i + G.board.ind > G.board.f && G.cap.inv.length > 0; if (!held) return ' You control the board: the decision will be yours alone.'; const need = G.cap.inv.reduce((a, i) => a + (i.amount || 0), 0) * 2; const at = waterfall(G, acqPrice(G, 1.2)).inv; return ` Your investors hold the board and want twice their ${money(need / 2)} back before they vote yes; at a typical bid they would get ${money(at)}${at >= need ? ' — enough' : ` — ${money(need - at)} short, a gap you could close from your own share, by pushing the buyer up, or by selling the buyer part of your own stake instead`}.`; })()} You can still say no. → 'banker confirm'`);
       if (G.co.cash < fee) return say(G, `The retainer is ${money(fee)}. You have ${money(G.co.cash)}.`);
       addCash(G, -fee);
       const n = ri(G, 5, 9);
@@ -1420,6 +1442,7 @@ function runCmd0(P, line, world) {
       for (let i = 0; i < 3; i++) later(G, 2, 'hire', { role: 'eng' });
       G.st.acq = (G.st.acq || 0) + 1;
       news(G, `💼 ${G.co.name} acquires rival ${r.name} for ${money(pr)}`);
+      { const cx = crisisRivalGone(G, r.name); if (cx) say(G, cx); }
       return say(G, `💼 DEAL. ${G.co.name} acquires ${r.name} for ${money(pr)}. +${fmtCust(G, got)} ${S(G).unit}, three of their engineers join in two weeks, and two codebases now need to become one.`);
     }
     case 'team':
@@ -1852,9 +1875,17 @@ export function splitInput(input) {
     if (r) for (let i = 0; i < clamp(+(r[2] || 4), 1, 4); i++) cmds.push('again', 'end');
     else cmds.push(c);
   }
-  if (m) cmds.push(raw.slice(m.index).replace(/^[,;\n\s]+/, '').replace(/\s+/g, ' ').trim());
+  if (m) {
+    // a message runs to the end of the line — unless what follows a comma is plainly a command ('end', 'code x2', 'work 12')
+    const parts = raw.slice(m.index).replace(/^[,;\n\s]+/, '').split(/[,;\n]+/);
+    let k = 1;
+    while (k < parts.length && !CMDLIKE.test(parts[k].trim())) k++;
+    cmds.push(parts.slice(0, k).join(',').replace(/\s+/g, ' ').trim());
+    if (k < parts.length) cmds.push(...splitInput(parts.slice(k).join(',')));
+  }
   return cmds;
 }
+const CMDLIKE = /^(end|e|next|n|status|s|st|code|talk|sell|market|support|rest|network|work|pitch|build|interview|offer|go|again|run|choose|c|ch|deals|team|actions|1on1|leavers|leaks|plug|do|exp|launch|raise|deck|accept|inbox|roadmap|finance|why|rank|feed)(\s+[x#]?\d+)*$/i;
 function bankLP(P) {
   const G = P.G;
   if (!G) return;
@@ -1985,6 +2016,8 @@ function careerCmd(P, cmd, args, world) {
       return [
         `HAND ${G.co.name.toUpperCase()} TO A CEO — it keeps running without you: the team builds and sells, the CEO makes the weekly calls, and you stay chairman with your shares. You are then free to found another company in this same world, and can take the chair back whenever you like.`,
         `   Who: ${(() => { const c = pickCeoSafe(G); return `${c.name} (${c.kind}, skill ${c.skill}/10)`; })()} · cost: a 2% equity grant · ${nb > 0 ? `the company burns ${money(nb)}/mo with ${runwayWeeks(G) === Infinity ? 'plenty of' : Math.round(runwayWeeks(G) / 4.33) + ' months of'} runway — a CEO does not fundraise for you` : `the company is profitable (${money(-nb)}/mo)`}.`,
+        `   What you keep: ${G.cap.founder.toFixed(1)}% of ${G.co.name} less the grant (about ${money((paperVal(G) * (G.cap.founder - 2 * G.cap.founder / 100)) / 100)} on paper), the chairman's say on any sale, its weekly line on your screen, and dividends once it is profitable.`,
+        `   What the next company starts with: your skills and your name (reputation ${Math.round(G.f.rep)}), ${money(Math.max(0, G.f.savings) + (career(P).wealth || 0))} of your own money, people from ${G.co.name} who will follow you for half pay, a first cheque from an investor who knows you, 25% less work to an MVP, and a thesis that changes that company's rules. ${(() => { const locked = Object.values(SECTORS).filter((x) => x.locked && !P.profile.perks.includes(x.locked)).map((x) => x.name); return locked.length ? `Any open sector works; ${locked.join(' and ')} unlock in 'legacy' (you hold ${P.profile.lp} LP).` : `Every sector is open to you.`; })()}`,
         `   → 'handover confirm'`,
       ];
     }
@@ -2104,10 +2137,11 @@ export function exec(P, input, world) {
         out.push(`  · Investors and candidates know your name (reputation ${Math.round(G2.f.rep)}).`);
         if (G2.ghost) out.push(`  · 👻 You are racing ${G2.ghost.co}: it had ${money(G2.ghost.mrr[25] || 0)} MRR at week 26 and ${money(G2.ghost.mrr[51] || G2.ghost.mrr[G2.ghost.mrr.length - 1] || 0)} at week ${G2.ghost.mrr.length > 51 ? 52 : G2.ghost.mrr.length}. Beat it.`);
         out.push(`  · And you get to pick a thesis that changes the rules (below).`);
+        if (G2.evq.some((e) => e.id === 'alumni')) out.push(`  · You are not starting alone: people who worked for you want in, and an old investor will write the first cheque without a deck (the next two decisions).`);
         if (carried) out.push(`  · This is the same world and the same you: your skills came with you${career(P).wealth >= 1000 ? `, and ${money(career(P).wealth)} of your own money sits outside the company ('fund <$>' puts it in, no dilution)` : ''}.`);
         if ((P.side || []).some((x) => !x.over)) out.push(`  · ${P.side.filter((x) => !x.over).map((x) => x.co.name).join(' and ')} keep${P.side.filter((x) => !x.over).length === 1 ? 's' : ''} running under ${P.side.filter((x) => !x.over).length === 1 ? 'its CEO' : 'their CEOs'} while you build this ('companies').`);
       } else out.push(`You quit your job on a Friday. On Monday it's you, a laptop, ${money(G2.f.savings)} in savings${G2.cof ? ', and ' + G2.cof.name + ' — your cofounder' : ''}.`);
-      out.push(`The idea: ${/^[aeiou]/i.test(s.name) ? 'an' : 'a'} ${/^(AI|B2B)\b/.test(s.name) ? s.name.replace(/ (\w)/g, (m, c) => ' ' + c.toLowerCase()) : s.name.toLowerCase()} startup. You think it's brilliant. The market has not been consulted.`);
+      out.push(`The idea: ${/^[aeiou]/i.test(s.name) ? 'an' : 'a'} ${/^(AI|B2B)\b/.test(s.name) ? s.name : s.name.toLowerCase()} startup. You think it's brilliant. The market has not been consulted.`);
       out.push(`Three rivals are already out there: ${G2.rivals.map((r) => r.name).join(', ')}.`);
       out.push(...mechIntro(G2));
       out.push('');
@@ -2189,7 +2223,7 @@ export function summary(P) {
   if (!G) return { player: P.profile.name, co: null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0, ...car };
   return {
     ...car,
-    player: P.profile.name, co: G.co.name, sector: G.co.sector, stage: STAGES[G.co.stage], week: G.week, mrr: G.b.mrr, val: G.over ? 0 : valuation(G),
+    player: P.profile.name, co: G.co.name, sector: G.co.sector, stage: STAGES[G.co.stage], week: G.week, mrr: G.b.mrr, val: G.over ? 0 : paperVal(G),
     cash: G.co.cash, team: G.team.length, over: G.over ? G.over.title : null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0,
     mrr8: G.h.mrr.length > 8 ? G.h.mrr[G.h.mrr.length - 9] : 0, t: Date.now(),
     quality: G.p.quality, own: G.cap.founder, seg: G.mk && primary(G) ? primary(G).n : null, cust: G.b.cust, launched: G.p.launched, lp: P.profile.lp,

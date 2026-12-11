@@ -42,11 +42,13 @@ function costOf(G, id) {
   if (c.kind === 'you') return { text: `1 focus now and one fewer for ${c.w} weeks`, you: c.w };
   return { text: id === 'wrong' ? 'about 8% fewer sales from now on' : 'about 4% of MRR in discounts', deal: 1 };
 }
-// what the founder sees: causes heard about at least once, most-mentioned first
+// what the founder sees: causes heard about at least once, in the order they were first heard —
+// the number next to a reason never changes, so 'plug 3' means the same thing next week
 function known(G) {
   const lk = init(G);
-  return Object.keys(lk.clues).filter((id) => lk.clues[id] > 0).sort((a, b) => lk.clues[b] - lk.clues[a] || (a < b ? -1 : 1));
+  return Object.keys(lk.clues).filter((id) => lk.clues[id] > 0);
 }
+const most = (G, ids) => ids.slice().sort((a, b) => init(G).clues[b] - init(G).clues[a])[0];
 
 export function leakWeekly(G) {
   if (!G.p.launched) return;
@@ -107,7 +109,7 @@ function leavers(G) {
   }
   say(G, `📞 You call ${n} customers who cancelled. Two don't pick up the first time; all three talk in the end.`);
   for (const h of heard) say(G, h);
-  const top = known(G).filter((id) => !lk.fixed.includes(id) && !lk.tried.includes(id))[0];
+  const top = most(G, known(G).filter((id) => !lk.fixed.includes(id) && !lk.tried.includes(id)));
   if (top) say(G, `   'leaks' shows the pattern so far${lk.clues[top] >= 3 ? ` — “${CAUSES[top].n}” has come up ${lk.clues[top]} times: 'plug ${known(G).indexOf(top) + 1}' fixes it (${costOf(G, top).text})` : `; one mention is an anecdote, three is a reason`}.`);
 }
 
@@ -173,7 +175,7 @@ export function leakLine(G) {
   const lk = init(G);
   if (lk.fixed.length >= 3) return null;
   const ks = known(G).filter((id) => !lk.fixed.includes(id) && !lk.tried.includes(id));
-  const top = ks[0];
+  const top = most(G, ks);
   const p = lk.prog;
   return `🩹 Why they leave: churn ${churnMo(G).toFixed(1)}%/mo · ${lk.fixed.length}/3 real reasons fixed · ${p ? `fixing “${CAUSES[p.id].n.toLowerCase()}” (${Math.max(1, p.at - G.week)}w)` : top && lk.clues[top] >= 3 ? `“${CAUSES[top].n.toLowerCase()}” heard ${lk.clues[top]}× → 'plug ${known(G).indexOf(top) + 1}'` : `'leavers' calls three who cancelled`}${ks.length ? ` · 'leaks'` : ''}`;
 }

@@ -2,9 +2,9 @@
 // between launch and scale keep changing what a week looks like.
 import { EVENTS, fireEvent } from './events.js';
 import { pick, chance, clamp, money, bar, ri } from './util.js';
-import { S, say, story, news, later, agendaAdd, agendaDrop, addCash, addCust, losePct, recalcMrr, fitChange, qual, brand, morale, rep, xp, energy, growthMo, netBurnW, personalBurnW, runwayWeeks, fmtCust, MOTION, CULTURE, STRAT, stratNow } from './core.js';
+import { S, say, story, news, later, agendaAdd, agendaDrop, dilute, addCash, addCust, losePct, recalcMrr, fitChange, qual, brand, morale, rep, xp, energy, growthMo, netBurnW, personalBurnW, runwayWeeks, fmtCust, MOTION, CULTURE, STRAT, stratNow } from './core.js';
 import { primary, sePct } from './market.js';
-import { genCand, addEmployee } from './team.js';
+import { genCand, addEmployee, marketSalary } from './team.js';
 import { ROLES, TRAITS, SMB_NAMES, ENT_NAMES, FIRST, LAST } from './data.js';
 
 const MOTION_TEXT = {
@@ -94,6 +94,39 @@ EVENTS.thesis = {
   title: 'What Will You Do Differently?',
   text: (G) => `Company #${G.nth || 2}. You already know how the first year goes — so change the game. Pick a thesis for ${G.co.name}; it rewrites the rules for this company only.`,
   choices: [0, 1, 2].map((i) => ({ l: (G, d) => THESES[d.opts[i]].l, r: (G, d) => { const k = d.opts[i]; G.thesis = k; return THESES[k].r(G); } })).concat([{ l: 'No thesis. Same rules, better founder.', r: () => `Fine. Experience is its own unfair advantage.` }]),
+};
+
+const first = (n) => String(n).split(' ')[0];
+// A founder's second company does not start alone in a rented room. People who worked for you before
+// want in, and someone who made money on you last time will write the first cheque without a deck.
+EVENTS.alumni = {
+  id: 'alumni', w: 0, cd: 999,
+  when: () => false,
+  setup: (G) => {
+    const mk = (role) => { const c = genCand(G, role, 1.2); c.skill = clamp(c.skill, 5, 8); return c; };
+    const a = mk('eng');
+    const b = mk(G.f.skills.sales >= 6 ? 'eng' : 'sales');
+    return { a, b, from: (G.prev && G.prev.co) || 'your last company' };
+  },
+  title: 'Who Comes With You',
+  text: (G, d) => `Word gets out in a day. Two people from ${d.from} message you before lunch. ${d.a.name} (${ROLES[d.a.role].name.toLowerCase()}, skill ${d.a.skill}/10): “I'd rather be employee one for you than employee ninety for anyone else.” ${d.b.name} (${ROLES[d.b.role].name.toLowerCase()}, skill ${d.b.skill}/10): “Half pay is fine. I've seen how this goes when you do it.”\nFounding-team terms: half their market salary and 2.5% each, vesting. A team from week one means an MVP in weeks, not months — and a payroll before there is a product.`,
+  choices: [
+    { l: (G, d) => `Both. ${first(d.a.name)} and ${first(d.b.name)} start Monday (${money(Math.round((marketSalary(G, d.a.role, d.a.skill) + marketSalary(G, d.b.role, d.b.skill)) * 0.5 / 12))}/mo together, 5% of the company).`, r: (G, d) => { for (const c of [d.a, d.b]) { const e = addEmployee(G, c, Math.round((marketSalary(G, c.role, c.skill) * 0.5) / 1000) * 1000, 2.5); e.morale = 90; e.joined = G.week - 6; } G.flags.alumni = 2; return `Three laptops on a borrowed table. They already know how you think, which meetings you skip, and what you mean by “done”. Nobody needs onboarding (both fully productive from day one).`; } },
+    { l: (G, d) => `Just ${first(d.a.name)} for now (${money(Math.round((marketSalary(G, d.a.role, d.a.skill) * 0.5) / 12))}/mo, 2.5%).`, r: (G, d) => { const e = addEmployee(G, d.a, Math.round((marketSalary(G, d.a.role, d.a.skill) * 0.5) / 1000) * 1000, 2.5); e.morale = 90; e.joined = G.week - 6; G.flags.alumni = 1; return `${first(d.a.name)} starts Monday. ${first(d.b.name)} says the offer stands if you change your mind — it will not stand forever.`; } },
+    { l: 'Not yet. Find out what this company is first.', r: () => `“Call me when you know what it is.” They mean it. You start the way you did the first time: alone with the problem.` },
+  ],
+};
+EVENTS.firstcheck = {
+  id: 'firstcheck', w: 0, cd: 999,
+  when: () => false,
+  setup: (G) => { const good = G.prev && (['acquired', 'ipo'].includes(G.prev.outcome) || (G.prev.peakMrr || 0) >= 100000); const amt = good ? 1000000 : 500000; return { who: `${pick(G, FIRST)} ${pick(G, LAST)}`, amt, cap: good ? 12e6 : 8e6, from: (G.prev && G.prev.co) || 'your last company' }; },
+  title: 'The First Cheque',
+  text: (G, d) => `${d.who} was on the cap table of ${d.from}. The call takes four minutes. “I don't need a deck. I don't need to know what it does yet. ${money(d.amt)} on a SAFE at a ${money(d.cap)} cap, wired this week. First-time founders pitch for six months to get this; you get it because of the last one.”\nIt is ${((d.amt / d.cap) * 100).toFixed(1)}% of a company that does not exist yet.`,
+  choices: [
+    { l: (G, d) => `Take it: ${money(d.amt)} in the bank on day one.`, r: (G, d) => { const p = (d.amt / d.cap) * 100; dilute(G, p / 100); G.cap.inv.push({ id: 0, name: d.who, pct: p, amount: d.amt, pref: 1, part: false, round: 'Pre-seed', safe: true }); addCash(G, d.amt); G.st.raised += d.amt; G.co.stage = Math.max(G.co.stage, 1); G.co.lastPost = d.cap; G.co.lastRoundWeek = G.week; return `The wire lands before you have a logo. ${first(d.who)}: “Same deal as last time. Send me the bad news first.” (No board seat; ${p.toFixed(1)}% sold.)`; } },
+    { l: (G, d) => `Half: ${money(d.amt / 2)} now, on the same terms. Keep the rest of the company for a round with a product in it.`, r: (G, d) => { const amt = d.amt / 2; const p = (amt / d.cap) * 100; dilute(G, p / 100); G.cap.inv.push({ id: 0, name: d.who, pct: p, amount: amt, pref: 1, part: false, round: 'Pre-seed', safe: true }); addCash(G, amt); G.st.raised += amt; G.co.stage = Math.max(G.co.stage, 1); G.co.lastPost = d.cap; G.co.lastRoundWeek = G.week; return `“Disciplined. I like it less than you think.” ${money(amt)} arrives. (${p.toFixed(1)}% sold.)`; } },
+    { l: 'No outside money yet. This one starts on your own terms.', r: (G, d) => `“Then call me first when you change your mind.” ${first(d.who)} hangs up friendly. ('fund <$>' puts your own money in whenever you want: no dilution, no board.)` },
+  ],
 };
 
 const CULTURE_TEXT = {
@@ -390,7 +423,7 @@ EVENTS.stuck = {
 };
 EVENTS.act4 = {
   id: 'act4', w: 0, cd: 999,
-  setup: (G) => ({ r: (topRival(G) || {}).name || null, n: G.team.length }),
+  setup: (G) => { if (!G.flags.doorTold) (G.flags.doorTold = 1), later(G, 3, 'note', { text: `☕ ${G.cap.inv.length ? 'Your first investor' : 'An older founder'}, over coffee: “Some people are CEOs. Some are founders. The second kind hand the keys to someone they trust about now, keep their shares, and start again with everything they learned — people, money and a name they did not have the first time. I am not telling you to. I am telling you it is a door.” ('handover' shows what that would look like; nothing changes until you confirm.)` }); return { r: (topRival(G) || {}).name || null, n: G.team.length }; },
   title: () => 'ACT IV — Bigger Than You',
   text: (G, d) => `${G.co.stage >= 3 ? 'The Series A closes and' : `${money(G.b.mrr)} a month:`} the company stops fitting in your head. ${d.n} people, a board that meets every quarter, customers you have never spoken to. ${G.co.stage >= 3 ? `New on the table: buying rivals ('acquire'), new markets ('expand'), a banker-run sale ('banker') and, far off, the bell ('ipo').` : `A Series A would put buying rivals ('acquire') and new markets ('expand') on the table; a banker-run sale ('banker') already is.`}\n${G.cap.inv.length ? 'Your lead investor' : 'Your oldest friend'} asks the only question that matters now: “What kind of CEO does this company need for the next two years?”`,
   choices: [

@@ -23,6 +23,7 @@ import * as rse from './raise.js';
 import { mechLine } from './mech.js';
 import { leakLine } from './leak.js';
 import { crisisLine } from './crisis.js';
+import { ownerOf } from './deals.js';
 
 const sePct = (fit) => (mkt.sePct ? mkt.sePct(fit) : Math.round(clamp(fit * 0.6, 0, 100)));
 
@@ -109,7 +110,7 @@ export function vitals(G) {
     teamSize: G.team.length, morale: m == null ? null : Math.round(m), moraleLow: m != null && m < 45,
     cofounder: G.cof ? { name: G.cof.name, first: G.cof.name.split(' ')[0], role: G.cof.role, shaky: G.cof.conviction < 40 } : null,
     own: { founder: own.founder, cof: own.cof, emp: own.emp, pool: own.pool, inv: own.inv },
-    valuation: valuation(G),
+    valuation: rse.paperVal(G),
     energy: Math.round(f.energy), exhausted: f.energy < 25,
     focus: { left: G.focus.left, max: G.focus.max },
     savings: f.savings, salary: f.salary,
@@ -370,6 +371,8 @@ export function dealsModel(G) {
       const seg = segs[d.seg - 1];
       return {
         id: d.id, name: d.n, segment: seg ? seg.n : '', mine: served.includes(d.seg),
+        // who carries it: null = on the founder's desk; asked = the rep wants the founder at the closing meeting
+        owner: ownerOf(G, d) ? ownerOf(G, d).name.split(' ')[0] : null, asked: !!(ownerOf(G, d) && d.ask >= G.week), star: !!d.star,
         stage: d.stage, weeksLeft: Math.max(0, d.due - G.week),
         discounted: !!d.disc, promised: d.prom || null, from: d.from || null,
         // `deal <#> promise` only applies to a known, still-missing feature

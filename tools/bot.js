@@ -5,6 +5,7 @@ import { exec, newProfile } from '../src/engine.js';
 import { SECTORS, BACKGROUNDS, ROUNDS } from '../src/data.js';
 import { runwayWeeks, growthMo, valuation, costs, refPrice, adoptF, netBurnW } from '../src/core.js';
 import { primary } from '../src/market.js';
+import { ownerOf } from '../src/deals.js';
 import { availableRounds, traction } from '../src/raise.js';
 import { currentEvent } from '../src/events.js';
 import { money } from '../src/util.js';
@@ -39,8 +40,9 @@ export function botWeek(P, world, log) {
   // after product-market fit: find out why customers leave, and fix what keeps coming up
   if (G.p.launched && (G.act || 1) >= 2 && G.lk && G.lk.fixed.length < 3 && !G.lk.prog && G.week % 2 === 0) {
     const lk = G.lk;
-    const ks = Object.keys(lk.clues).filter((id) => lk.clues[id] > 0).sort((a, b) => lk.clues[b] - lk.clues[a] || (a < b ? -1 : 1));
-    const i = ks.findIndex((id) => lk.clues[id] >= 3 && !lk.fixed.includes(id) && !lk.tried.includes(id));
+    const ks = Object.keys(lk.clues).filter((id) => lk.clues[id] > 0);
+    const best = ks.filter((id) => lk.clues[id] >= 3 && !lk.fixed.includes(id) && !lk.tried.includes(id)).sort((a, b) => lk.clues[b] - lk.clues[a])[0];
+    const i = best ? ks.indexOf(best) : -1;
     run(i >= 0 ? 'plug ' + (i + 1) : 'leavers');
   }
   // crises: do what ends them, some of the time
@@ -262,7 +264,7 @@ export function botWeek(P, world, log) {
           const ft = G.p.backlog.find((x) => x.n === b.f);
           if (ft) run(`build ${ft.id}${typeof G.p.cur === 'number' && G.p.cur !== ft.id ? ' ' + G.p.cur : ''}`);
         } else if (blocked && ['price', 'rival', 'timing'].includes(b.t) && !d.disc && (d.due - G.week <= 2 || b.t === 'timing')) run(`deal ${d.id} discount`);
-        if (worked < 2) use(`work ${d.id}`), worked++;
+        if (worked < 2 && (!ownerOf(G, d) || d.ask >= G.week)) use(`work ${d.id}`), worked++;
       }
     }
     while (focus > 0) use(G.co.sector === 'enterprise' || f.skills.sales >= 5 ? (focus % 2 ? 'sell' : 'market') : focus % 2 ? 'market' : G.team.filter((e) => e.role === 'eng').length < 3 && f.skills.tech >= 5 ? 'code' : 'sell');

@@ -60,6 +60,26 @@ export function fairPost(G, type, amount) {
   return Math.max(v, amount * 2.5);
 }
 
+// The number on the dashboard and the leaderboard: what the next round would price the company at, held at
+// the last round's price for two months after it closes, and smoothed. A paper valuation moves when
+// something reprices the company, not every Monday — and it is the same arithmetic a term sheet uses.
+export function markRaw(G) {
+  const st = G.co.stage;
+  const k = st === 0 ? (G.p.launched ? 'preseed' : 'angel') : ROUND_ORDER.find((x) => ROUNDS[x].stage === st + 1);
+  let raw = k ? fairPost(G, k, ROUNDS[k].typ) : valuation(G);
+  if (G.co.lastPost && G.co.lastRoundWeek != null) {
+    const w = clamp((G.week - G.co.lastRoundWeek - 8) / 26, 0, 1);
+    raw = G.co.lastPost * (1 - w) + raw * w;
+  }
+  return Math.max(250e3, raw);
+}
+export const paperVal = (G) => (G.co.valS > 0 ? G.co.valS : markRaw(G));
+export function paperTick(G) {
+  const raw = markRaw(G);
+  G.co.valS = G.co.valS > 0 ? G.co.valS + (raw - G.co.valS) * 0.2 : raw;
+  return G.co.valS;
+}
+
 function fomo(G, me) {
   if (!G.raise) return 0;
   let n = 0;
@@ -319,7 +339,7 @@ function resolvePitch(G, e, inv, live) {
           expires: G.week + 5, tried: [],
         };
         say(G, prefix + `🎉 TERM SHEET! ${money(amt)} at ${money(post)} post · ${pref}x${part ? ' PARTICIPATING' : ''} liquidation pref${e.sheet.board ? ' · board seat' : ''} · ${e.sheet.pool}% option pool. Expires in 5 weeks.`);
-        say(G, `   → 'accept ${inv.id}' to sign · 'negotiate ${inv.id} valuation|board|pref|amount' to push back (risky without leverage).`);
+        say(G, `   → 'accept ${inv.id}' to sign · 'negotiate ${inv.id} valuation|board|pref|amount' to push back (${pushLine(G, e, inv)}).`);
         story(G, `Term sheet from ${inv.name}.`);
         energy(G, 6);
       } else {
@@ -376,6 +396,16 @@ export function accept(G, key) {
   say(G, `🖊  You sign ${inv.name}'s term sheet. Lawyers take over — closing in ~2 weeks. Other investors can still pile in until then.`);
 }
 
+// what pushing back on a term sheet is likely to do, before you do it
+function pushOdds(G, e, inv) {
+  const r = G.raise;
+  const others = r.list.filter((x) => x !== e && x.status === 'sheet').length;
+  const n = e.sheet.tried.length; // pushes already made
+  const win = clamp(0.1 + others * 0.2 + G.f.skills.raise * 0.03 + inv.friendly * 0.18 - n * 0.16, 0.05, 0.8);
+  const pull = clamp(0.1 + n * 0.1 + (inv.quirk === 'shark' ? 0.2 : 0) - others * 0.04, 0, 1 - win);
+  return { win, pull, others };
+}
+const pushLine = (G, e, inv) => { const o = pushOdds(G, e, inv); return `a push now: ~${Math.round(o.win * 100)}% they give, ~${Math.round((1 - o.win - o.pull) * 100)}% they hold, ~${Math.round(o.pull * 100)}% they pull the sheet${o.others ? '' : ' — a second term sheet is the only real leverage'}${e.sheet.tried.length ? '; every further push is riskier' : ''}`; };
 export function negotiate(G, key, term) {
   const r = G.raise;
   if (!r) return say(G, 'No round in progress.');
@@ -388,13 +418,14 @@ export function negotiate(G, key, term) {
   if (r.closing) return say(G, 'Too late — you signed.');
   const inv = G.inv.find((x) => x.id === e.id);
   term = (term || '').toLowerCase();
-  if (!['valuation', 'board', 'pref', 'amount'].includes(term)) return say(G, `Negotiate what? valuation | board | pref | amount`);
-  if (e.sheet.tried.includes(term)) return say(G, `You already pushed on ${term}. Push again and they walk.`);
+  if (!['valuation', 'board', 'pref', 'amount'].includes(term)) return say(G, `Negotiate what? valuation | board | pref | amount  (${pushLine(G, e, inv)})`);
+  if (e.sheet.tried.includes(term)) return say(G, `You already pushed on ${term}; they will not reopen it. Another term is still open (${pushLine(G, e, inv)}).`);
   if (term === 'board' && !e.sheet.board) return say(G, 'There is no board seat in this term sheet.');
   if (term === 'pref' && e.sheet.pref === 1 && !e.sheet.part) return say(G, 'The preference is already clean (1x non-participating).');
+  const o0 = pushOdds(G, e, inv);
   e.sheet.tried.push(term);
-  const others = r.list.filter((x) => x !== e && x.status === 'sheet').length;
-  const p = clamp(0.1 + others * 0.2 + G.f.skills.raise * 0.03 + inv.friendly * 0.18 - (e.sheet.tried.length - 1) * 0.16, 0.05, 0.8);
+  const others = o0.others;
+  const p = o0.win;
   const roll = rnd(G);
   xp(G, 'raise', 2);
   if (roll < p) {
@@ -403,13 +434,13 @@ export function negotiate(G, key, term) {
     if (term === 'pref') (e.sheet.pref = 1), (e.sheet.part = false);
     if (term === 'amount') e.sheet.amount = Math.round((e.sheet.amount * 1.25) / 1e4) * 1e4;
     say(G, `🤝 ${inv.name} blinks. ${term === 'valuation' ? 'New valuation: ' + money(e.sheet.post) + ' post.' : term === 'board' ? 'Board seat dropped — observer rights only.' : term === 'pref' ? 'Clean 1x non-participating preferred.' : 'Check size up to ' + money(e.sheet.amount) + '.'}${others ? ' (Competition helps.)' : ''}`);
-  } else if (roll > 1 - (0.1 + (e.sheet.tried.length - 1) * 0.1 + (inv.quirk === 'shark' ? 0.2 : 0) - others * 0.04)) {
+  } else if (roll > 1 - o0.pull) {
     e.status = 'passed';
     e.note = 'Pulled the term sheet after you pushed.';
     say(G, `💥 ${inv.name} PULLS the term sheet. “We don't think we're aligned.” Ouch.`);
     energy(G, -8);
   } else {
-    say(G, `${inv.name} holds firm on ${term}. “This is our best offer.”${others ? '' : ' (You have no competing term sheet — no leverage.)'}`);
+    say(G, `${inv.name} holds firm on ${term}. “This is our best offer.”${others ? '' : ' (You have no competing term sheet — no leverage.)'} The sheet is still on the table (${pushLine(G, e, inv)}).`);
   }
 }
 
@@ -473,6 +504,7 @@ function closeRound(G) {
     if (un) story(G, `🔓 UNLOCKED at ${R.name}: ${un}.`);
   }
   G.co.lastPost = sh.post;
+  G.co.valS = sh.post;
   G.co.lastRoundWeek = G.week;
   if (sh.board) G.board.i++;
   if (R.stage >= 4 && G.board.ind < 1) G.board.ind = 1;

@@ -5,12 +5,15 @@ import { say, story, news, energy, xp, morale, valuation, runwayWeeks, growthMo,
 
 export function personName(G) {
   // two Gretas in a company of twelve is one too many: first names stay unique for as long as the list allows
+  // …and nobody shares a first name with the founder, the player, a rival's founder, or someone who already left
+  const gone = G.gone || (G.gone = []);
   const firsts = new Set([...G.team, ...G.cands, ...(G.cof ? [G.cof] : [])].map((e) => e.name.split(' ')[0]));
-  for (let i = 0; i < 30; i++) {
+  for (const n of [G.f && G.f.name, G.player, ...gone, ...(G.rivals || []).map((r) => r.founder)]) if (n) firsts.add(String(n).split(' ')[0].replace(/^./, (c) => c.toUpperCase()));
+  for (let i = 0; i < 40; i++) {
     const f = pick(G, FIRST);
-    if (i < 22 && firsts.has(f)) continue;
+    if (i < 32 && firsts.has(f)) continue;
     const n = f + ' ' + pick(G, LAST);
-    if (!G.team.some((e) => e.name === n) && !G.cands.some((c) => c.name === n) && (!G.cof || G.cof.name !== n)) return n;
+    if (!G.team.some((e) => e.name === n) && !G.cands.some((c) => c.name === n) && (!G.cof || G.cof.name !== n) && !gone.includes(n)) return n;
   }
   return pick(G, FIRST) + ' ' + pick(G, LAST);
 }
@@ -176,6 +179,15 @@ export function offer(G, c, salary, eq) {
   if (eq == null || isNaN(eq)) eq = c.askEq;
   if (salary > 0 && salary < 1000) salary *= 1000; // "120" means 120k
   eq = clamp(eq, 0, 25);
+  // nobody takes an executive chair for salary alone
+  if (ROLES[c.role].exec) {
+    const ask0 = c.askEq0 == null ? c.askEq : c.askEq0;
+    const need = Math.min(ask0, Math.max(0.4, Math.round(ask0 * 5) / 10));
+    if (eq < need) {
+      say(G, `${c.name}: “A ${ROLES[c.role].name} with no ownership is a contractor with a title. I am not leaving my job for that.” (Wants at least ${need}% — 'offer ${c.id} ${Math.round(salary / 1000)}k ${need}'.)`);
+      return false;
+    }
+  }
   const floor = mkt * (c.traits.includes('missionary') ? 0.2 : 0.4);
   if (salary < floor) {
     say(G, `${c.name} laughs, not unkindly. “I have rent.” (Needs at least ~${money(floor)} salary.)`);
@@ -231,6 +243,8 @@ export function offer(G, c, salary, eq) {
 
 export function removeEmployee(G, e, vestReturn = true) {
   G.team = G.team.filter((x) => x !== e);
+  (G.gone = G.gone || []).push(e.name);
+  if (G.gone.length > 24) G.gone.shift();
   if (vestReturn && e.equity > 0) {
     const tenure = G.week - e.joined;
     const vested = tenure < 52 ? 0 : Math.min(1, tenure / 208);
@@ -370,6 +384,8 @@ export function teamWeekly(G) {
     if (e.traits.includes('loyal')) p *= 0.25;
     if (tenure < 8) p *= 0.4;
     if (G.clim.v > 0.4) p *= 1.3; // hot market, more poaching
+    // someone who just weighed an outside offer and stayed is not leaving for a while; someone deciding is decided by the raid
+    if ((e.keep || 0) > G.week) p = 0;
     if (chance(G, p)) quits.push(e);
   }
   for (const e of quits.slice(0, Math.max(1, Math.ceil(G.team.length * 0.08)))) {

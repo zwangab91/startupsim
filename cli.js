@@ -444,7 +444,11 @@ if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
     const isGo = (c) => /^(go|resume|continue)$/i.test(c);
     // 'go' runs whatever a decision interrupted last time
     const pend = P.meta.pend || [];
-    if (!parts.every((c) => isGo(c) || /^(choose|c|ch)\b/i.test(c) || /^(status|s|st|why|deals|team|finance|roadmap|segments|inbox|rank|feed|help|actions)$/i.test(c))) P.meta.pend = null;
+    if (!parts.every((c) => isGo(c) || /^(choose|c|ch)\b/i.test(c) || /^(status|s|st|why|deals|team|finance|roadmap|segments|inbox|rank|feed|help|actions|crisis|execs|case|cases|leaks|companies|career|goals|cap|rivals|cands|log)$/i.test(c))) {
+      // a new line of actions replaces whatever was waiting behind a decision: say so, or it vanishes silently
+      if (pend.length) emit(`(no longer waiting: ${pend.join(', ')} — this line replaces it)`);
+      P.meta.pend = null;
+    }
     for (const c0 of parts) {
       for (const c of isGo(c0) ? (pend.length ? pend : ['status']) : [c0]) {
         const m = /^(end|e|next|n)\s+x(\d+)$/i.exec(c);

@@ -168,7 +168,8 @@ export function climF(G) {
   return 1 + clamp(G.clim.v + ((G.cx && G.cx.clim) || 0), -1, 1) * 0.35;
 } // 0.65 .. 1.35 (a downturn in your market drags it down)
 export function climLabel(G) {
-  const v = G.clim.v;
+  // a downturn in your own market shows on the same dial investors read
+  const v = clamp(G.clim.v + ((G.cx && G.cx.clim) || 0), -1, 1);
   return v > 0.5 ? 'BOOM' : v > 0.15 ? 'warm' : v > -0.2 ? 'normal' : v > -0.55 ? 'chilly' : 'WINTER';
 }
 

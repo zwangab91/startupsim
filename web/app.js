@@ -989,13 +989,15 @@ function panelMarket() {
                   h(
                     'div',
                     { class: 'row-main' },
-                    h('div', { class: 'row-t' }, h('span', { class: 'row-n' }, h('span', { class: 'row-id' }, '#' + d.id + ' '), d.name), d.mine ? null : h('span', { class: 'tag' }, 'not your target')),
+                    h('div', { class: 'row-t' }, h('span', { class: 'row-n' }, h('span', { class: 'row-id' }, '#' + d.id + ' '), d.name), d.mine ? null : h('span', { class: 'tag' }, 'not your target'), d.owner ? h('span', { class: 'tag' }, d.asked ? `${d.owner} wants you in the room` : `${d.owner} has it`) : null),
                     h('div', { class: 'row-s' }, d.weeksLeft ? `decides in ${plural(d.weeksLeft, 'week')}` : 'decides this week', d.from ? h('span', null, `intro from ${d.from}`) : null, d.discounted ? h('span', null, '25% off offered') : null, d.promised ? h('span', null, `promised “${d.promised}”`) : null),
                   ),
                   h(
                     'div',
                     { class: 'btn-row row-wide' },
-                    cmdBtn('work', `work ${d.id}`, { ...P_BTN, focus: true, energy: dm.energy, ok: !noFocus, why, title: 'A working session on this deal: find what is in the way, then demo, proposal, close' }),
+                    d.owner && !d.asked
+                      ? cmdBtn('take it back', `deal ${d.id} take`, { ...P_BTN, cls: 'btn-quiet', confirm: `${d.owner} will read it as a verdict (morale −8)`, title: 'Put this deal back on your own desk' })
+                      : cmdBtn(d.asked ? 'join the closing meeting' : 'work', `work ${d.id}`, { ...P_BTN, focus: true, energy: dm.energy, ok: !noFocus, why, title: d.asked ? 'The buyer asked to meet the founder before deciding: their answer comes out of this meeting' : 'A working session on this deal: find what is in the way, then demo, proposal, close' }),
                     d.canPromise ? cmdBtn('promise', `deal ${d.id} promise`, { ...P_BTN, title: 'Promise the missing feature within 8 weeks of signing. They cancel if it does not ship.' }) : null,
                     cmdBtn('discount', `deal ${d.id} discount`, { ...P_BTN, ok: !d.discounted, why: 'A discount is already on the table', title: '25% off the first year: answers price, rival and timing objections' }),
                     cmdBtn('drop', `deal ${d.id} drop`, { ...P_BTN, cls: 'btn-quiet', confirm: 'let it go?', title: 'Walk away from this deal' }),

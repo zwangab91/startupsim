@@ -15,6 +15,35 @@ const segFit = (G, seg) => clamp(G.p.fit + segBonus(G, seg) - Math.max(0, rivalP
 const secOk = (G) => G.p.shipped.some((n) => /SSO|SOC 2|security pack/i.test(n));
 const dealMrr = (G, d) => Math.max(1, Math.round(d.size * (1 - (d.disc || 0)))) * G.b.price;
 
+// ───────── who carries a deal ─────────
+// Founder-led selling ends when there is someone to hand it to. A rep carries two named deals (three under
+// a VP of Sales), the VP two, a business cofounder two. Whatever nobody can carry stays on the founder's desk.
+const first = (n) => String(n).split(' ')[0];
+export function carriers(G) {
+  const vp = G.team.some((e) => e.role === 'vpsales');
+  const xs = G.team.filter((e) => (e.role === 'sales' || e.role === 'vpsales') && e.morale > 25).map((e) => ({ id: e.id, name: e.name, skill: e.skill, cap: e.role === 'vpsales' ? 2 : vp ? 3 : 2, e }));
+  if (G.cof && G.cof.role === 'biz') xs.push({ id: 'cof', name: G.cof.name, skill: G.cof.skill * (0.6 + (G.cof.conviction == null ? 60 : G.cof.conviction) / 250), cap: 2 });
+  return xs;
+}
+export const ownerOf = (G, d) => (d.own == null ? null : carriers(G).find((c) => c.id === d.own) || null);
+const asking = (G, d) => !!d.ask && d.ask >= G.week && !!ownerOf(G, d);
+// hand unowned deals to whoever has room; a deal whose owner left lands back on the founder
+function assign(G) {
+  const dl = D(G);
+  const cs = carriers(G);
+  const back = [];
+  for (const d of dl.list) if (d.own != null && !cs.some((c) => c.id === d.own)) (d.own = null), (d.ask = 0), back.push(d);
+  const load = (c) => dl.list.filter((d) => d.own === c.id).length;
+  for (const d of dl.list) {
+    if (d.own != null || d.mine) continue;
+    const c = cs.filter((x) => load(x) < x.cap).sort((a, b) => load(a) - load(b) || b.skill - a.skill)[0];
+    if (!c) break;
+    d.own = c.id;
+  }
+  return back.filter((d) => d.own == null);
+}
+export const myDeals = (G) => D(G).list.filter((d) => !ownerOf(G, d) || asking(G, d));
+
 // Deal names say who the buyer is without contradicting the segment they belong to, and never repeat within a company.
 const DN_A = ['Northwind', 'Halcyon', 'Bluepeak', 'Ironbridge', 'Larkspur', 'Stonegate', 'Wexford', 'Calloway', 'Oakline', 'Redfern', 'Solstice', 'Kingsley', 'Marlowe', 'Thistle', 'Juniper', 'Cobalt', 'Driftwood', 'Foxglove', 'Hollis', 'Jasper', 'Keystone', 'Lumen', 'Monarch', 'Paragon', 'Riverstone', 'Tamarack', 'Vantage', 'Yarrow', 'Zephyr', 'Ashgrove', 'Brindle', 'Corbel', 'Dovetail', 'Everhart', 'Fenwick', 'Glasswing'];
 const DN_B = ['Group', '& Co', 'Partners', 'Works', 'Collective', 'Associates', 'Holdings', 'Union'];
@@ -72,7 +101,10 @@ export function newDeal(G, src, o = {}) {
     blk: blockerFor(G, seg), due: G.week + ri(G, 5, 9), src, disc: 0, touched: 0, from: o.from || null,
   };
   d.blk.known = d.blk.t === 'feat' ? chance(G, 0.5) : false;
+  // with a sales team, some buyers are big enough that they will want to meet the founder before they sign
+  if (carriers(G).length && !o.plain && chance(G, 0.3)) (d.star = 1), (d.size = Math.max(d.size + 1, Math.round(d.size * 1.7)));
   dl.list.push(d);
+  assign(G);
   return d;
 }
 
@@ -106,30 +138,56 @@ export function dealsView(G) {
   out.push(`🤝 DEALS — the big ones, by name · ${dl.list.length}/${dealMax(G)} open · won ${dl.won} · lost ${dl.lost}`);
   if (!G.p.launched) return out.concat(`  Nothing to sell yet. Deals show up after launch.`);
   if (!dl.list.length) out.push(`  No open deals. They arrive through 'sell', inbound interest and referrals — more with sales reps and brand.`);
-  for (const d of dl.list) {
+  assign(G);
+  const cs = carriers(G);
+  const row = (d) => {
     const seg = G.mk.segs[d.seg - 1];
     const mine = G.mk.served.includes(d.seg);
     const blk = blocking(G, d);
-    out.push(` [${d.id}] ${d.n} — ${seg.n}${mine ? '' : ' (not your target)'} · ${unit(G, d.size)} ≈ ${money(dealMrr(G, d))}/mo${d.disc ? ' (discounted)' : ''} · ${'▓'.repeat(d.stage + 1)}${'░'.repeat(2 - d.stage)} ${STAGE[d.stage]} · ${temp(d.heat)} · decides in ${Math.max(0, d.due - G.week)}w${d.from ? ` · intro from ${d.from}` : ''}`);
-    out.push(`      a session moves it ('work ${d.id}'): ~${dealOdds(G, d)}%${oddsWhy(G, d)} · their final answer, if asked today: ~${Math.round(winOdds(G, d, true) * 100)}% yes with you in the room, ~${Math.round(winOdds(G, d, false) * 100)}% for a rep`);
-    if (blk) out.push(`      in the way: ${blkText(G, d, true)}`);
-    else if (d.stage === 2) out.push(`      nothing in the way — the next good conversation gets you their decision ('work ${d.id}')`);
+    const o = ownerOf(G, d);
+    out.push(` [${d.id}] ${d.star ? '⭐ ' : ''}${d.n} — ${seg.n}${mine ? '' : ' (not your target)'} · ${unit(G, d.size)} ≈ ${money(dealMrr(G, d))}/mo${d.disc ? ' (discounted)' : ''} · ${'▓'.repeat(d.stage + 1)}${'░'.repeat(2 - d.stage)} ${STAGE[d.stage]} · ${temp(d.heat)} · decides in ${Math.max(0, d.due - G.week)}w${d.from ? ` · intro from ${d.from}` : ''}${o ? ` · ${first(o.name)} has it` : ''}`);
+    if (o && asking(G, d)) out.push(`      📣 ${first(o.name)} wants you in the room for their decision: 'work ${d.id}' this week → ~${Math.round(winOdds(G, d, true) * 100)}% yes with you there, ~${Math.round(winOdds(G, d, false) * 100)}% if ${first(o.name)} closes alone next week`);
+    else if (o) out.push(`      ${first(o.name)} moves it ~${Math.round(odds(G, d, repSkill(G, o)) * 100)}% a week · their final answer, if asked today: ~${Math.round(winOdds(G, d, false) * 100)}% yes${d.star && d.stage < 2 ? ` · a buyer this size will want to meet you before signing` : ''}`);
+    else out.push(`      a session moves it ('work ${d.id}'): ~${dealOdds(G, d)}%${oddsWhy(G, d)} · their final answer, if asked today: ~${Math.round(winOdds(G, d, true) * 100)}% yes with you in the room${cs.length ? '' : `, ~${Math.round(winOdds(G, d, false) * 100)}% for a rep`}`);
+    if (blk && o && d.blk.known && (d.blk.t === 'feat' || d.blk.t === 'price')) out.push(`      📣 your call: ${blkText(G, d, true)}`);
+    else if (blk) out.push(`      in the way: ${blkText(G, d, true)}`);
+    else if (d.stage === 2 && !o) out.push(`      nothing in the way — the next good conversation gets you their decision ('work ${d.id}')`);
     if (d.prom) out.push(`      you promised them “${d.prom}”`);
-  }
+  };
+  const yours = dl.list.filter((d) => !ownerOf(G, d));
+  const theirs = dl.list.filter((d) => ownerOf(G, d));
+  if (cs.length && dl.list.length) out.push(yours.length ? `  ON YOUR DESK (${yours.length}) — nobody else has room for these:` : `  ON YOUR DESK: nothing. The team carries every open deal.`);
+  yours.forEach(row);
+  if (theirs.length) out.push(`  THE TEAM'S (${theirs.length}) — worked every week without you; they come to you for a price, a promise, or a big closing meeting:`);
+  theirs.forEach(row);
   for (const p of dl.prom) out.push(`  ⏳ promise outstanding: “${p.f}” for ${p.n} by week ${p.by} (${Math.max(0, p.by - G.week)}w left) — or they cancel`);
   out.push(`  A deal moves new → demo → proposal → their answer, and the answer can be no: fit, warmth, references, a product better than the rival's and a discount all raise the yes.`);
-  out.push(`  'work <#>' (1 focus) moves a deal forward · 'deal <#> discount' · 'deal <#> promise' · 'deal <#> drop' · 'deal <#> refer <founder>' hands it to another player`);
-  if (dept(G, 'sales').length) out.push(`  Your sales reps each work one deal a week on their own.`);
+  if (cs.length) {
+    out.push(`  Who carries what: ${cs.map((c) => `${first(c.name)} ${dl.list.filter((d) => d.own === c.id).length}/${c.cap}`).join(' · ')}. More reps carry more; a VP of Sales lets each rep carry three.`);
+    out.push(`  'work <#>' (1 focus) on a deal of yours, or one you were asked into · 'deal <#> discount' · 'deal <#> promise' · 'deal <#> drop' · 'deal <#> take' pulls one back to your desk · 'deal <#> give' hands it over · 'deal <#> refer <founder>'`);
+  } else out.push(`  'work <#>' (1 focus) moves a deal forward · 'deal <#> discount' · 'deal <#> promise' · 'deal <#> drop' · 'deal <#> refer <founder>' hands it to another player · a sales rep ('recruit sales') carries two deals for you`);
   return out;
 }
 export function dealsLine(G) {
   const dl = D(G);
   if (!G.p.launched || !dl.list.length) return null;
-  const xs = dl.list.slice().sort((a, b) => a.due - b.due).slice(0, 3).map((d) => {
+  const short = (d) => {
     const b = blocking(G, d) ? blkText(G, d, false) : d.stage === 2 ? 'ready to close' : '';
     return `[${d.id}] ${d.n.split(' (')[0]} ×${fmtCust(G, d.size)} ${STAGE[d.stage].split(' ')[0]}${b ? ' · ' + b : ''} (${Math.max(0, d.due - G.week)}w)`;
-  });
-  return `🤝 ${xs.join(' · ')}${dl.list.length > 3 ? ` · +${dl.list.length - 3} more` : ''} → 'deals'`;
+  };
+  const cs = carriers(G);
+  if (!cs.length) {
+    const xs = dl.list.slice().sort((a, b) => a.due - b.due).slice(0, 3).map(short);
+    return `🤝 ${xs.join(' · ')}${dl.list.length > 3 ? ` · +${dl.list.length - 3} more` : ''} → 'deals'`;
+  }
+  const bits = [];
+  for (const d of dl.list.filter((x) => asking(G, x))) bits.push(`📣 ${first(ownerOf(G, d).name)} wants you in the room: [${d.id}] ${d.n.split(' (')[0]} ×${fmtCust(G, d.size)} ('work ${d.id}')`);
+  for (const d of dl.list.filter((x) => ownerOf(G, x) && blocking(G, x) && x.blk.known && (x.blk.t === 'feat' || x.blk.t === 'price')).slice(0, 2)) bits.push(`📣 your call on [${d.id}] ${d.n.split(' (')[0]}: ${blkText(G, d, false)}`);
+  const yours = dl.list.filter((d) => !ownerOf(G, d)).sort((a, b) => a.due - b.due);
+  if (yours.length) bits.push(`on your desk: ${yours.slice(0, 2).map(short).join(' · ')}${yours.length > 2 ? ` +${yours.length - 2}` : ''}`);
+  const team = dl.list.length - yours.length;
+  if (team) bits.push(`the team carries ${team}`);
+  return `🤝 ${bits.join(' · ')} → 'deals'`;
 }
 export const findDeal = (G, a) => D(G).list.find((d) => String(d.id) === String(a || '').replace('#', '')) || null;
 
@@ -215,10 +273,11 @@ const oddsWhy = (G, d) => {
 export const dealOdds = (G, d) => Math.round(odds(G, d) * 100);
 
 // One working session on a deal. who = null (the founder) or an employee/cofounder object.
-export function workDeal(G, d, who, effMult = 1) {
+const repSkill = (G, who) => who.skill * 0.75 + (hasExec(G, 'vpsales') ? 1 : 0);
+export function workDeal(G, d, who, effMult = 1, o = {}) {
   const seg = G.mk.segs[d.seg - 1];
   const fit = segFit(G, seg);
-  const sk = who ? who.skill * 0.75 + (hasExec(G, 'vpsales') ? 1 : 0) : G.f.skills.sales;
+  const sk = who ? repSkill(G, who) : G.f.skills.sales;
   const name = who ? who.name.split(' ')[0] : null;
   const lines = [];
   d.touched = G.week;
@@ -230,6 +289,12 @@ export function workDeal(G, d, who, effMult = 1) {
   const hard = blk && (d.blk.t === 'feat' || d.blk.t === 'timing');
   const p = odds(G, d, sk, effMult);
   if (!who) xp(G, 'sales', 1);
+  // a closing meeting the buyer asked for happens: the only question is their answer
+  if (o.decide && d.stage === 2 && !blk) {
+    d.ask = 0;
+    lines.push(chance(G, winOdds(G, d, !who)) ? closeWon(G, d, o.with || name) : closeLost(G, d, noWhy(G, d)));
+    return lines;
+  }
   if (chance(G, p)) {
     d.heat = clamp(d.heat + 12, 0, 100);
     d.due = Math.min(d.due + 1, G.week + 10);
@@ -277,6 +342,22 @@ export function dealCmd(G, d, verb, arg, world) {
       d.heat = clamp(d.heat + 8, 0, 100);
       return say(G, `🤞 You promise ${d.n} that “${d.prom}” ships within 8 weeks of signing. It takes the objection away — and it is their version of the feature now: about 30% more work than the card on your roadmap. They cancel loudly if it is late. (${owed(G)}/${owedMax(G)} promises your engineering team can credibly carry.)`);
     }
+    case 'take': {
+      const o = ownerOf(G, d);
+      if (!o) return say(G, `${d.n} is already on your desk.`);
+      d.own = null;
+      d.mine = 1;
+      d.ask = 0;
+      if (o.e) o.e.morale = clamp(o.e.morale - 8, 0, 100);
+      return say(G, `You take ${d.n} back from ${first(o.name)}. “Sure. Your call.” ${first(o.name)} reads it the way anyone would (morale −8). It is yours to work now ('work ${d.id}').`);
+    }
+    case 'give': {
+      if (ownerOf(G, d)) return say(G, `${first(ownerOf(G, d).name)} already has ${d.n}.`);
+      d.mine = 0;
+      assign(G);
+      const o = ownerOf(G, d);
+      return say(G, o ? `${first(o.name)} takes ${d.n} from here. You will hear about it when it needs you.` : `Nobody on the sales team has room for ${d.n} (see who carries what in 'deals'). It stays with you.`);
+    }
     case 'drop':
     case 'pass':
       dl.list = dl.list.filter((x) => x !== d);
@@ -293,7 +374,7 @@ export function dealCmd(G, d, verb, arg, world) {
       return say(G, `🤝 You introduce ${d.n} to ${to}: “they're a better fit for you than for us.” (+reputation — founders remember who sends them deals.)`);
     }
   }
-  return say(G, `deal <#> discount | promise | drop | refer <founder>   ('deals' lists them)`);
+  return say(G, `deal <#> discount | promise | drop | take | give | refer <founder>   ('deals' lists them)`);
 }
 
 // A deal handed over by another founder.
@@ -308,22 +389,32 @@ export function dealsWeekly(G, W) {
   if (!G.p.launched) return;
   const dl = D(G);
   const s = S(G);
-  // reps and a business cofounder work deals on their own
-  const workers = dept(G, 'sales').filter((e) => e.role === 'sales' && e.morale > 25);
-  if (G.cof && G.cof.role === 'biz') workers.push({ name: G.cof.name, skill: G.cof.skill * (0.6 + G.cof.conviction / 250) });
-  const open = dl.list.filter((d) => d.touched !== G.week).sort((a, b) => b.heat - a.heat);
-  let said = 0;
-  for (const w of workers) {
-    const d = open.shift();
-    if (!d) break;
-    for (const l of workDeal(G, d, w)) if (/^✍/.test(l) || said++ < 2) story(G, l);
+  // the sales team works what it carries, every week; the founder hears about wins, losses and what needs them
+  for (const d of assign(G)) story(G, `🤝 ${d.n} is back on your desk: the person who carried it is gone. ('deals')`);
+  const cs = carriers(G);
+  for (const c of cs) {
+    for (const d of dl.list.filter((x) => x.own === c.id)) {
+      if (d.touched === G.week || !dl.list.includes(d)) continue;
+      // a big buyer ready to decide wants the founder there: ask once, wait a week
+      if (d.star && d.stage === 2 && !blocking(G, d) && !d.asked) {
+        d.asked = G.week;
+        d.ask = G.week + 1;
+        d.due = Math.max(d.due, G.week + 3);
+        story(G, `📣 ${first(c.name)}: “${d.n} are ready to decide (${unit(G, d.size)}, ${money(dealMrr(G, d))}/mo). They asked if the founder would join.” → 'work ${d.id}' this week: ~${Math.round(winOdds(G, d, true) * 100)}% yes with you there · ~${Math.round(winOdds(G, d, false) * 100)}% if ${first(c.name)} closes alone next week.`);
+        continue;
+      }
+      const kn = d.blk.known;
+      const ls = workDeal(G, d, c, 1, { decide: d.star && d.asked && d.stage === 2 && !blocking(G, d) });
+      for (const l of ls) if (/^[✍✗]/.test(l)) story(G, l);
+      if (dl.list.includes(d) && !kn && d.blk.known && blocking(G, d) && (d.blk.t === 'feat' || d.blk.t === 'price')) story(G, `📣 ${first(c.name)} needs your call on ${d.n}: ${blkText(G, d, true)}`);
+    }
   }
   // cooling, deadlines
   for (const d of dl.list.slice()) {
     if (d.touched !== G.week) d.heat = clamp(d.heat - 5, 0, 100);
     if (d.blk.t === 'rival' && blocking(G, d) && d.heat < 45 && chance(G, 0.15)) story(G, closeLost(G, d, `they signed with ${d.blk.r}.`));
     else if (G.week >= d.due || d.heat <= 4) story(G, closeLost(G, d, lostWhy(G, d)));
-    else if (d.due - G.week === 1 && d.stage === 2 && !blocking(G, d)) story(G, `⏰ ${d.n} decides next week and nothing is in the way — one conversation gets their answer ('work ${d.id}', ~${Math.round(winOdds(G, d, true) * 100)}% yes if you are in the room).`);
+    else if (d.due - G.week === 1 && d.stage === 2 && !blocking(G, d) && !ownerOf(G, d)) story(G, `⏰ ${d.n} decides next week and nothing is in the way — one conversation gets their answer ('work ${d.id}', ~${Math.round(winOdds(G, d, true) * 100)}% yes if you are in the room).`);
   }
   // promises come due
   for (const p of dl.prom.slice()) {

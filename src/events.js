@@ -126,7 +126,7 @@ ev('whale', {
   text: (G, d) => `${d.c} wants to roll you out company-wide — a contract worth ${money(G.b.price * d.mult)}/month, ${Math.round((G.b.price * d.mult) / Math.max(G.b.mrr, 1) * 100)}% of your current MRR. The catch, from their VP: “We need it to work with our internal systems. Custom fields, custom workflow, our own instance. Legal will send a 40-page questionnaire.”`,
   choices: [
     { l: 'Yes. Whatever it takes.', r: (G, d) => { addCust(G, d.mult); recalcMrr(G); G.flags.buildPenalty = 0.5; G.flags.buildPenaltyWeeks = 4; debt(G, 10); fitChange(G, -2); G.flags.whale = d.c; G.st.whale = true; return `Signed! +${money(G.b.price * d.mult)} MRR. Your roadmap now belongs to ${d.c} for a month, and the codebase grows a tumor shaped like their org chart.`; } },
-    { l: 'Yes — at triple the price, as a paid pilot.', r: (G, d) => { if (chance(G, 0.25 + G.f.skills.sales * 0.06)) { addCust(G, d.mult); addCash(G, G.b.price * d.mult * 6); recalcMrr(G); G.flags.buildPenalty = 0.7; G.flags.buildPenaltyWeeks = 3; debt(G, 5); xp(G, 'sales', 3); G.st.whale = true; return `They don't even blink. Signed, with a ${money(G.b.price * d.mult * 6)} implementation fee up front. You should have asked for more.`; } return `Procurement goes quiet. Three weeks later they sign with someone cheaper.`; } },
+    { l: (G, d) => `Yes, if they pay for the custom work: a ${money(G.b.price * d.mult * 3)} implementation fee up front (about ${Math.round(clamp(0.2 + G.f.skills.sales * 0.045, 0.2, 0.65) * 100)}% they accept; otherwise they sign with someone cheaper).`, r: (G, d) => { if (chance(G, clamp(0.2 + G.f.skills.sales * 0.045, 0.2, 0.65))) { addCust(G, d.mult); addCash(G, G.b.price * d.mult * 3); recalcMrr(G); G.flags.buildPenalty = 0.5; G.flags.buildPenaltyWeeks = 4; debt(G, 10); fitChange(G, -2); xp(G, 'sales', 3); G.flags.whale = d.c; G.st.whale = true; return `They don't even blink. Signed, with a ${money(G.b.price * d.mult * 3)} implementation fee up front. The fee pays for the month your roadmap now belongs to ${d.c}; it does not give the month back.`; } return `Procurement goes quiet. Three weeks later they sign with someone cheaper.`; } },
     { l: 'No. We build one product for everyone.', r: (G) => { fitChange(G, 1); energy(G, 2); return `It hurts to walk away from that much money. Your roadmap stays yours.`; } },
   ],
 });
@@ -452,25 +452,62 @@ ev('acquihire2', {
     { l: 'Walk away.', r: () => `You walk. Their loss. Maybe.` },
   ],
 });
+// ── selling the company ──
+// Investors who hold the board will not vote for a sale that returns them less than twice what they put
+// in. That is a number, not a mood: the founder can see it before answering, and can close the gap.
+const invIn = (G) => G.cap.inv.reduce((a, i) => a + (i.amount || 0), 0);
+const boardHeld = (G) => G.board.i + G.board.ind > G.board.f && G.cap.inv.length > 0;
+const vetoGap = (G, price) => (boardHeld(G) ? Math.max(0, Math.round(invIn(G) * 2 - waterfall(G, price).inv)) : 0);
+// the lowest price at which the board says yes
+function yesPrice(G, price) {
+  let lo = price, hi = price * 4;
+  if (!vetoGap(G, lo)) return lo;
+  for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (vetoGap(G, mid)) lo = mid; else hi = mid; }
+  return Math.ceil(hi / 1e5) * 1e5;
+}
+const negOdds = (G, d) => { const up = clamp(0.25 + G.f.skills.raise * 0.04 + (d.banker ? 0.15 : 0), 0.1, 0.8); const walk = d.banker ? 0.05 : 0.2; return { up, walk: Math.min(walk, 1 - up), hold: Math.max(0, 1 - up - Math.min(walk, 1 - up)) }; };
+const pct = (x) => `${Math.round(x * 100)}%`;
+const boardLine = (G, d) => { const gap = vetoGap(G, d.price); return gap > 0 ? `\n⚠ Your investors hold the board (${G.board.i + G.board.ind} of ${G.board.i + G.board.ind + G.board.f} seats). They put in ${money(invIn(G))} and will not vote for less than twice that back; at this price they get ${money(waterfall(G, d.price).inv)} — ${money(gap)} short. They say yes at ${money(yesPrice(G, d.price))}, or if someone makes up the difference.` : boardHeld(G) ? `\nYour investors hold the board; at this price they more than double their money and will vote yes.` : ''; };
+function sellNow(G, d, text, give = 0) {
+  endRun(G, 'acquired', { price: d.price, buyer: d.co, text, give });
+}
+// the under-bidder from a banker's process is still there if the winner falls through
+function underBid(G, d) {
+  if (!d.banker || d.second) return '';
+  later(G, ri(G, 2, 4), 'banker', { second: true, was: d.co, price: Math.round((d.price * rf(G, 0.82, 0.97)) / 1e5) * 1e5 });
+  return ` Your banker is unbothered: “The other bidder never left. Give me a few weeks.”`;
+}
 ev('acqoffer', {
   w: 2, cd: 45,
   when: (G) => G.p.launched && G.b.mrr > 40000 && G.week > 60,
   setup: (G) => ({ co: bigco(G), price: Math.round(acqPrice(G, rf(G, 0.8, 1.7)) / 1e5) * 1e5 }),
   title: 'The Offer',
-  text: (G, d) => { const w = waterfall(G, d.price); const veto = G.board.i + G.board.ind > G.board.f && d.price < (G.co.lastPost || 0) * 2.5; return `${d.banker ? `🏦 YOUR BANKER'S PROCESS HAS A WINNER. Forty buyers contacted, six meetings, two bids — and the best one is on the phone now. ` : ''}The CEO of ${d.co} calls you directly. “I'll get to the point. We want to buy ${G.co.name}. ${money(d.price)}, mostly cash.”\nYour stake (${G.cap.founder.toFixed(1)}%), after liquidation preferences: ~${money(w.founder)} to you personally.${veto ? '\n⚠ Your investors control the board, and at this price they barely make a return. They will fight it.' : ''}`; },
+  text: (G, d) => { const w = waterfall(G, d.price); return `${d.second ? `🏦 THE OTHER BIDDER. ${d.co} lost your banker's process to ${d.was} — and heard how that ended. ` : d.banker ? `🏦 YOUR BANKER'S PROCESS HAS A WINNER. Forty buyers contacted, six meetings, two bids — and the best one is on the phone now. ` : ''}The CEO of ${d.co} calls you directly. “I'll get to the point. We want to buy ${G.co.name}. ${money(d.price)}, mostly cash.”\nYour stake (${G.cap.founder.toFixed(1)}%), after liquidation preferences: ~${money(w.founder)} to you personally (investors take ${money(w.inv)}; unissued options are cancelled, so the rest is split among the shares that exist).${boardLine(G, d)}`; },
   choices: [
-    { l: 'Sell.', r: (G, d) => { const veto = G.board.i + G.board.ind > G.board.f && d.price < (G.co.lastPost || 0) * 2.5; if (veto && chance(G, 0.7)) { G.board.conf -= 10; return `The board votes it down. “We didn't invest for a 2x. We're building a category-defining company.” The offer expires. You could have been rich.`; } endRun(G, 'acquired', { price: d.price, buyer: d.co, text: `The announcement goes out at 6 AM Pacific. Your team finds out from the press release. You find out what your number feels like.` }); return 'You sign the definitive agreement.'; } },
-    { l: 'Negotiate. Tell them you have other interest.', r: (G, d) => { xp(G, 'raise', 3); const r = rnd(G); if (r < 0.25 + G.f.skills.raise * 0.04) { d.price = Math.round((d.price * rf(G, 1.2, 1.5)) / 1e5) * 1e5; queueEvent(G, 'acqoffer2', d); return `A long pause on the line. “Let me talk to my board.”`; } if (r > 0.8) return `“We don't do auctions.” ${d.co} walks away, and starts building a competitor.`; queueEvent(G, 'acqoffer2', d); return `“The number is the number.” The original offer stands for one more week.`; } },
+    { l: (G, d) => (vetoGap(G, d.price) > 0 ? 'Take it to the board anyway.' : 'Sell.'), r: (G, d) => { if (vetoGap(G, d.price) > 0) { queueEvent(G, 'boardfight', d); return `You call the vote. It does not take long.`; } sellNow(G, d, `The announcement goes out at 6 AM Pacific. Your team finds out from the press release. You find out what your number feels like.`); return 'You sign the definitive agreement.'; } },
+    { l: (G, d) => { const o = negOdds(G, d); return `Negotiate: tell them you have other interest (about ${pct(o.up)} they come up 20–50%, ${pct(o.hold)} they hold this price for a week, ${pct(o.walk)} they walk${d.banker ? ' — a second bidder keeps them honest' : ''}).`; }, r: (G, d) => { xp(G, 'raise', 3); const o = negOdds(G, d); const r = rnd(G); if (r < o.up) { d.price = Math.round((d.price * rf(G, 1.2, 1.5)) / 1e5) * 1e5; d.final = 1; queueEvent(G, 'acqoffer2', d); return `A long pause on the line. “Let me talk to my board.”`; } if (r > 1 - o.walk) return `“We don't do auctions.” ${d.co} walks away, and starts building a competitor.${underBid(G, d)}`; d.final = 1; queueEvent(G, 'acqoffer2', d); return `“The number is the number.” The original offer stands for one more week.`; } },
     { l: 'Not for sale.', r: (G) => { energy(G, 4); morale(G, 2); return `“I appreciate the call.” You hang up and wonder, briefly, if you're insane.`; } },
   ],
 });
 ev('acqoffer2', {
   w: 0,
   title: 'Final Offer',
-  text: (G, d) => `${d.co}'s final offer: ${money(d.price)}. You'd personally clear ~${money(waterfall(G, d.price).founder)}. They need an answer.`,
+  text: (G, d) => `${d.co}'s final offer: ${money(d.price)}. You'd personally clear ~${money(waterfall(G, d.price).founder)}. They need an answer.${boardLine(G, d)}`,
   choices: [
-    { l: 'Sell.', r: (G, d) => { const veto = G.board.i + G.board.ind > G.board.f && d.price < (G.co.lastPost || 0) * 2.5; if (veto && chance(G, 0.6)) { G.board.conf -= 10; return `Your board blocks the sale. The investors want a bigger outcome, and they have the votes.`; } endRun(G, 'acquired', { price: d.price, buyer: d.co, text: `You negotiated like a pro. The wire hits on a Tuesday. It's just a number in an app, and it changes everything.` }); return 'Deal.'; } },
-    { l: 'Walk away.', r: (G) => { morale(G, 3); return `You turn down life-changing money to keep building. The team never knows how close it came.`; } },
+    { l: (G, d) => (vetoGap(G, d.price) > 0 ? 'Take it to the board.' : 'Sell.'), r: (G, d) => { if (vetoGap(G, d.price) > 0) { queueEvent(G, 'boardfight', d); return `You call the vote. It does not take long.`; } sellNow(G, d, `You negotiated like a pro. The wire hits on a Tuesday. It's just a number in an app, and it changes everything.`); return 'Deal.'; } },
+    { l: 'Walk away.', r: (G, d) => { morale(G, 3); return `You turn down life-changing money to keep building. The team never knows how close it came.${underBid(G, d)}`; } },
+  ],
+});
+// The board voted no. That is the start of a negotiation with your own investors, not the end of the sale.
+ev('boardfight', {
+  w: 0,
+  title: 'The Board Says No',
+  text: (G, d) => { const w = waterfall(G, d.price); const gap = vetoGap(G, d.price); return `The vote is ${G.board.i + G.board.ind} to ${G.board.f}. “We did not invest for ${(w.inv / Math.max(1, invIn(G))).toFixed(1)}×.” At ${money(d.price)} your investors get ${money(w.inv)} on the ${money(invIn(G))} they put in; they want ${money(invIn(G) * 2)}. The gap is ${money(gap)}. ${d.co} will hold the offer while you sort out your own house — not for long.`; },
+  choices: [
+    { l: (G, d) => { const w = waterfall(G, d.price); const gap = vetoGap(G, d.price); return `Make them whole out of your own share: ${money(gap)} of your ${money(w.founder)} goes to the investors. They vote yes; you clear ${money(w.founder - gap)}.`; }, if: (G, d) => waterfall(G, d.price).founder > vetoGap(G, d.price) * 1.1, r: (G, d) => { const gap = vetoGap(G, d.price); sellNow(G, d, `You bought your own board's vote with ${money(gap)} of your own proceeds. Nobody puts that in the press release.`, gap); return `Your lead investor reads the side letter twice. “Fine.” The vote is unanimous the second time.`; } },
+    { l: (G, d) => { const yp = yesPrice(G, d.price); const p = clamp(0.6 - (yp / d.price - 1) * 1.3 + G.f.skills.raise * 0.03 + (d.banker ? 0.1 : 0), 0.06, 0.75); return `Go back to ${d.co}: “My board signs at ${money(yp)}.” (about ${pct(p)} they pay it; otherwise this offer still stands)`; }, if: (G, d) => !d.asked, r: (G, d) => { const yp = yesPrice(G, d.price); const p = clamp(0.6 - (yp / d.price - 1) * 1.3 + G.f.skills.raise * 0.03 + (d.banker ? 0.1 : 0), 0.06, 0.75); d.asked = 1; xp(G, 'raise', 3); if (chance(G, p)) { d.price = yp; sellNow(G, d, `Your own board's no turned into the buyer's yes at a higher price. You will tell this story for years, leaving out how close it was.`); return `Two days of silence. Then: “${money(yp)}. Final. Sign today.” The board signs.`; } queueEvent(G, 'boardfight', d); return `“We are at our number.” ${d.co} does not move — but does not leave either.`; } },
+    { l: (G, d) => { const x = Math.round((d.price * (G.cap.founder / 100) * 0.25 * 0.85) / 1e4) * 1e4; return `Sell ${d.co} a quarter of your own shares instead: ${money(x)} to you in cash now, you stay CEO, and a strategic owner sits on your cap table.`; }, if: (G) => G.cap.founder >= 8, r: (G, d) => { const sold = G.cap.founder * 0.25; const x = Math.round((d.price * (G.cap.founder / 100) * 0.25 * 0.85) / 1e4) * 1e4; G.cap.founder -= sold; G.cap.inv.push({ id: 0, name: `${d.co} (bought from you)`, pct: sold, amount: 0, pref: 0, part: false, round: 'Secondary' }); G.f.savings += x; G.flags.strategic = d.co; G.board.conf = clamp(G.board.conf + 4, 0, 100); return `${money(x)} lands in your own account: the first money this company has ever paid you that was not salary. You own ${G.cap.founder.toFixed(1)}% now. ${d.co} gets board papers and, everyone assumes, first call when you do sell. The board got its way and you got paid; the company is still yours to run.`; } },
+    { l: 'Let it go. Keep building.', r: (G, d) => { G.board.conf = clamp(G.board.conf + 5, 0, 100); return `You tell ${d.co} no on behalf of people who are not you. The board owes you one and knows it (confidence +5).${underBid(G, d)} If what you wanted was out, there is another door: 'handover' gives the chair to someone else, keeps your shares, and leaves you free to start the next company.`; } },
   ],
 });
 ev('bridge', {

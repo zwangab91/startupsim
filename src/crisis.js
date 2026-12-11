@@ -207,7 +207,7 @@ CR.outage = {
     { k: 'freeze', l: (G, on) => `Freeze the roadmap: every engineer on reliability for 4 weeks (4 weeks of features), SLA credits (${money(on.credits)}). About ${pc(on.spike * 0.5)} of ${unit(G)} leave; the root cause is gone when it ends.`, if: (G, on) => !on.stance, r: (G, on) => { addCash(G, -on.credits); on.stance = 'freeze'; on.freeze = G.week + 4; on.plan = [on.spike * 0.22, on.spike * 0.16, on.spike * 0.12]; agendaAdd(G, on.freeze, 'the reliability freeze ends', 'crisisfz'); return `The roadmap goes dark for a month. Product grumbles; the pager goes quiet.`; } },
     { k: 'quiet', l: (G, on) => `Keep it quiet: credits only for those who ask (${money(on.credits * 0.5)}) and a vague status note. About ${pc(on.spike * 0.7)} of ${unit(G)} leave — and it may come out later.`, if: (G, on) => !on.stance, r: (G, on) => { addCash(G, -on.credits * 0.5); on.stance = 'quiet'; on.plan = [on.spike * 0.3, on.spike * 0.24, on.spike * 0.16]; if (chance(G, 0.55)) later(G, ri(G, 8, 16), 'leak', { spike: on.spike }); return `“Some users experienced degraded performance.” Most customers never read status pages. The ones who lost a day of work did.`; } },
   ],
-  fx: (G, on) => ({ build: on.freeze > G.week ? 0.15 : wk(G, on) <= 2 ? 0.45 : 1, churn: on.fixed ? 1 : 1.4, wom: on.fixed ? 1 : 0.4, dealP: on.fixed ? 1 : 0.6 }),
+  fx: (G, on) => ({ build: on.freeze > G.week ? 0.15 : wk(G, on) <= 2 && G.p.debt > on.target ? 0.45 : 1, churn: on.fixed ? 1 : 1.4, wom: on.fixed ? 1 : 0.4, dealP: on.fixed ? 1 : 0.6 }),
   tick: (G, on) => {
     if (on.plan.length) {
       const n = loseShare(G, on.plan.shift());
@@ -219,7 +219,7 @@ CR.outage = {
       agendaDrop(G, 'crisisfz');
       on.fixed = true;
     }
-    if (!on.fixed && wk(G, on) >= 4 && G.p.debt <= on.target) on.fixed = true;
+    if (!on.fixed && on.stance && G.p.debt <= on.target) on.fixed = true;
     if (on.fixed && !on.plan.length) {
       const good = on.stance !== 'quiet';
       if (good) G.m.churn = Math.max(0.5, G.m.churn * 0.97);
@@ -235,11 +235,13 @@ CR.outage = {
     }
   },
   line: (G, on) => `${on.freeze > G.week ? `reliability freeze until week ${on.freeze}` : wk(G, on) <= 2 ? 'firefighting' : `−${fmtCust(G, on.lost)} ${unit(G)} so far`} · ${eff(G, { build: 'engineering', wom: 'referrals', dealP: 'new deals', churn: 'churn' })}${on.fixed ? '' : ' while it can happen again'}`,
-  goal: (G, on) => (on.stance === 'freeze' ? `the root cause is fixed when the freeze ends (week ${on.freeze})` : `ends when the root cause is fixed: tech debt ≤ ${on.target}% (now ${Math.round(G.p.debt)}%, 'build refactor') · or it comes back in week ${on.dl}`),
+  goal: (G, on) => (on.stance === 'freeze' ? `the root cause is fixed when the freeze ends (week ${on.freeze})` : G.p.debt <= on.target ? `root cause fixed (tech debt ${Math.round(G.p.debt)}% ≤ ${on.target}%): it closes ${on.stance ? (on.plan.length ? `once the last cancellations are in, ${on.plan.length} more week${on.plan.length === 1 ? '' : 's'}` : 'this week') : 'as soon as you answer the card'}` : `ends when the root cause is fixed: tech debt ≤ ${on.target}% (now ${Math.round(G.p.debt)}%, 'build refactor') · or it comes back in week ${on.dl}`),
 };
 
 // 3 ── downturn ───────────────────────────────────────────────
-const dtDepth = (G, on) => on.depth * (on.ok ? 0.75 : 1);
+// the worst of it is the first six weeks; after that budgets thaw a little every week
+const dtFade = (G, on) => (wk(G, on) <= 6 ? 1 : clamp(1 - ((wk(G, on) - 6) / Math.max(1, on.dur - 6)) * 0.7, 0.3, 1));
+const dtDepth = (G, on) => on.depth * (on.ok ? 0.75 : 1) * dtFade(G, on);
 const dtBleed = (G, on) => 0.02 * dtDepth(G, on) * mag(G);
 const dtTarget = (G, on) => Math.round(on.burn0 * 0.7);
 const dtOk = (G, on) => netBurnW(G) <= 0 || runwayWeeks(G) >= 78 || burnMo(G) <= dtTarget(G, on);
@@ -248,12 +250,12 @@ CR.downturn = {
   ok: (G) => G.week >= 40 && G.b.mrr >= 30000,
   w: () => 2,
   mk: (G) => ({
-    dur: ri(G, 16, 30), check: G.week + 8, depth: scar(G, 'downturn') ? 0.6 : 1, burn0: Math.max(0, burnMo(G)), rw0: runwayWeeks(G), strong: netBurnW(G) <= 0 || runwayWeeks(G) >= 80,
+    dur: ri(G, 10, 15), check: G.week + 6, depth: scar(G, 'downturn') ? 0.6 : 1, burn0: Math.max(0, burnMo(G)), rw0: runwayWeeks(G), strong: netBurnW(G) <= 0 || runwayWeeks(G) >= 80,
     why: pick(G, ['Rates go up again and CFOs everywhere freeze discretionary spend', 'A bank fails over a weekend; every finance team cancels whatever it can', 'Two years of over-hiring end in a week of layoffs across your customers', 'Public software stocks fall 40%; boards tell every company to cut tools']),
     stance: null, ok: false, checked: false, lost0: 0, hires: 0,
   }),
   hint: (G) => `📉 Two of your customers froze budgets this month “until the picture is clearer”. A partner fund cancels its offsite. Something is shifting.`,
-  text: (G, on) => `${on.why}. For the next ${on.dur} weeks or so: fewer leads, slower and smaller deals, small ${unit(G)} cancelling to save money, buyers who will pay about 8% less, and investors who stop returning calls (valuations −20%). ${on.strong ? `You have ${runwayWeeks(G) === Infinity ? 'a profitable business' : `${Math.round(runwayWeeks(G))} weeks of runway`} — while everyone else cuts, good people and cheap companies come up for sale.` : `You burn ${money(Math.max(0, burnMo(G)))}/mo with ${Math.round(runwayWeeks(G))} weeks of runway. The board wants burn under ${money(dtTarget(G, on))}/mo or 18 months of runway by week ${on.check}.`}`,
+  text: (G, on) => `${on.why}. For the next ${on.dur} weeks or so, the worst of it in the first six: fewer leads, slower and smaller deals, small ${unit(G)} cancelling to save money, buyers who will pay about 8% less, and investors who stop returning calls (valuations −20%). ${on.strong ? `You have ${runwayWeeks(G) === Infinity ? 'a profitable business' : `${Math.round(runwayWeeks(G))} weeks of runway`} — while everyone else cuts, good people and cheap companies come up for sale.` : `You burn ${money(Math.max(0, burnMo(G)))}/mo with ${Math.round(runwayWeeks(G))} weeks of runway. The board wants burn under ${money(dtTarget(G, on))}/mo or 18 months of runway by week ${on.check}.`}`,
   moves: [
     { k: 'cut', l: (G) => `Cut burn now: lay off ${Math.max(1, Math.round(G.team.length * 0.15))} people (−${money(cutSaves(G, Math.max(1, Math.round(G.team.length * 0.15))))}/mo, 4 weeks' severance) and stop all ads. Morale −18, and the team will remember.`, if: (G, on) => G.team.length >= 4 && !on.stance, r: (G, on) => { const x = cutPeople(G, Math.max(1, Math.round(G.team.length * 0.15))); G.b.ads = 0; on.stance = 'cut'; later(G, ri(G, 18, 28), 'grudge', {}); return `You let ${x.n} people go${x.n <= 5 ? ` (${x.names.join(', ')})` : ''} and switch the ads off. ${money(x.sev)} in severance. It is the worst day you have had as a founder; the spreadsheet looks better by evening. (morale −18)`; } },
     { k: 'freeze', l: (G) => (G.b.ads > 0 ? `Freeze hiring and halve ads (−${money(G.b.ads * 0.5 * 4.33)}/mo, about half your paid leads gone; open candidates and pending hires dropped).` : `Freeze hiring (ads are already off, so burn barely moves; open candidates and pending hires dropped).`), if: (G, on) => !on.stance, r: (G, on) => { G.b.ads = Math.round(G.b.ads * 0.5); G.cands = []; G.pend = G.pend.filter((p) => p.k !== 'hire'); on.stance = 'freeze'; return `No new desks, no new campaigns. Nobody loses their job; nobody gets a new teammate either.`; } },
@@ -264,7 +266,7 @@ CR.downturn = {
   fx: (G, on) => { const d = dtDepth(G, on); return { leads: 1 - 0.55 * d, conv: 1 - 0.35 * d, churn: 1 + 1.5 * d, wom: 1 - 0.7 * d, dealP: 1 - 0.5 * d, dealSize: 1 - 0.35 * d, clim: -0.6 * d }; },
   tick: (G, on) => {
     if (!on.anch) (on.anch = 0.92), (G.b.ref *= on.anch);
-    if (wk(G, on) <= 10) {
+    if (wk(G, on) <= 6) {
       const n = loseN(G, G.b.cust * dtBleed(G, on));
       on.lost = (on.lost || 0) + n;
       if (n > 0 && wk(G, on) % 4 === 1) story(G, `🔥 ${fmtCust(G, n)} ${unit(G)} cancel this week to save money. “Nothing personal — everything non-essential goes.”`);
@@ -294,8 +296,8 @@ CR.downturn = {
       return end(G, 'over', good, `🔥 The downturn lifts. Budgets reopen, investors take meetings again.${on.stance === 'offense' ? ` The ${on.hires} people you hired when nobody else would are now the core of the team (lead flow +5% for good).` : on.forced ? ' The board remembers who had to make the cuts.' : good ? ' You come out leaner than you went in, and it shows in the margins.' : ''}`, good ? 3 : 0, good ? 'downturn' : null);
     }
   },
-  line: (G, on) => `${wk(G, on) <= 10 ? `−${fmtCust(G, Math.max(1, G.b.cust * dtBleed(G, on)))} ${unit(G)}/week cancelling to save money · ` : ''}${eff(G, { leads: 'leads', conv: 'conversion', wom: 'referrals', dealP: 'new deals', dealSize: 'deal size', churn: 'churn' })} · valuations down`,
-  goal: (G, on) => (on.checked ? `lifts around week ${on.t0 + on.dur}` : `cut burn under ${money(dtTarget(G, on))}/mo (now ${money(Math.max(0, burnMo(G)))}), reach 18 months of runway or profit by week ${on.check} — or the board cuts for you · lifts around week ${on.t0 + on.dur}`),
+  line: (G, on) => `${wk(G, on) <= 6 ? `−${fmtCust(G, Math.max(1, G.b.cust * dtBleed(G, on)))} ${unit(G)}/week cancelling to save money · ` : ''}${eff(G, { leads: 'leads', conv: 'conversion', wom: 'referrals', dealP: 'new deals', dealSize: 'deal size', churn: 'churn' })} · valuations down`,
+  goal: (G, on) => (on.checked ? `lifts around week ${on.t0 + on.dur}` : dtOk(G, on) || on.strong ? `${netBurnW(G) <= 0 ? 'profitable' : `${Math.round(runwayWeeks(G))} weeks of runway`}: the board is not asking you to cut · the worst is the first six weeks · lifts around week ${on.t0 + on.dur}` : `cut burn under ${money(dtTarget(G, on))}/mo (now ${money(Math.max(0, burnMo(G)))}), reach 18 months of runway or profit by week ${on.check} — or the board cuts for you · lifts around week ${on.t0 + on.dur}`),
 };
 
 // 4 ── talent raid ────────────────────────────────────────────
@@ -326,13 +328,15 @@ CR.raid = {
   ],
   fx: () => ({ out: 0.8 }),
   tick: (G, on) => {
+    // while they are deciding, nothing else moves them: the raid is the decision
+    for (const id of on.t) { const e = emp(G, id); if (e) e.keep = Math.max(e.keep || 0, on.dl + 1); }
     if (G.week < on.dl) return;
     const stay = [];
     const gone = [];
     for (const id of on.t) {
       const e = emp(G, id);
       if (!e) continue;
-      if (on.stance !== 'let' && chance(G, raidOdds(G, on, e))) stay.push(e);
+      if (on.stance !== 'let' && chance(G, raidOdds(G, on, e))) stay.push(e), (e.keep = G.week + 16);
       else gone.push(e);
     }
     for (const e of gone) removeEmployee(G, e);
@@ -725,6 +729,17 @@ function compute(G) {
 }
 
 // ───────────────────────── weekly ─────────────────────────
+// A rival that is bought or dies cannot keep fighting: a price war or a raid it was running ends with it.
+export function crisisRivalGone(G, name) {
+  const c = G.crx;
+  const on = c && c.on;
+  if (!on || (on.rv !== name && on.who !== name)) return '';
+  const was = inMove;
+  inMove = true;
+  const text = end(G, 'the rival is gone', true, on.k === 'pricewar' ? `🔥 The price war ends the only way that is final: ${name} is yours now, and its price list with it.` : `🔥 ${name} stops calling your people. It has other things to think about.`, 1);
+  inMove = was;
+  return text || '';
+}
 export function crisisWeekly(G) {
   if (!G.p.launched || (!G.crx && !active(G))) return;
   const c = init(G);

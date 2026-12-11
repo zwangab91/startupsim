@@ -6,6 +6,7 @@ import { ri, clamp, money } from './util.js';
 import { S, valuation, netBurnW, runwayWeeks, selfFunded, growthMo, dilute, addCash, stageName } from './core.js';
 import { ROLES, SECTORS, CO_A, CO_B } from './data.js';
 import { currentEvent, resolveEvent } from './events.js';
+import { paperVal } from './raise.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 export function career(P) {
@@ -24,7 +25,7 @@ const cpick = (c, arr) => arr[Math.floor(crand(c) * arr.length)];
 const liveSide = (P) => (P.side || []).filter((s) => !s.over);
 const active = (P) => (P.G && !P.G.over ? P.G : null);
 export const allLive = (P) => [active(P), ...liveSide(P)].filter(Boolean);
-const stake = (G) => (valuation(G) * G.cap.founder) / 100;
+const stake = (G) => (paperVal(G) * G.cap.founder) / 100;
 
 // ───────────────────────── what follows the founder ─────────────────────────
 export function stashFounder(P, G) {

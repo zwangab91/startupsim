@@ -53,6 +53,8 @@ export function endRun(G, outcome, info = {}) {
     const w = waterfall(G, price);
     payout = outcome === 'ipo' ? ((price * G.cap.founder) / 100) * 0.8 : w.founder;
     if (info.bonus) payout += info.bonus;
+    // part of the founder's proceeds promised to investors to win their vote
+    if (info.give) payout = Math.max(0, payout - info.give);
   } else if (outcome === 'fired') {
     // you keep vested stock in a company you no longer run
     const vested = clamp(G.week / 208, 0.25, 1);
