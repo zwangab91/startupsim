@@ -560,7 +560,9 @@ export function helpText(topic) {
 export function legacyView(profile) {
   const out = [];
   out.push(`LEGACY — ${profile.name} · ${profile.lp} LP to spend (${profile.lpTotal} earned lifetime) · ${profile.runs.length} compan${profile.runs.length === 1 ? 'y' : 'ies'} founded`);
+  let shelf2 = false;
   for (const [k, p] of Object.entries(PERKS)) {
+    if (p.tier === 2 && !shelf2) (shelf2 = true), out.push(`  — second shelf: for founders who have been around once —`);
     const owned = profile.perks.includes(k);
     const locked = p.needsExit && !profile.runs.some((r) => ['acquired', 'ipo', 'acquihire'].includes(r.outcome));
     out.push(`  ${owned ? '✔' : ' '} ${k.padEnd(10)} ${String(p.cost).padStart(2)} LP  ${p.n} — ${p.d}${p.now ? ' ⚡' : ''}${locked ? ' [requires an exit]' : ''}`);

@@ -349,11 +349,13 @@ export function inboxWeekly(G) {
   const it = inboxAdd(G, k, o.s ? o.s(G) : {}, 3);
   G.wk.newOpp = it.id;
 }
+// what saying yes usually buys, so an inbox item is a choice and not a lottery ticket
+const OPP_HINT = { podcast: 'brand and a few leads', column: 'brand; maybe a warm investor', designpartner: 'an early customer who tells you what to build', bulk: 'a year of cash up front', booth: 'a burst of leads', referralcand: 'a strong candidate to interview', coffee: 'a warm investor', unhappy: "a rival's customer, if you can deliver", journalist: 'brand (small risk of a misquote)', mentor: 'a skill point or two, and energy', gig: 'cash for a week of your time', feedback: 'demand revealed on roadmap items', award: 'brand, if you make the list', security: 'a shot at a big-company deal', discount: 'keep a customer, at a lower price', offsite: 'team morale', grant: 'non-dilutive cash, maybe', meetup: 'leads, brand, sales practice', angelgroup: 'warm angel investors', reference: 'better odds on open deals', hack: 'brand; maybe a hire' };
 export function inboxView(G) {
   const ib = G.inbox || [];
   if (!ib.length) return [`📥 Inbox zero. (Opportunities show up here most weeks — they expire if ignored.)`];
   const out = [`📥 INBOX — optional opportunities ('do <#>' to take one · they expire)`];
-  for (const it of ib) out.push(`  [${it.id}] ${oppTitle(G, it)} — ${costStr(it.cost || oppCost(G, OPPS[it.k] || {}, it.d))} · ${it.exp - G.week}w left`);
+  for (const it of ib) out.push(`  [${it.id}] ${oppTitle(G, it)} — ${costStr(it.cost || oppCost(G, OPPS[it.k] || {}, it.d))} · ${it.exp - G.week}w left${OPP_HINT[it.k] ? ` · usually: ${OPP_HINT[it.k]}` : ''}`);
   return out;
 }
 export function inboxLine(G) {

@@ -227,6 +227,11 @@ export const PERKS = {
   hardware: { n: 'Unlock: Hardware / Deep Tech', cost: 14, d: 'New sector. Atoms are hard.', unlock: true },
   dropout: { n: 'Unlock: College Dropout', cost: 5, d: 'New founder background. Nothing to lose.', unlock: true },
   serial: { n: 'Unlock: Serial Founder', cost: 30, d: 'New founder background. Requires a prior exit.', unlock: true, needsExit: true },
+  // second shelf: for founders who have been around once
+  playbook: { n: 'The Playbook', cost: 35, d: 'Every company starts already knowing one must-have of each customer segment.', tier: 2 },
+  magnet: { n: 'Founder Brand', cost: 45, d: 'People watch what you do next: launch day brings twice the attention, and you start with a following.', tier: 2 },
+  terms: { n: 'Clean Terms', cost: 50, d: 'Investors price your rounds 15% higher. A track record is worth money.', tier: 2 },
+  warchest: { n: 'War Chest', cost: 60, d: 'Put $500k of your own winnings into each new company on day one. Requires a prior exit.', tier: 2, needsExit: true },
 };
 
 // Multi-month product bets, offered from Seed on. Like any feature, demand is unknown until you ask customers.

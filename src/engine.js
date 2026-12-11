@@ -97,6 +97,7 @@ export function newRun(profile, o) {
   G.p.fitCap = clamp(Math.round(gauss(G, 54, 8)) + Math.round(adj / 2), 38, 72);
   G.p.fit = clamp(ri(G, 12, 26) + (b.fitBonus || 0) + f.skills.product + adj, 5, G.p.fitCap - 8);
   initMarket(G);
+  if (G.perks.includes('playbook')) for (const sg of G.mk.segs) (sg.kw[0] = true), ensureIdea(G, sg.wants[0], sg);
   initDeals(G);
   if (G.perks.includes('headstart')) G.p.built = Math.round(G.p.need * 0.5);
   for (let i = 0; i < 5; i++) addIdea(G);
@@ -109,6 +110,8 @@ export function newRun(profile, o) {
     for (const i of G.inv) if (!i.warm && types.includes(i.type) && c < n) (i.warm = true), c++;
   };
   if (G.perks.includes('rolodex')) warm(3, ['angel', 'seed']);
+  if (G.perks.includes('magnet')) G.co.brand += 25;
+  if (G.perks.includes('warchest') && profile.runs.some((r) => ['acquired', 'ipo', 'acquihire'].includes(r.outcome))) G.co.cash += 500000;
   if (o.bg === 'insider') warm(2, ['angel']);
   if (o.bg === 'serial') warm(4, ['angel', 'seed', 'vc']);
   if (b.warmLeads) G.b.leads = b.warmLeads * s.scale;
@@ -420,7 +423,7 @@ function doLaunch(G) {
     G.flags.shipSince = 0;
   }
   G.flags.lastLaunch = G.week;
-  addLeads(G, size);
+  addLeads(G, size * (G.perks.includes('magnet') ? 2 : 1));
   brand(G, 20 * luck);
   const lc = launchCopy(G, luck, re) || {};
   const rank = lc.rank || (luck > 1.7 ? '#1 Product of the Day' : luck > 1.2 ? '#3 Product of the Day' : luck > 0.8 ? 'a respectable #9' : 'page two. Crickets');
@@ -1202,10 +1205,12 @@ function runCmd0(P, line, world) {
     case 'work': {
       if (!G.p.launched) return say(G, `Nothing to sell yet — deals show up after launch.`);
       // no number: the deal closest to closing, then the one closest to its deadline
-      const d = findDeal(G, args[0]) || (args[0] == null ? G.dl.list.slice().sort((a, b) => b.stage - a.stage || a.due - b.due)[0] : null);
-      if (!d) return say(G, G.dl.list.length ? `work <#> — which deal? ('deals' lists them)` : `No open deals right now. 'sell' and inbound interest bring them in.`);
+      const named = findDeal(G, args[0]);
+      const d = named || G.dl.list.slice().sort((a, b) => b.stage - a.stage || a.due - b.due)[0];
+      if (!d) return say(G, `No open deals right now. 'sell' and inbound interest bring them in.`);
       if (!needFocus(G, 1, cmd)) return;
-      if (args[0] == null && G.dl.list.length > 1) say(G, `(most urgent deal: [${d.id}] ${d.n})`);
+      if (!named && args[0] != null) say(G, `(deal ${args[0]} is closed or gone — working the most urgent one instead: [${d.id}] ${d.n})`);
+      else if (!named && G.dl.list.length > 1) say(G, `(most urgent deal: [${d.id}] ${d.n})`);
       spend(G, 'work');
       workDeal(G, d, null, eff(G)).forEach((l) => say(G, (l.startsWith('✍') ? '' : '🤝 ') + l));
       return dealIdeas(G);

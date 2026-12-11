@@ -55,7 +55,7 @@ export function fairPost(G, type, amount) {
   const hype = s.hype + G.m.hype;
   const built = clamp(G.p.built / G.p.need, 0, 1);
   const tr = R.mrrT ? clamp(Math.pow((tractionMrr(G) + R.mrrT * 0.1) / R.mrrT, 0.45), 0.5, 2.6) : clamp(0.65 + built * 0.3 + G.b.lois * 0.03 + G.f.rep / 100, 0.6, 1.7);
-  const norm = R.post * tr * climF(G) * (0.75 + 0.25 * hype) * (G.flags.planBoost && G.flags.planBoost.until > G.week && R.stage >= 3 ? G.flags.planBoost.x : 1);
+  const norm = R.post * tr * climF(G) * (0.75 + 0.25 * hype) * (G.flags.planBoost && G.flags.planBoost.until > G.week && R.stage >= 3 ? G.flags.planBoost.x : 1) * (G.perks.includes('terms') ? 1.15 : 1);
   const v = Math.sqrt(norm * Math.max(valuation(G) + amount, norm * 0.4));
   return Math.max(v, amount * 2.5);
 }
