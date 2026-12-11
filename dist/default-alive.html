@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Default Alive: one self-contained file (build c9e6d121a3). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build 20e5cc3e42). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -519,7 +519,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build c9e6d121a3: 19 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build 20e5cc3e42: 19 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -978,6 +978,7 @@ function later(G, weeks, k, d = {}) {
 }
 function queueEvent(G, id, d = {}) {
   G.evq.push({ id, d });
+  if (G.flags) G.flags.lastCard = G.week;
 }
 
 // Dated things the founder is waiting on. Shown as “coming up”, so there is always a next thing in sight.
@@ -3158,8 +3159,10 @@ function rollEvents(G) {
   }
   if (G.evq.length) return;
   if (G.week < 3) return;
-  const sinceLast = G.week - (G.flags.lastEvent || 0);
-  const p = sinceLast >= 4 ? 0.85 : sinceLast >= 2 ? 0.45 : 0.2;
+  // any decision on the desk counts — story chains, staff proposals, plans — so a busy company is not buried in cards;
+  // once those systems are running (after the first half year) the random deck itself slows down
+  const sinceLast = G.week - Math.max(G.flags.lastEvent || 0, G.flags.lastCard || 0);
+  const p = G.week > 26 ? (sinceLast >= 5 ? 0.7 : sinceLast >= 3 ? 0.35 : sinceLast >= 2 ? 0.12 : 0.04) : sinceLast >= 4 ? 0.85 : sinceLast >= 2 ? 0.45 : 0.2;
   if (!chance(G, p)) return;
   const at = G.evAt || (G.evAt = {});
   let pool = Object.values(EVENTS).filter((e) => e.w > 0 && eligible(G, e));
@@ -7888,7 +7891,8 @@ function lifeEnd(G, d, told) {
 
 // ───────────────────────── 9. The Old Team (second company onward) ─────────────────────────
 ARCS.oldteam = {
-  ok: (G) => (G.nth || 1) >= 2,
+  // (not while the last company is alive under a CEO: those people still have jobs there)
+  ok: (G) => (G.nth || 1) >= 2 && !(G.prev && G.prev.outcome === 'handed'),
   mk: (G) => {
     const r = liveRival(G);
     return { prev: prevCo(G), a: nm(G), b: nm(G), ea: -1, eb: -1, h: pick(G, ['both', 'one', 'none']), p2: pick(G, ['match', 'remind', 'let', 'bless', 'brief']), stay: chance(G, 0.5), succ: nm(G), rv: r ? r.name : null, sold: !!(G.prev && ['acquired', 'acquihire', 'ipo'].includes(G.prev.outcome)) };
@@ -8283,6 +8287,7 @@ function carryFounder(P, G, fresh) {
 // a company ended: the money is yours, and so is whatever you learned
 function careerOnEnd(P, G) {
   const c = career(P);
+  if (G.st && G.st.divs) (c.divs = (c.divs || 0) + G.st.divs), (G.st.divs = 0);
   const pay = Math.max(0, (G.over && G.over.payout) || 0);
   c.wealth += pay;
   if (!G.auto) stashFounder(P, G);
@@ -8382,6 +8387,7 @@ function switchIn(P, G) {
   G.auto = null;
   G.exCeo = a.ceo;
   if (a.esc) G.evq.unshift(a.esc.q);
+  if (G.st && G.st.divs) (c.divs = (c.divs || 0) + G.st.divs), (G.st.divs = 0);
   P.G = G;
   return [`🏛 You take the chair back at ${G.co.name}. ${a.ceo} ran it for ${Math.max(1, c.week - a.at)} weeks: MRR ${money(a.mrr0)} → ${money(G.b.mrr)}. ${a.ceo.split(' ')[0]} stays on the team.`];
 }
@@ -8575,6 +8581,7 @@ const AMB = [
   { k: 'atonce', n: 'Companies alive under you at once', tiers: [2, 3, 4], lp: [5, 8, 12], v: (P) => allLive(P).length },
   { k: 'mrr', n: 'Combined monthly revenue of your companies', $: 1, tiers: [1e5, 1e6, 1e7], lp: [3, 8, 15], v: (P) => allLive(P).reduce((a, g) => a + g.b.mrr, 0) },
   { k: 'jobs', n: 'People you employ', tiers: [25, 100, 500], lp: [2, 5, 10], v: (P) => allLive(P).reduce((a, g) => a + g.team.length, 0) },
+  { k: 'divs', n: 'Dividends paid to you by companies you no longer run', $: 1, tiers: [1e5, 1e6, 1e7], lp: [3, 6, 12], v: (P) => (P.side || []).reduce((a, g) => a + ((g.st && g.st.divs) || 0), 0) + (career(P).divs || 0) },
   { k: 'handsoff', n: 'Monthly revenue of companies someone else runs for you', $: 1, tiers: [5e4, 5e5, 5e6], lp: [4, 8, 15], v: (P) => liveSide(P).reduce((a, g) => a + g.b.mrr, 0) },
   { k: 'exits', n: 'Companies sold or taken public', tiers: [1, 2, 4], lp: [2, 4, 8], v: (P) => (P.profile.runs || []).filter((r) => ['acquired', 'ipo'].includes(r.outcome)).length },
   { k: 'angel', n: 'Cash returned by startups you backed', $: 1, tiers: [1e6, 1e7, 1e8], lp: [4, 8, 15], v: (P) => career(P).angel.back },
@@ -8747,10 +8754,14 @@ function newRun(profile, o) {
   }
   if (G.perks.includes('believer')) later(G, 1, 'believer', {});
   // a founder's next company starts differently
-  const prior = profile.runs.length;
+  // (a company handed to a CEO counts: you have done this before, and it is still out there)
+  const handed = (o.side || []).filter((x) => !x.over);
+  const prior = profile.runs.length + handed.length;
   if (prior) {
     G.nth = prior + 1;
-    G.prev = { co: profile.runs[prior - 1].co, outcome: profile.runs[prior - 1].outcome, peakMrr: profile.runs[prior - 1].peakMrr || 0 };
+    const lr = profile.runs[profile.runs.length - 1];
+    const lh = handed[handed.length - 1];
+    G.prev = lh ? { co: lh.co.name, outcome: 'handed', peakMrr: lh.b.mrr } : { co: lr.co, outcome: lr.outcome, peakMrr: lr.peakMrr || 0 };
     G.p.need = Math.round((s.mvp * 0.75) / 5) * 5; // you know which corners matter
     if (G.perks.includes('headstart')) G.p.built = Math.round(G.p.need * 0.5);
     const bank = Math.max(0, ...profile.runs.map((r) => r.netWorth || 0));
@@ -8759,6 +8770,7 @@ function newRun(profile, o) {
       f.savings += G.flags.selfFund;
     }
     if (profile.ghost && profile.ghost.mrr && profile.ghost.mrr.length > 8) G.ghost = profile.ghost;
+    else if (lh && lh.h && lh.h.mrr && lh.h.mrr.length > 8) G.ghost = { co: lh.co.name, peak: Math.max(...lh.h.mrr), mrr: lh.h.mrr.slice(0, 320).map((x) => Math.round(x)) };
     fireEvent(G, 'thesis');
   }
   mechInit(G);
@@ -10513,6 +10525,17 @@ function sideWeeks(P, world) {
       continue;
     }
     lines.push(sideLine(g, m0));
+    // a profitable company you no longer run pays its owners every quarter
+    if (g.week % 13 === 0 && netBurnW(g) < 0 && g.co.cash > costs(g).total * 26) {
+      const pool = Math.min(-netBurnW(g) * 13 * 0.4, g.co.cash * 0.15);
+      const mine2 = Math.round((pool * g.cap.founder) / 100);
+      if (mine2 >= 1000) {
+        addCash(g, -pool);
+        c.wealth += mine2;
+        g.st.divs = (g.st.divs || 0) + mine2;
+        lines.push(`💵 ${g.co.name} pays its shareholders a quarterly dividend: ${money(mine2)} to you, in your own account (${money(c.wealth)} outside your companies now — 'fund' and 'angel' spend it).`);
+      }
+    }
   }
   P.G = mine;
   lines.push(...angelWeekly(P));
@@ -10634,7 +10657,7 @@ function exec(P, input, world) {
       pf.pb = pf.pb || {};
       for (const [k, w] of Object.entries(pf.pbLive || {})) pf.pb[k] = pf.pb[k] == null ? w : Math.min(pf.pb[k], w);
       pf.pbLive = {};
-      P.G = newRun(P.profile, { sector: sec.toLowerCase(), bg: bg.toLowerCase(), cof: mode.toLowerCase() === 'cofounder', name, seed });
+      P.G = newRun(P.profile, { sector: sec.toLowerCase(), bg: bg.toLowerCase(), cof: mode.toLowerCase() === 'cofounder', name, seed, side: P.side || [] });
       P.G.seenMiles = pf.milesSeen.slice();
       P.G.pb = { ...pf.pb };
       const G2 = P.G;

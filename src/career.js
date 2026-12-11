@@ -59,6 +59,7 @@ export function carryFounder(P, G, fresh) {
 // a company ended: the money is yours, and so is whatever you learned
 export function careerOnEnd(P, G) {
   const c = career(P);
+  if (G.st && G.st.divs) (c.divs = (c.divs || 0) + G.st.divs), (G.st.divs = 0);
   const pay = Math.max(0, (G.over && G.over.payout) || 0);
   c.wealth += pay;
   if (!G.auto) stashFounder(P, G);
@@ -158,6 +159,7 @@ export function switchIn(P, G) {
   G.auto = null;
   G.exCeo = a.ceo;
   if (a.esc) G.evq.unshift(a.esc.q);
+  if (G.st && G.st.divs) (c.divs = (c.divs || 0) + G.st.divs), (G.st.divs = 0);
   P.G = G;
   return [`🏛 You take the chair back at ${G.co.name}. ${a.ceo} ran it for ${Math.max(1, c.week - a.at)} weeks: MRR ${money(a.mrr0)} → ${money(G.b.mrr)}. ${a.ceo.split(' ')[0]} stays on the team.`];
 }
@@ -351,6 +353,7 @@ const AMB = [
   { k: 'atonce', n: 'Companies alive under you at once', tiers: [2, 3, 4], lp: [5, 8, 12], v: (P) => allLive(P).length },
   { k: 'mrr', n: 'Combined monthly revenue of your companies', $: 1, tiers: [1e5, 1e6, 1e7], lp: [3, 8, 15], v: (P) => allLive(P).reduce((a, g) => a + g.b.mrr, 0) },
   { k: 'jobs', n: 'People you employ', tiers: [25, 100, 500], lp: [2, 5, 10], v: (P) => allLive(P).reduce((a, g) => a + g.team.length, 0) },
+  { k: 'divs', n: 'Dividends paid to you by companies you no longer run', $: 1, tiers: [1e5, 1e6, 1e7], lp: [3, 6, 12], v: (P) => (P.side || []).reduce((a, g) => a + ((g.st && g.st.divs) || 0), 0) + (career(P).divs || 0) },
   { k: 'handsoff', n: 'Monthly revenue of companies someone else runs for you', $: 1, tiers: [5e4, 5e5, 5e6], lp: [4, 8, 15], v: (P) => liveSide(P).reduce((a, g) => a + g.b.mrr, 0) },
   { k: 'exits', n: 'Companies sold or taken public', tiers: [1, 2, 4], lp: [2, 4, 8], v: (P) => (P.profile.runs || []).filter((r) => ['acquired', 'ipo'].includes(r.outcome)).length },
   { k: 'angel', n: 'Cash returned by startups you backed', $: 1, tiers: [1e6, 1e7, 1e8], lp: [4, 8, 15], v: (P) => career(P).angel.back },

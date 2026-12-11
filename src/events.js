@@ -731,8 +731,10 @@ export function rollEvents(G) {
   }
   if (G.evq.length) return;
   if (G.week < 3) return;
-  const sinceLast = G.week - (G.flags.lastEvent || 0);
-  const p = sinceLast >= 4 ? 0.85 : sinceLast >= 2 ? 0.45 : 0.2;
+  // any decision on the desk counts — story chains, staff proposals, plans — so a busy company is not buried in cards;
+  // once those systems are running (after the first half year) the random deck itself slows down
+  const sinceLast = G.week - Math.max(G.flags.lastEvent || 0, G.flags.lastCard || 0);
+  const p = G.week > 26 ? (sinceLast >= 5 ? 0.7 : sinceLast >= 3 ? 0.35 : sinceLast >= 2 ? 0.12 : 0.04) : sinceLast >= 4 ? 0.85 : sinceLast >= 2 ? 0.45 : 0.2;
   if (!chance(G, p)) return;
   const at = G.evAt || (G.evAt = {});
   let pool = Object.values(EVENTS).filter((e) => e.w > 0 && eligible(G, e));

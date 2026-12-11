@@ -13,6 +13,7 @@ export function later(G, weeks, k, d = {}) {
 }
 export function queueEvent(G, id, d = {}) {
   G.evq.push({ id, d });
+  if (G.flags) G.flags.lastCard = G.week;
 }
 
 // Dated things the founder is waiting on. Shown as “coming up”, so there is always a next thing in sight.

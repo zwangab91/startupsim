@@ -130,10 +130,14 @@ export function newRun(profile, o) {
   }
   if (G.perks.includes('believer')) later(G, 1, 'believer', {});
   // a founder's next company starts differently
-  const prior = profile.runs.length;
+  // (a company handed to a CEO counts: you have done this before, and it is still out there)
+  const handed = (o.side || []).filter((x) => !x.over);
+  const prior = profile.runs.length + handed.length;
   if (prior) {
     G.nth = prior + 1;
-    G.prev = { co: profile.runs[prior - 1].co, outcome: profile.runs[prior - 1].outcome, peakMrr: profile.runs[prior - 1].peakMrr || 0 };
+    const lr = profile.runs[profile.runs.length - 1];
+    const lh = handed[handed.length - 1];
+    G.prev = lh ? { co: lh.co.name, outcome: 'handed', peakMrr: lh.b.mrr } : { co: lr.co, outcome: lr.outcome, peakMrr: lr.peakMrr || 0 };
     G.p.need = Math.round((s.mvp * 0.75) / 5) * 5; // you know which corners matter
     if (G.perks.includes('headstart')) G.p.built = Math.round(G.p.need * 0.5);
     const bank = Math.max(0, ...profile.runs.map((r) => r.netWorth || 0));
@@ -142,6 +146,7 @@ export function newRun(profile, o) {
       f.savings += G.flags.selfFund;
     }
     if (profile.ghost && profile.ghost.mrr && profile.ghost.mrr.length > 8) G.ghost = profile.ghost;
+    else if (lh && lh.h && lh.h.mrr && lh.h.mrr.length > 8) G.ghost = { co: lh.co.name, peak: Math.max(...lh.h.mrr), mrr: lh.h.mrr.slice(0, 320).map((x) => Math.round(x)) };
     fireEvent(G, 'thesis');
   }
   mechInit(G);
@@ -1896,6 +1901,17 @@ function sideWeeks(P, world) {
       continue;
     }
     lines.push(sideLine(g, m0));
+    // a profitable company you no longer run pays its owners every quarter
+    if (g.week % 13 === 0 && netBurnW(g) < 0 && g.co.cash > costs(g).total * 26) {
+      const pool = Math.min(-netBurnW(g) * 13 * 0.4, g.co.cash * 0.15);
+      const mine2 = Math.round((pool * g.cap.founder) / 100);
+      if (mine2 >= 1000) {
+        addCash(g, -pool);
+        c.wealth += mine2;
+        g.st.divs = (g.st.divs || 0) + mine2;
+        lines.push(`💵 ${g.co.name} pays its shareholders a quarterly dividend: ${money(mine2)} to you, in your own account (${money(c.wealth)} outside your companies now — 'fund' and 'angel' spend it).`);
+      }
+    }
   }
   P.G = mine;
   lines.push(...angelWeekly(P));
@@ -2017,7 +2033,7 @@ export function exec(P, input, world) {
       pf.pb = pf.pb || {};
       for (const [k, w] of Object.entries(pf.pbLive || {})) pf.pb[k] = pf.pb[k] == null ? w : Math.min(pf.pb[k], w);
       pf.pbLive = {};
-      P.G = newRun(P.profile, { sector: sec.toLowerCase(), bg: bg.toLowerCase(), cof: mode.toLowerCase() === 'cofounder', name, seed });
+      P.G = newRun(P.profile, { sector: sec.toLowerCase(), bg: bg.toLowerCase(), cof: mode.toLowerCase() === 'cofounder', name, seed, side: P.side || [] });
       P.G.seenMiles = pf.milesSeen.slice();
       P.G.pb = { ...pf.pb };
       const G2 = P.G;

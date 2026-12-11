@@ -763,7 +763,8 @@ function lifeEnd(G, d, told) {
 
 // ───────────────────────── 9. The Old Team (second company onward) ─────────────────────────
 ARCS.oldteam = {
-  ok: (G) => (G.nth || 1) >= 2,
+  // (not while the last company is alive under a CEO: those people still have jobs there)
+  ok: (G) => (G.nth || 1) >= 2 && !(G.prev && G.prev.outcome === 'handed'),
   mk: (G) => {
     const r = liveRival(G);
     return { prev: prevCo(G), a: nm(G), b: nm(G), ea: -1, eb: -1, h: pick(G, ['both', 'one', 'none']), p2: pick(G, ['match', 'remind', 'let', 'bless', 'brief']), stay: chance(G, 0.5), succ: nm(G), rv: r ? r.name : null, sold: !!(G.prev && ['acquired', 'acquihire', 'ipo'].includes(G.prev.outcome)) };
