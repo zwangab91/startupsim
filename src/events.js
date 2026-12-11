@@ -108,7 +108,8 @@ ev('advisor', {
 // ───────────────────────── product & customers ─────────────────────────
 ev('outage', {
   w: 3, cd: 18,
-  when: (G) => G.p.launched && G.b.cust > 5 && chance(G, G.p.debt / 90),
+  // the one-card version belongs to the first months; later the storyteller runs outages as a crisis (src/crisis.js)
+  when: (G) => G.week < 30 && G.p.launched && G.b.cust > 5 && chance(G, G.p.debt / 90),
   title: 'Production Is Down',
   text: (G) => `3:12 AM. Your phone is a strobe light. The database fell over and every ${S(G).unit === 'users' ? 'user' : 'customer'} is staring at an error page. ${G.team.some((e) => e.role === 'eng') ? first(bestEng(G).name) + ' is already online: “It\'s the thing we said we\'d fix later.”' : 'You are the entire on-call rotation.'}\nTech debt: ${Math.round(G.p.debt)}%.`,
   choices: [
@@ -155,7 +156,7 @@ ev('badreview', {
 });
 ev('pricewar', {
   w: 2, cd: 40,
-  when: (G) => G.p.launched && G.b.cust > 15 && G.rivals.some((r) => r.alive && r.str > 35),
+  when: (G) => G.week < 30 && G.p.launched && G.b.cust > 15 && G.rivals.some((r) => r.alive && r.str > 35),
   setup: (G) => ({ r: liveRival(G).name }),
   title: 'Price War',
   text: (G, d) => `${d.r} just cut prices 40% and bought billboards that say “Why pay more?” with an arrow pointing, effectively, at you. Two customers have already forwarded you the ad.`,
@@ -275,7 +276,7 @@ ev('pivotSignal', {
 // ───────────────────────── team ─────────────────────────
 ev('poach', {
   w: 3, cd: 22,
-  when: (G) => G.team.some((e) => e.role === 'eng' && e.skill >= 6),
+  when: (G) => G.week < 34 && G.team.some((e) => e.role === 'eng' && e.skill >= 6),
   setup: (G) => ({ id: bestEng(G).id, co: bigco(G) }),
   title: 'The Counter-Offer',
   text: (G, d) => { const e = emp(G, d.id); return e ? `${e.name} asks for a quick chat and closes the door. “${d.co} offered me ${money(e.salary * 1.7 + 60000)}. I don't want to leave, but... I have to think about it.”\nThey're your best engineer. Current pay: ${money(e.salary)} + ${e.equity.toFixed(2)}%.` : 'Your engineer already left.'; },
@@ -793,7 +794,8 @@ ev('megarival', {
 });
 ev('reorg', {
   w: 2, cd: 70,
-  when: (G) => G.team.length >= 15,
+  // past twenty people the scaling wall takes over ('reorg' as a command)
+  when: (G) => G.team.length >= 12 && G.team.length < 20,
   title: 'Growing Pains',
   text: (G) => `Three different people asked this week who their manager is. Two teams built the same thing. The all-hands ran 40 minutes over and decided nothing. ${G.team.length} people is not a bigger startup — it is a different company.`,
   choices: [
@@ -839,7 +841,7 @@ ev('execquit', {
 });
 ev('austerity', {
   w: 3, cd: 50,
-  when: (G) => G.clim.v < -0.35 && G.team.length >= 8 && runwayWeeks(G) < 48 && G.st.raised,
+  when: (G) => G.clim.v < -0.35 && G.team.length >= 8 && runwayWeeks(G) < 48 && G.st.raised && !(G.crx && G.crx.on && G.crx.on.k === 'downturn'),
   title: 'The Spreadsheet',
   text: (G) => `The funding market is frozen and your runway is ${Math.round(runwayWeeks(G) / 4.33)} months. Your ${hasExec(G, 'cfo') ? 'CFO' : 'spreadsheet'} shows three scenarios. In two of them, you are writing a very different email in the spring.`,
   choices: [

@@ -595,7 +595,8 @@ function applyBuild(G, pts) {
     return;
   }
   if (p.cur === 'refactor') {
-    debt(G, -pts / 4.5);
+    // a bigger team has a bigger codebase to clean: the weekly pay-down grows with the square root of the effort, not with headcount
+    debt(G, -Math.min(pts / 4.5, 3 + 0.5 * Math.sqrt(pts)));
     if (p.debt <= 1) {
       story(G, 'The codebase is clean. Refactor complete.');
       p.cur = p.queue.shift() ?? null;
@@ -603,7 +604,7 @@ function applyBuild(G, pts) {
     return;
   }
   if (p.cur === 'polish') {
-    qual(G, pts / 7);
+    qual(G, Math.min(pts / 7, 2 + 0.35 * Math.sqrt(pts)));
     if (p.quality >= 96) {
       story(G, 'The product is polished to a mirror shine.');
       p.cur = p.queue.shift() ?? null;

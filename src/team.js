@@ -165,6 +165,12 @@ export function addEmployee(G, c, salary, eq) {
 }
 
 export function offer(G, c, salary, eq) {
+  // one chair per executive role
+  if (ROLES[c.role].exec && G.team.some((e) => e.role === c.role)) {
+    const cur = G.team.find((e) => e.role === c.role);
+    say(G, `You already have a ${ROLES[c.role].name} (${cur.name}). Two people cannot hold one chair — 'fire ${cur.id}' first if ${c.name} is the one you want.`);
+    return false;
+  }
   const mkt = marketSalary(G, c.role, c.skill);
   if (salary == null || isNaN(salary)) salary = c.ask;
   if (eq == null || isNaN(eq)) eq = c.askEq;
