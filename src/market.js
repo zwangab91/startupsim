@@ -114,6 +114,7 @@ export function setTarget(G, arg, add) {
     G.co.brand *= 0.9;
   }
   marketWeekly(G);
+  if (!G.b.cust && seg.read != null) G.p.fitRead = seg.read;
   say(G, `🎯 ${G.co.name} is now for ${seg.n}. Website, pitch and roadmap all point at them.${had || G.b.cust > 0 ? ' (Some old leads no longer fit; your customer mix will shift over the next ~2 months.)' : ''}`);
   if (seg.read != null) say(G, `   What you know: PMF read ${segRead(seg)} · ${seg.kc ? 'reach via ' + CHAN[seg.chan] : 'best channel unknown'} · ${seg.kp ? 'pays ~' + seg.wtp + '× list' : 'willingness to pay unknown'}.`);
 }

@@ -150,8 +150,8 @@ function doCode(G) {
   xp(G, 'tech', 1);
   say(G, `⌨  ${lev > 1.3 ? 'You unblock the team\'s hardest problem' : 'You put your head down and code'}. +${pts.toFixed(0)} build pts${crit ? ' — flow state, double output!' : ''}`);
 }
-function readFit(G) {
-  const sd = G.perks.includes('scars') ? 4 : 7;
+function readFit(G, sd0) {
+  const sd = sd0 || (G.perks.includes('scars') ? 4 : 7);
   const r = clamp(G.p.fit + G.mk.bonus + gauss(G, 0, sd), 0, 100);
   const a = Math.max(0.3, 1 / (G.p.reads + 1));
   G.p.fitRead = G.p.fitRead == null ? r : G.p.fitRead * (1 - a) + r * a;
@@ -637,6 +637,8 @@ function endWeek(G, world) {
   applyBuild(G, pts * mult);
   qual(G, desOut * 0.04 - G.p.debt / 220 + (G.p.mode === 'craft' ? 0.15 : 0));
   marketWeekly(G);
+  // real customers are a weekly survey: the more of them, the sharper the PMF read
+  if (G.p.launched && G.b.cust >= 1) readFit(G, clamp(12 / Math.sqrt(G.b.cust / 4), 1.5, 9));
   if (G.p.launched) fitChange(G, -0.06 - G.rivals.filter((r) => r.alive).length * 0.015);
   if ((G.flags.accel || 0) > G.week) {
     G.p.insight += 0.5;
@@ -1170,11 +1172,11 @@ function runCmd(P, line, world) {
     case 'price': {
       if (!G.p.launched) return say(G, `Nothing to price yet.`);
       const v = parseNum(args[0]);
-      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target).`);
+      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). Raising the price on existing customers always costs you a few of them — more if they don't love the product yet.`);
       const old = G.b.price;
       const ref = refPrice(G);
       if (v > old * 1.03 && G.b.cust > 0) {
-        const lossP = clamp(((v / old - 1) * 0.4 * Math.pow(Math.max(1, v / ref), 1.5)) / Math.max(0.5, fitF(G)), 0, 0.8);
+        const lossP = clamp(((v / old - 1) * 0.12 * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8);
         const lost = losePct(G, lossP);
         say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase.' : 'Nobody blinks.'}`);
       } else say(G, `💲 Price ${money(old)} → ${money(v)}.`);
