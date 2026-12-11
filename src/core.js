@@ -15,6 +15,15 @@ export function queueEvent(G, id, d = {}) {
   G.evq.push({ id, d });
 }
 
+// Dated things the founder is waiting on. Shown as “coming up”, so there is always a next thing in sight.
+export function agendaAdd(G, at, text, key = null) {
+  G.agenda = (G.agenda || []).filter((a) => !key || a.key !== key);
+  G.agenda.push({ at, text, key });
+}
+export function agendaDrop(G, key) {
+  G.agenda = (G.agenda || []).filter((a) => a.key !== key);
+}
+
 // ---- founder -------------------------------------------------------------
 export function energy(G, d) {
   const f = G.f;

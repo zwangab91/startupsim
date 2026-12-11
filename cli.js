@@ -438,7 +438,7 @@ if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
     const isGo = (c) => /^(go|resume|continue)$/i.test(c);
     // 'go' runs whatever a decision interrupted last time
     const pend = P.meta.pend || [];
-    if (!parts.every((c) => isGo(c) || /^(choose|c|ch)\b/i.test(c))) P.meta.pend = null;
+    if (!parts.every((c) => isGo(c) || /^(choose|c|ch)\b/i.test(c) || /^(status|s|st|why|deals|team|finance|roadmap|segments|inbox|rank|feed|help|actions)$/i.test(c))) P.meta.pend = null;
     for (const c0 of parts) {
       for (const c of isGo(c0) ? (pend.length ? pend : ['status']) : [c0]) {
         const m = /^(end|e|next|n)\s+x(\d+)$/i.exec(c);
@@ -448,6 +448,8 @@ if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
       if (isGo(c0)) P.meta.pend = null;
     }
     if (!cmds.length) cmds.push('status');
+    // a lone 'choose' picks up the rest of the line the decision interrupted
+    const autoGo = parts.length === 1 && /^(choose|c|ch)\b/i.test(parts[0]) && pend.length > 0;
     let ends = 0;
     for (let i = 0; i < cmds.length; i++) {
       const c = cmds[i];
@@ -478,12 +480,23 @@ if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
       const firsts = worldFirsts();
       if (firsts.length) emit(firsts.join('\n'));
       const halted = P.halt;
+      if (autoGo && i === 0 && !halted && P.G && !P.G.over) {
+        if (P.G.evq && P.G.evq.length) emit(`(still paused: ${pend.join(', ')} — one more decision first)`);
+        else {
+          const cut = pend.findIndex((x) => isEnd(x));
+          const now = cut < 0 ? pend : pend.slice(0, cut);
+          const rest = cut < 0 ? [] : pend.slice(cut);
+          cmds.push(...now);
+          P.meta.pend = rest.length ? rest : null;
+          if (now.length || rest.length) emit(`(▶ ${now.length ? 'picking up where the decision interrupted: ' + now.join(', ') : 'the decision is made'}${rest.length ? ` · still waiting: ${rest.join(', ')} — 'go' runs ${rest.length > 1 ? 'them' : 'it'}` : ''})`);
+        }
+      }
       save();
       if (halted) {
         if (i < cmds.length - 1) {
           const dec = P.G && P.G.evq && P.G.evq.length;
           if (dec) P.meta.pend = cmds.slice(i + 1);
-          emit(dec ? `(⏸ paused before: ${cmds.slice(i + 1).join(', ')} — a decision came up. 'choose <n>', then 'go' runs the rest: e.g. 'choose 1, go')` : `(not run: ${cmds.slice(i + 1).join(', ')} — see above)`);
+          emit(dec ? `(⏸ paused before: ${cmds.slice(i + 1).join(', ')} — a decision came up. 'choose <n>' answers it and then runs the rest.)` : `(not run: ${cmds.slice(i + 1).join(', ')} — see above)`);
           if (dec) save();
         }
         break;

@@ -1175,9 +1175,11 @@ function runCmd0(P, line, world) {
       return dealsView(G).forEach((l) => say(G, l));
     case 'work': {
       if (!G.p.launched) return say(G, `Nothing to sell yet — deals show up after launch.`);
-      const d = findDeal(G, args[0]);
+      // no number: the deal closest to closing, then the one closest to its deadline
+      const d = findDeal(G, args[0]) || (args[0] == null ? G.dl.list.slice().sort((a, b) => b.stage - a.stage || a.due - b.due)[0] : null);
       if (!d) return say(G, G.dl.list.length ? `work <#> — which deal? ('deals' lists them)` : `No open deals right now. 'sell' and inbound interest bring them in.`);
       if (!needFocus(G, 1, cmd)) return;
+      if (args[0] == null && G.dl.list.length > 1) say(G, `(most urgent deal: [${d.id}] ${d.n})`);
       spend(G, 'work');
       workDeal(G, d, null, eff(G)).forEach((l) => say(G, (l.startsWith('✍') ? '' : '🤝 ') + l));
       return dealIdeas(G);
@@ -1428,7 +1430,8 @@ function runCmd0(P, line, world) {
       if (G.p.built < G.p.need) return say(G, `Finish the MVP first — everything goes into that automatically. ('roadmap' shows ideas for later.)`);
       if (!args.length) return roadmapView(G).forEach((l) => say(G, l));
       const picks = [];
-      for (const a of args) {
+      const only = (args[0] || '').toLowerCase() === 'only';
+      for (const a of only ? args.slice(1) : args) {
         const k = a.toLowerCase().replace('#', '');
         if (k === 'refactor' || k === 'polish') picks.push(k);
         else {
@@ -1438,13 +1441,13 @@ function runCmd0(P, line, world) {
         }
       }
       if (!picks.length) return roadmapView(G).forEach((l) => say(G, l));
-      const was = typeof G.p.cur === 'number' ? G.p.backlog.find((x) => x.id === G.p.cur) : null;
-      const dropped = [was, ...G.p.queue.map((q) => G.p.backlog.find((x) => x.id === q))].filter((x) => x && !picks.includes(x.id));
-      if (dropped.length) say(G, `(This replaces the old plan — ${dropped.map((x) => `“${x.n}”${x.done > 0 ? ` paused at ${Math.round((x.done / x.cost) * 100)}%` : ''}`).join(', ')} ${dropped.length > 1 ? 'are' : 'is'} off the schedule; progress is kept. List everything you want, in order: 'build <#> <#> …')`);
-      G.p.cur = picks[0];
-      G.p.queue = picks.slice(1);
+      // what you name goes first; whatever was already planned follows it ('build only …' replaces the plan)
+      const rest = only ? [] : [G.p.cur, ...G.p.queue].filter((x) => x != null && !picks.includes(x) && (typeof x !== 'number' || G.p.backlog.some((f) => f.id === x)));
+      const plan = [...picks, ...rest].slice(0, 8);
+      G.p.cur = plan[0];
+      G.p.queue = plan.slice(1);
       const nm = (x) => (typeof x === 'number' ? '“' + G.p.backlog.find((f) => f.id === x).n + '”' : x);
-      return say(G, `🛠  Engineering is now on ${nm(picks[0])}${picks.length > 1 ? ', then ' + picks.slice(1).map(nm).join(', ') : ''}.`);
+      return say(G, `🛠  Engineering is now on ${nm(plan[0])}${plan.length > 1 ? ', then ' + plan.slice(1).map(nm).join(', ') : ''}.${rest.length ? ` ('build only <#> …' clears the rest of the plan.)` : ''}`);
     }
     case 'mode': {
       const m = (args[0] || '').toLowerCase();
