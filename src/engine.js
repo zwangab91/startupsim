@@ -655,7 +655,7 @@ function endWeek(G, world) {
       story(G, `⚔ ${h2h.map((o) => `${o.co} (${o.player})`).join(' and ')} ${h2h.length > 1 ? 'are' : 'is'} also selling to ${primary(G).n}. Deals are getting competitive.`);
     }
     const conv = baseConv(G) * Math.max(0.8, 1 - 0.07 * h2h.length);
-    const wom = G.b.cust * (s.viral + G.m.viral) * ff * qf * sat * chanMult(G, 'viral');
+    const wom = G.b.cust * (s.viral + G.m.viral) * Math.pow(ff, 1.5) * qf * sat * chanMult(G, 'viral');
     const mkOut = deptOutput(G, 'marketing');
     G.co.brand *= 0.975;
     brand(G, mkOut * 0.6);

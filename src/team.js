@@ -328,7 +328,7 @@ export function teamWeekly(G) {
       for (const t of ['toxic', 'coaster', 'rockstar']) {
         if (e.traits.includes(t) && !e.seen.includes(t)) {
           e.seen.push(t);
-          story(G, t === 'rockstar' ? `${e.name} is quietly doing the work of two people. A rockstar.` : t === 'toxic' ? `Pattern emerging: people avoid meetings with ${e.name}. Brilliant jerk.` : `${e.name}'s output doesn't match the interview. A coaster.`);
+          story(G, t === 'rockstar' ? `${e.name} is quietly doing the work of two people. A rockstar.` : t === 'toxic' ? `Pattern emerging: people avoid meetings with ${e.name}. Brilliant jerk.` : `${e.name}'s output doesn't match the ${e.interviewed ? 'interview' : 'résumé'}. A coaster.`);
         }
       }
     }

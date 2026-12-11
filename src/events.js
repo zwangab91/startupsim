@@ -168,7 +168,7 @@ ev('pricewar', {
 ev('annual', {
   w: 2, cd: 25,
   when: (G) => G.p.launched && G.b.mrr > 2000 && G.co.sector !== 'consumer',
-  setup: (G) => ({ c: custName(G), n: ri(G, 3, 8) }),
+  setup: (G) => ({ c: custName(G), n: Math.max(ri(G, 3, 8), Math.round(G.b.cust * rf(G, 0.04, 0.1))) }),
   title: 'Cash Up Front',
   text: (G, d) => `${d.c} and a few similar customers want to prepay for a year — if you knock 25% off. That's ${money(G.b.price * d.n * 9)} in the bank this week.`,
   choices: [
@@ -288,8 +288,8 @@ ev('poach', {
 });
 ev('feud', {
   w: 2, cd: 30,
-  when: (G) => G.team.length >= 4,
-  setup: (G) => { const a = pick(G, G.team); const b = pick(G, G.team.filter((e) => e !== a)); return { a: a.id, b: b.id }; },
+  when: (G) => G.team.filter((e) => G.week - e.joined >= 6).length >= 3 && G.team.length >= 4,
+  setup: (G) => { const old = G.team.filter((e) => G.week - e.joined >= 6); const a = pick(G, old); const b = pick(G, old.filter((e) => e !== a)); return { a: a.id, b: b.id }; },
   title: 'The Feud',
   text: (G, d) => { const a = emp(G, d.a), b = emp(G, d.b); if (!a || !b) return 'The tension has resolved itself.'; return `${a.name} and ${b.name} are no longer speaking. It started over ${pick(G, ['a code review', 'who owns the roadmap', 'credit for a launch', 'a Slack message with a period at the end'])}. Now the whole team is picking sides, and standup is excruciating.`; },
   choices: [
@@ -560,9 +560,9 @@ ev('venturedebt', {
 ev('deadbeat', {
   w: 2, cd: 50,
   when: (G) => G.b.mrr > 8000 && G.co.sector !== 'consumer',
-  setup: (G) => ({ c: pick(G, ENT_NAMES), amt: Math.round(G.b.mrr * rf(G, 0.3, 0.8)) }),
+  setup: (G) => { const n = Math.max(1, Math.round(G.b.cust * rf(G, 0.02, 0.05))); return { c: custName(G), n, amt: Math.round(G.b.price * n * 3) }; },
   title: 'Net-Never',
-  text: (G, d) => `${d.c} owes you ${money(d.amt)} and is 90 days late. Their accounts-payable department has stopped answering emails.`,
+  text: (G, d) => `${d.c}${d.n > 1 ? ` and ${d.n - 1} other account${d.n > 2 ? 's' : ''} are` : ' is'} 90 days late on ${money(d.amt)} of invoices. Accounts-payable has stopped answering emails.`,
   choices: [
     { l: 'Chase it personally.', r: (G, d) => { focusPenalty(G, 1); if (chance(G, 0.6)) { return `Fourteen calls later, you reach a human. The check arrives. (−1 focus next week)`; } addCash(G, -d.amt); return `They were quietly going bankrupt. The money is gone. (−${money(d.amt)}, −1 focus next week)`; } },
     { l: 'Write it off.', r: (G, d) => { addCash(G, -d.amt); return `−${money(d.amt)}. Lesson: get paid up front.`; } },
@@ -596,7 +596,7 @@ ev('imposter', {
   w: 2, cd: 30,
   when: (G) => G.week > 6,
   title: '3 AM',
-  text: (G) => `You're awake again. The thought loop: ${pick(G, ['everyone is going to find out you have no idea what you\'re doing', 'the competitor\'s founder went to a better school and has more funding', 'you\'re wasting the best years of your life', 'your employees trusted you with their careers'])}. The ceiling offers no counterargument.`,
+  text: (G) => `You're awake again. The thought loop: ${pick(G, ['everyone is going to find out you have no idea what you\'re doing', 'the competitor\'s founder went to a better school and has more funding', 'you\'re wasting the best years of your life', G.team.length ? 'your employees trusted you with their careers' : 'everyone you used to work with just got promoted'])}. The ceiling offers no counterargument.`,
   choices: [
     { l: 'Text a founder friend who\'s been there.', r: (G) => { energy(G, 8); G.p.insight += 1; return `They reply in two minutes: “lol same. every week. coffee tomorrow?” It helps more than it should.`; } },
     { l: 'Write it all down, then sleep.', r: (G) => { energy(G, 5); return `On paper, the fears look smaller. A few are even to-do items.`; } },

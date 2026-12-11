@@ -26,7 +26,29 @@ export function initMarket(G) {
   const hero = ri(G, 0, defs.length - 1);
   let second = ri(G, 0, defs.length - 2);
   if (second >= hero) second++;
-  const names = shuffle(G, [...FEATURES, ...(SECTOR_FEATURES[G.co.sector] || [])].map((t) => t.n));
+  // must-haves fit the kind of buyer: big-ticket segments want enterprise plumbing, small ones want self-serve polish
+  const pool = [...FEATURES.map((t) => ({ ...t, w: 1 })), ...(SECTOR_FEATURES[G.co.sector] || []).map((t) => ({ ...t, w: 2 }))];
+  const SMALL = ['Self-serve checkout', 'Templates gallery', 'Mobile app', 'Onboarding flow', 'Referral program', 'Smart notifications', 'Offline mode', 'Visual redesign'];
+  const BIG = ['Integrations', 'API & webhooks', 'Automations', 'Analytics dashboard', 'Reporting exports', 'Team collaboration'];
+  const taken = new Set();
+  const wantsFor = (wtp) => {
+    const res = [];
+    for (let k = 0; k < 2; k++) {
+      const cands = pool.filter((t) => !taken.has(t.n));
+      const ws = cands.map((t) => {
+        const ent = t.fx === 'ent';
+        if (wtp >= 1.5) return t.w * (ent ? 5 : BIG.includes(t.n) ? 2.5 : SMALL.includes(t.n) ? 0.12 : 1);
+        if (wtp < 0.95) return t.w * (ent ? 0.05 : SMALL.includes(t.n) ? 4 : 1);
+        return t.w * (ent ? 0.5 : 1);
+      });
+      let r = rf(G, 0, ws.reduce((a, b) => a + b, 0));
+      let ix = 0;
+      while (ix < cands.length - 1 && (r -= ws[ix]) > 0) ix++;
+      taken.add(cands[ix].n);
+      res.push(cands[ix].n);
+    }
+    return res;
+  };
   const prev = G.mk || {};
   G.mk = {
     segs: defs.map(([n, size, wtp, chan], i) => ({
@@ -35,7 +57,7 @@ export function initMarket(G) {
       wtp: Math.round(wtp * rf(G, 0.8, 1.25) * 100) / 100,
       chan: chance(G, 0.25) ? pick(G, CHANS) : chan,
       aff: i === hero ? ri(G, 13, 22) : i === second ? ri(G, 4, 11) : clamp(Math.round(gauss(G, -7, 7)), -20, 5),
-      wants: [names[(i * 2) % names.length], names[(i * 2 + 1) % names.length]],
+      wants: wantsFor(wtp),
       talks: 0, read: null, kw: [false, false], kp: false, kc: false, ks: false,
     })),
     served: [], bonus: -8, wtp: 1, vol: 1, cd: 0,

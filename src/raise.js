@@ -188,7 +188,8 @@ export function showRaise(G) {
       const R = ROUNDS[k];
       const fair = fairPost(G, k, R.typ);
       const t = traction(G, k);
-      const read = t >= 58 ? 'investors should be receptive' : t >= 48 ? 'possible, expect a grind' : 'too early — expect a lot of passes';
+      const short = R.mrrT ? tractionMrr(G) / R.mrrT : 1;
+      const read = t >= 63 && short >= 0.6 ? 'investors should be receptive' : t >= 52 && short >= 0.25 ? 'possible, expect a grind' : 'too early — expect a lot of passes';
       say(G, `  raise ${k.padEnd(8)} ${R.name}: typically ${money(R.typ)} at ~${money(fair)} post${R.safe ? ' (SAFEs)' : ''} — ${read}${R.mrrT ? ` (they want ~${money(R.mrrT)} MRR)` : ''}`);
     }
     say(G, `  Usage: raise <round> [amount] [post-money]   e.g. 'raise ${av[0] || 'seed'} ${money(ROUNDS[av[0] || 'seed'].typ).slice(1)}'`);
