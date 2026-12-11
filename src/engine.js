@@ -11,7 +11,7 @@ import { genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, can
 import { EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent } from './events.js';
 import { sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord } from './sectors.js';
 import { endRun, obituary } from './endgame.js';
-import { initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax, myDeals, ownerOf } from './deals.js';
+import { initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax, myDeals, ownerOf, contestOpen, receiveBid, bidOver } from './deals.js';
 import { execWeekly, execCmd, execLine } from './exec.js';
 import { status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView } from './render.js';
 import { initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
@@ -1048,6 +1048,7 @@ function endWeek(G, world) {
   processPending(G);
   if (!G.over) {
     dealsWeekly(G, W);
+    contestOpen(G, world);
     dealIdeas(G);
     betWeekly(G);
     actsWeekly(G, ensureIdea);
@@ -1299,7 +1300,8 @@ function runCmd0(P, line, world) {
       if (!d) return say(G, G.dl.list.length ? `Nothing on your own desk: the sales team carries all ${G.dl.list.length} open deal${G.dl.list.length === 1 ? '' : 's'} and comes to you when a buyer needs the founder. ('deals')` : `No open deals right now. 'sell' and inbound interest bring them in.`);
       const own = ownerOf(G, d);
       const asked = own && d.ask >= G.week;
-      if (own && !asked) {
+      if (own && !asked && d.vs && d.fw === G.week) return say(G, `You already put your own hours into ${d.n} this week. ${own.name.split(' ')[0]} has the rest.`);
+      if (own && !asked && !d.vs) {
         const fn = own.name.split(' ')[0];
         return say(G, `[${d.id}] ${d.n} is ${fn}'s deal. ${fn} works it every week and comes to you for a price, a promise, or a closing meeting with a big buyer. ('deal ${d.id} take' puts it back on your desk — ${fn} will read that as a verdict: morale −8.)`);
       }
@@ -1307,6 +1309,7 @@ function runCmd0(P, line, world) {
       if (!named && args[0] != null) say(G, `(deal ${args[0]} is closed or gone — working the most urgent one instead: [${d.id}] ${d.n})`);
       else if (!named && mine.length > 1) say(G, `(most urgent deal: [${d.id}] ${d.n})`);
       spend(G, 'work');
+      if (d.vs) d.fw = G.week;
       workDeal(G, d, null, eff(G), asked ? { decide: true, with: `you and ${own.name.split(' ')[0]}` } : {}).forEach((l) => say(G, (l.startsWith('✍') ? '' : '🤝 ') + l));
       return dealIdeas(G);
     }
@@ -1934,6 +1937,15 @@ export function deliver(P, items) {
       out.push(`📥 ${it.co} (${it.from}) proposes a partnership → 'do ${x.id}' to accept.`);
     } else if (it.kind === 'deal_ref') {
       const l = receiveDeal(G, it);
+      if (l) out.push(l);
+    } else if (it.kind === 'bid') {
+      // already decided before you ever heard of it: nothing to show
+      if ((items || []).some((x) => x !== it && x.from === it.from && x.acct === it.acct && (x.kind === 'bid_won' || x.kind === 'bid_out'))) continue;
+      const l = receiveBid(G, it);
+      if (l) out.push(l);
+      else G.outbox.push({ kind: 'mail', to: it.from, obj: { kind: 'bid_no', acct: it.acct, co: G.co.name } });
+    } else if (it.kind === 'bid_won' || it.kind === 'bid_out' || it.kind === 'bid_no') {
+      const l = bidOver(G, it);
       if (l) out.push(l);
     } else if (it.kind === 'showcase') {
       const prize = it.place === 1 ? 20000 : 0;

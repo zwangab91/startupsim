@@ -146,6 +146,7 @@ export function dealsView(G) {
     const blk = blocking(G, d);
     const o = ownerOf(G, d);
     out.push(` [${d.id}] ${d.star ? '⭐ ' : ''}${d.n} — ${seg.n}${mine ? '' : ' (not your target)'} · ${unit(G, d.size)} ≈ ${money(dealMrr(G, d))}/mo${d.disc ? ' (discounted)' : ''} · ${'▓'.repeat(d.stage + 1)}${'░'.repeat(2 - d.stage)} ${STAGE[d.stage]} · ${temp(d.heat)} · decides in ${Math.max(0, d.due - G.week)}w${d.from ? ` · intro from ${d.from}` : ''}${o ? ` · ${first(o.name)} has it` : ''}`);
+    if (d.vs) out.push(`      ⚔ bake-off against ${d.vs.co} (${d.vs.p}): first signature wins${o ? ` · your own 'work ${d.id}' is an extra push each week on top of ${first(o.name)}'s` : ''}`);
     if (o && asking(G, d)) out.push(`      📣 ${first(o.name)} wants you in the room for their decision: 'work ${d.id}' this week → ~${Math.round(winOdds(G, d, true) * 100)}% yes with you there, ~${Math.round(winOdds(G, d, false) * 100)}% if ${first(o.name)} closes alone next week`);
     else if (o) out.push(`      ${first(o.name)} moves it ~${Math.round(odds(G, d, repSkill(G, o)) * 100)}% a week · their final answer, if asked today: ~${Math.round(winOdds(G, d, false) * 100)}% yes${d.star && d.stage < 2 ? ` · a buyer this size will want to meet you before signing` : ''}`);
     else out.push(`      a session moves it ('work ${d.id}'): ~${dealOdds(G, d)}%${oddsWhy(G, d)} · their final answer, if asked today: ~${Math.round(winOdds(G, d, true) * 100)}% yes with you in the room${cs.length ? '' : `, ~${Math.round(winOdds(G, d, false) * 100)}% for a rep`}`);
@@ -173,7 +174,7 @@ export function dealsLine(G) {
   if (!G.p.launched || !dl.list.length) return null;
   const short = (d) => {
     const b = blocking(G, d) ? blkText(G, d, false) : d.stage === 2 ? 'ready to close' : '';
-    return `[${d.id}] ${d.n.split(' (')[0]} ×${fmtCust(G, d.size)} ${STAGE[d.stage].split(' ')[0]}${b ? ' · ' + b : ''} (${Math.max(0, d.due - G.week)}w)`;
+    return `[${d.id}] ${d.n.split(' (')[0]} ×${fmtCust(G, d.size)} ${STAGE[d.stage].split(' ')[0]}${b ? ' · ' + b : ''}${d.vs ? ` · ⚔ vs ${d.vs.co}` : ''} (${Math.max(0, d.due - G.week)}w)`;
   };
   const cs = carriers(G);
   if (!cs.length) {
@@ -181,6 +182,7 @@ export function dealsLine(G) {
     return `🤝 ${xs.join(' · ')}${dl.list.length > 3 ? ` · +${dl.list.length - 3} more` : ''} → 'deals'`;
   }
   const bits = [];
+  for (const d of dl.list.filter((x) => x.vs && ownerOf(G, x))) bits.push(`⚔ bake-off vs ${d.vs.co} (${d.vs.p}): [${d.id}] ${d.n.split(' (')[0]}${d.fw === G.week ? '' : ` ('work ${d.id}' adds your push)`}`);
   for (const d of dl.list.filter((x) => asking(G, x))) bits.push(`📣 ${first(ownerOf(G, d).name)} wants you in the room: [${d.id}] ${d.n.split(' (')[0]} ×${fmtCust(G, d.size)} ('work ${d.id}')`);
   for (const d of dl.list.filter((x) => ownerOf(G, x) && blocking(G, x) && x.blk.known && (x.blk.t === 'feat' || x.blk.t === 'price')).slice(0, 2)) bits.push(`📣 your call on [${d.id}] ${d.n.split(' (')[0]}: ${blkText(G, d, false)}`);
   const yours = dl.list.filter((d) => !ownerOf(G, d)).sort((a, b) => a.due - b.due);
@@ -191,8 +193,15 @@ export function dealsLine(G) {
 }
 export const findDeal = (G, a) => D(G).list.find((d) => String(d.id) === String(a || '').replace('#', '')) || null;
 
+// A bake-off against another player's company: tell them how it ended.
+function vsTell(G, d, kind) {
+  if (!d.vs) return;
+  (G.outbox = G.outbox || []).push({ kind: 'mail', to: d.vs.p, obj: { kind, acct: d.n, co: G.co.name } });
+  if (kind === 'bid_won') G.outbox.push({ kind: 'news', text: `⚔ ${G.co.name} beat ${d.vs.co} to ${d.n}`, week: G.week });
+}
 function closeWon(G, d, who) {
   const dl = D(G);
+  vsTell(G, d, 'bid_won');
   const units = Math.max(1, Math.round(d.size * (1 - (d.disc || 0))));
   const got = addCust(G, units);
   if (G.wk) G.wk.dealC = (G.wk.dealC || 0) + got;
@@ -209,6 +218,7 @@ function closeWon(G, d, who) {
 }
 function closeLost(G, d, why) {
   const dl = D(G);
+  vsTell(G, d, 'bid_out');
   dl.lost++;
   dl.list = dl.list.filter((x) => x !== d);
   return `✗ Lost ${d.n} (${unit(G, d.size)}): ${why}`;
@@ -361,6 +371,7 @@ export function dealCmd(G, d, verb, arg, world) {
     }
     case 'drop':
     case 'pass':
+      vsTell(G, d, 'bid_out');
       dl.list = dl.list.filter((x) => x !== d);
       return say(G, `You let ${d.n} go. Not every deal deserves your week.`);
     case 'refer': {
@@ -386,6 +397,43 @@ export function receiveDeal(G, it) {
   return `🤝 ${it.co} (${it.from}) sent you a deal: ${d.n} — ${unit(G, d.size)}, warm intro. ('deals')`;
 }
 
+// ── the same account, two founders ────────────────────────────────────────
+// In a shared world a buyer sometimes talks to two players' companies at once. First signature wins.
+export const vsDeal = (G) => D(G).list.find((d) => d.vs) || null;
+export function contestOpen(G, world) {
+  if (!G.p.launched || !world || !world.others || vsDeal(G) || (G.flags.vsAt || -99) > G.week - 9 || G.week < 14) return;
+  const d = D(G).list.filter((x) => !x.vs && x.stage <= 1 && x.src !== 'referral' && x.due - G.week >= 4).sort((a, b) => (b.star || 0) - (a.star || 0) || b.size - a.size)[0];
+  if (!d || !chance(G, 0.18)) return;
+  const os = world.others().filter((o) => o.mrr > 0 && o.week >= 12);
+  if (!os.length) return;
+  const o = pick(G, os);
+  G.flags.vsAt = G.week;
+  d.vs = { p: o.player, co: o.co, t: G.week };
+  d.due = Math.max(d.due, G.week + 6);
+  (G.outbox = G.outbox || []).push({ kind: 'mail', to: o.player, obj: { kind: 'bid', acct: d.n, co: G.co.name } });
+  const own = ownerOf(G, d);
+  story(G, `⚔ ${d.n} ${own ? `tell ${first(own.name)}` : 'tell you'} they are also talking to ${o.co} — ${o.player}'s company, another founder in this world. First signature wins the account. ${own ? `${first(own.name)} keeps working it; your own 'work ${d.id}' is an extra push each week.` : `'work ${d.id}' moves it.`} ('look ${o.player}' shows what you are up against)`);
+}
+export function receiveBid(G, it) {
+  if (!G.p.launched || vsDeal(G) || (G.flags.vsAt || -99) > G.week - 4) return null;
+  const d = newDeal(G, 'inbound', { n: D(G).list.some((x) => x.n === it.acct) ? null : it.acct, heat: 6, plain: true });
+  d.vs = { p: it.from, co: it.co, t: G.week };
+  d.due = Math.max(d.due, G.week + 6);
+  G.flags.vsAt = G.week;
+  const own = ownerOf(G, d);
+  return `⚔ ${d.n} are choosing a vendor and you are on their shortlist — with ${it.co}, ${it.from}'s company. First signature wins the account (${unit(G, d.size)}). ${own ? `${first(own.name)} has it; your own 'work ${d.id}' is an extra push each week.` : `'work ${d.id}' moves it.`} ('deals', 'look ${it.from}')`;
+}
+export function bidOver(G, it) {
+  const d = D(G).list.find((x) => x.vs && x.vs.p === it.from);
+  if (!d) return null;
+  const co = d.vs.co;
+  d.vs = null;
+  if (it.kind === 'bid_no') return null; // they never got as far as a first meeting: an ordinary deal again
+  if (it.kind === 'bid_won') return closeLost(G, d, `they signed with ${co} (${it.from}). First signature wins, and it was theirs.`);
+  d.heat = clamp(d.heat + 15, 0, 100);
+  return `⚔ ${co} (${it.from}) is out of the running at ${d.n}. The account is yours to lose (they have warmed to you). ('deals')`;
+}
+
 export function dealsWeekly(G, W) {
   if (!G.p.launched) return;
   const dl = D(G);
@@ -395,7 +443,7 @@ export function dealsWeekly(G, W) {
   const cs = carriers(G);
   for (const c of cs) {
     for (const d of dl.list.filter((x) => x.own === c.id)) {
-      if (d.touched === G.week || !dl.list.includes(d)) continue;
+      if ((d.touched === G.week && !d.vs) || !dl.list.includes(d)) continue;
       // a big buyer ready to decide wants the founder there: ask once, wait a week
       if (d.star && d.stage === 2 && !blocking(G, d) && !d.asked) {
         d.asked = G.week;
