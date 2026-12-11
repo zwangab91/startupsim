@@ -24,6 +24,9 @@ const STATES = {
     G.st.raised = true;
     G.board.i = 1;
     staff(G, ['eng', 'eng', 'eng', 'sales', 'marketing', 'support']);
+    // an angel and a seed fund on the cap table, so investor-driven cards have someone to name
+    for (const inv of [G.inv.find((i) => i.type === 'angel'), G.inv.find((i) => i.type === 'seed')]) G.cap.inv.push({ id: inv.id, name: inv.name, pct: 4, amount: 50000, pref: 1, part: false, round: 'Seed' });
+    G.co.lastPost = 8e6;
   },
   scale: (G) => {
     STATES.seed(G);
@@ -37,6 +40,13 @@ const STATES = {
     G.board.i = 2;
     staff(G, ['eng', 'eng', 'eng', 'eng', 'design', 'sales', 'sales', 'sales', 'marketing', 'support', 'support', 'ops', 'cto', 'vpsales', 'cfo']);
     for (const e of G.team) e.joined = 20;
+  },
+  // a second company: the founder has history (cards that only exist from company #2 on)
+  second: (G) => {
+    STATES.seed(G);
+    G.nth = 2;
+    G.prev = { co: 'Oldco', outcome: 'acquired', peakMrr: 90000 };
+    for (const e of G.team) e.joined = 5;
   },
   broke: (G) => {
     STATES.seed(G);

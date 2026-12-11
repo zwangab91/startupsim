@@ -16,6 +16,7 @@ import { status, dash, eventBlock, tip, actionsList, roadmapView, financeView, r
 import { initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
 import { milestoneLP, mLP } from './endgame.js';
 import { actsWeekly, setMotion, ladderView } from './acts.js';
+import { arcsWeekly } from './arcs.js';
 
 export const VERSION = 2;
 
@@ -129,6 +130,7 @@ export function newRun(profile, o) {
   const prior = profile.runs.length;
   if (prior) {
     G.nth = prior + 1;
+    G.prev = { co: profile.runs[prior - 1].co, outcome: profile.runs[prior - 1].outcome, peakMrr: profile.runs[prior - 1].peakMrr || 0 };
     G.p.need = Math.round((s.mvp * 0.75) / 5) * 5; // you know which corners matter
     if (G.perks.includes('headstart')) G.p.built = Math.round(G.p.need * 0.5);
     const bank = Math.max(0, ...profile.runs.map((r) => r.netWorth || 0));
@@ -993,6 +995,7 @@ function endWeek(G, world) {
     dealIdeas(G);
     betWeekly(G);
     actsWeekly(G, ensureIdea);
+    arcsWeekly(G);
     if (G.p.launched && G.p.backlog.filter((x) => !x.bet).length < 6 && chance(G, clamp(0.1 + dept(G, 'support').length * 0.04 + dept(G, 'sales').length * 0.02 + (W.support ? 0.3 : 0) + (G.cof ? 0.04 : 0), 0, 0.5))) {
       const f = addIdea(G);
       f.known = 1;
