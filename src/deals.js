@@ -65,7 +65,7 @@ export function newDeal(G, src, o = {}) {
   const sv = servedSegs(G);
   const seg = o.seg || (sv.length && chance(G, 0.7) ? pick(G, sv) : pick(G, G.mk.segs));
   const s = S(G);
-  const size = Math.max(1, Math.round((o.sizeF || rf(G, 0.8, 1.3)) * gtm(G, 'dealSize') * (ri(G, 3, 7) * s.scale + G.b.cust * rf(G, 0.006, 0.016))));
+  const size = Math.max(1, Math.round((o.sizeF || rf(G, 0.8, 1.3)) * gtm(G, 'dealSize') * (ri(G, 2, 6) * s.scale + G.b.cust * rf(G, 0.004, 0.011))));
   const d = {
     id: dl.nid++, n: o.n || dealName(G, seg), seg: seg.i, size, stage: 0,
     heat: clamp(Math.round(42 + (segFit(G, seg) - 45) * 0.5 + ri(G, -8, 10) + (o.heat || 0)), 15, 90),
@@ -81,7 +81,7 @@ function blkText(G, d, long) {
   if (!b.t || b.ok) return '';
   if (!b.known) return long ? 'something is holding them back — work the deal to find out' : '?';
   switch (b.t) {
-    case 'feat': return long ? `needs “${b.f}” (not built) → build it, or 'deal ${d.id} promise' (ship within 8 weeks or they walk)` : `needs ${b.f}`;
+    case 'feat': return long ? `needs “${b.f}” (not built) → build it, or 'deal ${d.id} promise' (their version is ~30% more work; ship within 8 weeks of signing or they walk)` : `needs ${b.f}`;
     case 'price': return long ? `wants ${b.pct}% off → hold the line and keep working it, or 'deal ${d.id} discount'` : `wants ${b.pct}% off`;
     case 'sec': return long ? `stuck in security review → ship SSO / SOC 2, or grind through it (work the deal)` : 'security review';
     case 'rival': return long ? `also evaluating ${b.r} → win the bake-off (work the deal), or 'deal ${d.id} discount'` : `vs ${b.r}`;
@@ -111,12 +111,13 @@ export function dealsView(G) {
     const mine = G.mk.served.includes(d.seg);
     const blk = blocking(G, d);
     out.push(` [${d.id}] ${d.n} — ${seg.n}${mine ? '' : ' (not your target)'} · ${unit(G, d.size)} ≈ ${money(dealMrr(G, d))}/mo${d.disc ? ' (discounted)' : ''} · ${'▓'.repeat(d.stage + 1)}${'░'.repeat(2 - d.stage)} ${STAGE[d.stage]} · ${temp(d.heat)} · decides in ${Math.max(0, d.due - G.week)}w${d.from ? ` · intro from ${d.from}` : ''}`);
-    out.push(`      your odds per session ('work ${d.id}'): ~${dealOdds(G, d)}%${oddsWhy(G, d)}`);
+    out.push(`      a session moves it ('work ${d.id}'): ~${dealOdds(G, d)}%${oddsWhy(G, d)} · their final answer, if asked today: ~${Math.round(winOdds(G, d, true) * 100)}% yes with you in the room, ~${Math.round(winOdds(G, d, false) * 100)}% for a rep`);
     if (blk) out.push(`      in the way: ${blkText(G, d, true)}`);
-    else if (d.stage === 2) out.push(`      nothing in the way — one more good conversation closes it ('work ${d.id}')`);
+    else if (d.stage === 2) out.push(`      nothing in the way — the next good conversation gets you their decision ('work ${d.id}')`);
     if (d.prom) out.push(`      you promised them “${d.prom}”`);
   }
   for (const p of dl.prom) out.push(`  ⏳ promise outstanding: “${p.f}” for ${p.n} by week ${p.by} (${Math.max(0, p.by - G.week)}w left) — or they cancel`);
+  out.push(`  A deal moves new → demo → proposal → their answer, and the answer can be no: fit, warmth, references, a product better than the rival's and a discount all raise the yes.`);
   out.push(`  'work <#>' (1 focus) moves a deal forward · 'deal <#> discount' · 'deal <#> promise' · 'deal <#> drop' · 'deal <#> refer <founder>' hands it to another player`);
   if (dept(G, 'sales').length) out.push(`  Your sales reps each work one deal a week on their own.`);
   return out;
@@ -143,6 +144,7 @@ function closeWon(G, d, who) {
   G.st.deals = (G.st.deals || 0) + 1;
   brand(G, 2 + Math.min(8, d.size / Math.max(1, S(G).scale * 2)));
   dl.list = dl.list.filter((x) => x !== d);
+  dl.big = [...(dl.big || []), { n: d.n, units: got, w: G.week }].sort((x, y) => y.units - x.units).slice(0, 8);
   if (d.prom) dl.prom.push({ n: d.n, f: d.prom, by: G.week + 8, units: got });
   const line = `✍ WON ${d.n}: +${unit(G, got)} (+${money(got * G.b.price)} MRR)${who ? ' — closed by ' + who : ''}${d.prom ? ` · you owe them “${d.prom}” by week ${G.week + 8}` : ''}`;
   return line;
@@ -164,6 +166,33 @@ const lostWhy = (G, d) => {
     if (b.t === 'champ') return `nobody there remembers why they wanted it.`;
   }
   return d.stage === 0 ? `nobody followed up and it went cold.` : `the conversation stalled and they moved on.`;
+};
+
+// How many features the company has promised and not yet shipped, and how many it can credibly owe at once.
+export const owed = (G) => D(G).prom.length + D(G).list.filter((d) => d.prom).length;
+export const owedMax = (G) => 1 + Math.floor((dept(G, 'eng').length + (G.cof && G.cof.role === 'tech' ? 1 : 0)) / 3);
+// When the buyer finally decides, they can still say no. A session moves the deal to the decision; this is
+// the chance the decision is yes: fit, how warm they are, references, the rival in the room, and how big
+// a company you have become (bigger buyers, more signatures). The very first deal is bought on the founder.
+export function winOdds(G, d, founder) {
+  const seg = G.mk.segs[d.seg - 1];
+  const fit = segFit(G, seg);
+  const dl = D(G);
+  if (!dl.won && !dl.lost) return 0.9;
+  let p = 0.3 + (fit - 50) / 150 + (d.heat - 55) / 300 + Math.min(5, dl.refs) * 0.02;
+  p -= clamp((rivalPressure(G) - G.p.quality) / 150, -0.05, 0.2);
+  p -= clamp(Math.log10(Math.max(1, G.b.mrr) / 20000), 0, 2) * 0.06;
+  if (d.disc) p += 0.1;
+  if (founder) p += 0.07;
+  else if (hasExec(G, 'vpsales')) p += 0.04;
+  p -= Math.max(0, owed(G) - (d.prom ? 1 : 0)) * 0.03;
+  return clamp(p, 0.12, 0.85);
+}
+const noWhy = (G, d) => {
+  const rv = G.rivals.filter((r) => r.alive).sort((a, b) => b.str - a.str)[0];
+  const xs = [`the budget went to another project. No decision is also a decision.`, `their CFO asked what happens if they do nothing, and nobody had an answer.`, `“we love it, the timing is wrong.”`];
+  if (rv) xs.push(`they signed with ${rv.name}.`, `${rv.name} came in under you on the last day.`);
+  return pick(G, xs);
 };
 
 // Chance that one working session moves a deal (the founder's own skill unless sk is given).
@@ -210,10 +239,11 @@ export function workDeal(G, d, who, effMult = 1) {
       lines.push(`${name || 'You'} ${how}. ${d.n} is back on track.`);
     } else if (d.stage < 2) {
       d.stage++;
-      lines.push(`${name || 'You'} moved ${d.n} forward: ${STAGE[d.stage]}.${d.stage === 2 && !blk ? ' One more good conversation closes it.' : ''}`);
+      lines.push(`${name || 'You'} moved ${d.n} forward: ${STAGE[d.stage]}.${d.stage === 2 && !blk ? ' The next good conversation gets their answer.' : ''}`);
     } else if (hard) {
       lines.push(`${d.n} would sign today — but ${blkText(G, d, false)}. (${d.blk.t === 'feat' ? `build it or 'deal ${d.id} promise'` : `wait, or 'deal ${d.id} discount'`})`);
-    } else lines.push(closeWon(G, d, name));
+    } else if (chance(G, winOdds(G, d, !who))) lines.push(closeWon(G, d, name));
+    else lines.push(closeLost(G, d, noWhy(G, d)));
   } else {
     d.heat = clamp(d.heat + 3, 0, 100);
     const miss = blk && !hard ? { price: `They keep coming back to price.`, sec: `Security sent 40 follow-up questions.`, rival: `${d.blk.r} is still in the room.`, champ: `The new person isn't convinced yet.` }[d.blk.t] : fit < 40 ? `They like you. They're not sure they need it.` : pick(G, [`Rescheduled twice.`, `Good meeting, no decision.`, `“Send me something I can forward.”`]);
@@ -236,10 +266,16 @@ export function dealCmd(G, d, verb, arg, world) {
     }
     case 'promise': {
       if (!blk || d.blk.t !== 'feat') return say(G, `${d.n} isn't waiting on a feature.`);
+      if (owed(G) >= owedMax(G)) return say(G, `Engineering already owes ${owed(G)} promised feature${owed(G) === 1 ? '' : 's'}, and buyers ask around. Another date from you would not be believed — ship what you owe first, or grow the engineering team (one promise per three engineers, plus one).`);
+      {
+        // their version of the feature is bigger than the card on your roadmap
+        const f = G.p.backlog.find((x) => x.n === d.blk.f);
+        if (f && !f.owed) (f.owed = 1), (f.cost = Math.round(f.cost * 1.3));
+      }
       d.prom = d.blk.f;
       d.blk.ok = true;
       d.heat = clamp(d.heat + 8, 0, 100);
-      return say(G, `🤞 You promise ${d.n} that “${d.prom}” ships within 8 weeks of signing. They'll sign on that — and cancel loudly if it doesn't. (Selling the roadmap: a classic.)`);
+      return say(G, `🤞 You promise ${d.n} that “${d.prom}” ships within 8 weeks of signing. It takes the objection away — and it is their version of the feature now: about 30% more work than the card on your roadmap. They cancel loudly if it is late. (${owed(G)}/${owedMax(G)} promises your engineering team can credibly carry.)`);
     }
     case 'drop':
     case 'pass':
@@ -287,7 +323,7 @@ export function dealsWeekly(G, W) {
     if (d.touched !== G.week) d.heat = clamp(d.heat - 5, 0, 100);
     if (d.blk.t === 'rival' && blocking(G, d) && d.heat < 45 && chance(G, 0.15)) story(G, closeLost(G, d, `they signed with ${d.blk.r}.`));
     else if (G.week >= d.due || d.heat <= 4) story(G, closeLost(G, d, lostWhy(G, d)));
-    else if (d.due - G.week === 1 && d.stage === 2 && !blocking(G, d)) story(G, `⏰ ${d.n} decides next week and nothing is in the way — one conversation closes it ('work ${d.id}').`);
+    else if (d.due - G.week === 1 && d.stage === 2 && !blocking(G, d)) story(G, `⏰ ${d.n} decides next week and nothing is in the way — one conversation gets their answer ('work ${d.id}', ~${Math.round(winOdds(G, d, true) * 100)}% yes if you are in the room).`);
   }
   // promises come due
   for (const p of dl.prom.slice()) {

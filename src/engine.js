@@ -1001,7 +1001,8 @@ function endWeek(G, world) {
   }
 
   const daRaw = defaultAlive(G);
-  if (G.flags.da == null || daRaw === G.flags.da) (G.flags.da = daRaw), (G.flags.daN = 0);
+  // bad news does not wait: the badge drops to "default dead" the week the numbers say so, and needs three good weeks to come back
+  if (G.flags.da == null || daRaw === G.flags.da || !daRaw) (G.flags.da = daRaw), (G.flags.daN = 0);
   else if ((G.flags.daN = (G.flags.daN || 0) + 1) >= 3) (G.flags.da = daRaw), (G.flags.daN = 0);
   teamWeekly(G);
   G.st.peakTeam = Math.max(G.st.peakTeam, G.team.length);
@@ -1144,7 +1145,7 @@ function endWeek(G, world) {
   if (G.p.launched && W.build && W.build.total > 0.5 && W.build.mult < 0.8) say(G, ` build: ${Math.round(W.build.you + W.build.team)} pts × ${W.build.mult.toFixed(2)} (tech debt ${Math.round(G.p.debt)}%${G.p.mode !== 'balanced' ? ', ' + G.p.mode + ' mode' : ''}) = ${Math.round(W.build.total)}`);
   if (G.lastW.idle && G.p.launched) say(G, ` • Engineering has nothing assigned — cleanup only. ('build <#>')`);
   else if (G.p.launched && G.p.cur && W.build && W.build.total < 0.5) say(G, ` build: stalled — nobody wrote code this week ('code', 'recruit eng', or 'contract on')`);
-  if (G.p.launched && chance(G, 0.18) && !G.over) {
+  if (G.p.launched && G.b.cust > 0 && chance(G, 0.18) && !G.over) {
     let q = quote(G);
     const seen = G.flags.quotes || (G.flags.quotes = []);
     for (let k = 0; k < 6 && seen.includes(q); k++) q = quote(G);

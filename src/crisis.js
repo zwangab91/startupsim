@@ -366,10 +366,12 @@ CR.whale = {
   mk: (G) => {
     const share = clamp(0.36 - Math.log10(G.b.cust) * 0.06, 0.1, 0.3) * (scar(G, 'whale') ? 0.6 : 1) * (G.team.some((e) => e.role === 'vpsales') ? 0.85 : 1);
     const f = pickFeat(G);
-    return { who: pick(G, ENT_NAMES), share, amt: r100(G.b.mrr * share), fid: f ? (grow(G, f, 4), f.id) : null, fn: f ? f.n : null, dl: G.week + ri(G, 6, 9), stance: null, tried: false };
+    // the customer too big to lose is one you signed yourself, grown since; a name from nowhere only if you never closed a named deal
+    const big = G.dl && G.dl.big && G.dl.big.length ? G.dl.big[0] : null;
+    return { who: big ? big.n.split(' (')[0] : pick(G, ENT_NAMES), signed: big ? big.w : null, share, amt: r100(G.b.mrr * share), fid: f ? (grow(G, f, 4), f.id) : null, fn: f ? f.n : null, dl: G.week + ri(G, 6, 9), stance: null, tried: false };
   },
   hint: (G, d) => `📞 ${d.who}'s new VP of procurement wants a call “about the renewal”. They are ${money(d.amt)} a month — ${pc(d.share)} of your revenue.`,
-  text: (G, on) => `${on.who} pays you ${money(on.amt)} a month — ${pc(on.share)} of your MRR. Their renewal is in week ${on.dl}, and their new CFO wants one of two things: 30% off, or ${on.fn ? `“${on.fn}” built for them` : 'a custom build'} with an engineer of yours on their calls. Otherwise they move to ${liveRival(G) ? liveRival(G).name : 'a competitor'}. You built the company on customers like them; you cannot build it on one.`,
+  text: (G, on) => `${on.who}${on.signed != null ? `, the deal you closed in week ${on.signed}, has kept adding seats ever since. They now pay` : ' pays'} you ${money(on.amt)} a month — ${pc(on.share)} of your MRR. Their renewal is in week ${on.dl}, and their new CFO wants one of two things: 30% off, or ${on.fn ? `“${on.fn}” built for them` : 'a custom build'} with an engineer of yours on their calls. Otherwise they move to ${liveRival(G) ? liveRival(G).name : 'a competitor'}. You built the company on customers like them; you cannot build it on one.`,
   moves: [
     { k: 'build', l: (G, on) => `Build it for them before renewal: ${featStr(G, feat(G, on.fid))} goes to the top, and their requests jump the queue for 3 months (build speed −15%).`, if: (G, on) => on.fid != null && !!feat(G, on.fid) && !on.stance, r: (G, on) => { toTop(G, feat(G, on.fid)); on.stance = 'build'; return `You tell ${on.who} yes. Their product manager joins your sprint planning. ${on.dl - G.week} weeks to deliver.`; } },
     { k: 'discount', l: (G, on) => `Give them 30% off (−${money(on.amt * 0.3)} MRR, for good — and other big customers compare notes).`, if: (G, on) => !on.stance, r: (G, on) => { const lost = loseMrr(G, on.amt * 0.3); if (chance(G, 0.5)) later(G, ri(G, 10, 20), 'copy', { who: on.who }); return end(G, 'discounted', false, `🔥 ${on.who} renews at 30% off. ${money(lost)} of MRR gone for good, and a precedent set.`, 0); } },

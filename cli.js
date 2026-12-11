@@ -325,7 +325,8 @@ const world = {
 
 // world ticker for the dashboard: rank, new chat (shown once), latest news
 function ticker() {
-  const sums = allSums().filter((s) => s.co && !s.over);
+  // everyone else as of their last command; yourself as of this one
+  const sums = allSums().map((s) => (s.player === name && P.G ? summary(P) : s)).filter((s) => s.co && !s.over);
   const all = readLines(F.feed);
   const parts = [];
   if (sums.length > 1 && P.G && !P.G.over) {
