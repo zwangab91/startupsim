@@ -4,6 +4,7 @@ import { exec, newProfile } from '../src/engine.js';
 import { EVENTS, fireEvent, currentEvent } from '../src/events.js';
 import { genCand, addEmployee } from '../src/team.js';
 import { mechFake } from '../src/mech.js';
+import { leakFake } from '../src/leak.js';
 
 const SECTORS = ['saas', 'enterprise', 'consumer', 'marketplace', 'ai', 'fintech', 'hardware'];
 const STATES = {
@@ -87,6 +88,7 @@ for (const [sname, setup] of Object.entries(STATES)) {
             G.evq = [];
             setup(G);
             mechFake(G); // sector systems (stock, sellers, compliance) consistent with the fabricated numbers
+            leakFake(G);
             if (id === 'split' && !G.cof) continue;
             const e = EVENTS[id];
             // respect each event's own gate; chained follow-ups (no gate, no setup) need a parent's data

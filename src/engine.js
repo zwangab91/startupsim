@@ -18,6 +18,7 @@ import { milestoneLP, mLP } from './endgame.js';
 import { actsWeekly, setMotion, ladderView } from './acts.js';
 import { arcsWeekly } from './arcs.js';
 import { mechInit, mechWeekly, mechCmd, mechIntro } from './mech.js';
+import { leakWeekly, leakCmd } from './leak.js';
 
 export const VERSION = 2;
 
@@ -1004,6 +1005,7 @@ function endWeek(G, world) {
     betWeekly(G);
     actsWeekly(G, ensureIdea);
     arcsWeekly(G);
+    leakWeekly(G);
     if (G.p.launched && G.p.backlog.filter((x) => !x.bet).length < 6 && chance(G, clamp(0.1 + dept(G, 'support').length * 0.04 + dept(G, 'sales').length * 0.02 + (W.support ? 0.3 : 0) + (G.cof ? 0.04 : 0), 0, 0.5))) {
       const f = addIdea(G);
       f.known = 1;
@@ -1126,7 +1128,7 @@ function endWeek(G, world) {
 
 // ───────────────────────── command dispatch ─────────────────────────
 const ALIASES = { s: 'status', st: 'status', a: 'actions', e: 'end', next: 'end', n: 'end', c: 'choose', ch: 'choose', fin: 'finance', money: 'finance', t: 'team', r: 'roadmap', product: 'roadmap', backlog: 'roadmap', candidates: 'cands', investors: 'raise', market: 'market', rivals: 'rivals', competitors: 'rivals', goals: 'goals', milestones: 'goals', '1:1': '1on1', oneonone: '1on1', '?': 'help', h: 'help', sleep: 'rest', vacation: 'rest', interviews: 'talk', dev: 'code', sales: 'sell', mkt: 'market', lb: 'rank', leaderboard: 'rank', chat: 'say', achievements: 'legacy', captable: 'cap', seg: 'segments', segs: 'segments', segment: 'segments', who: 'segments', experiment: 'exp', experiments: 'exp', growth: 'exp', opp: 'inbox', opps: 'inbox', mail: 'inbox', funnel: 'why', diagnose: 'why', explain: 'why', sellco: 'banker', mna: 'acquire', message: 'dm', whisper: 'dm', profile: 'look', dashboard: 'status', pipeline: 'deals', accounts: 'deals', demo: 'work', discount: 'deal', promise: 'deal', drop: 'deal', refer: 'deal' };
-const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals', 'compute', 'risk', 'stock']);
+const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals', 'leaks', 'compute', 'risk', 'stock']);
 
 function needFocus(G, n = 1, what = '') {
   if (G.focus.left < n) {
@@ -1660,6 +1662,7 @@ function runCmd0(P, line, world) {
       }
       return G.evq.length ? 'stop' : undefined;
     default:
+      if (leakCmd(G, cmd, args)) return;
       if (mechCmd(G, cmd, args)) return;
       say(G, `Unknown command '${cmd}'. Try 'actions' or 'help'.`);
       return 'stop';

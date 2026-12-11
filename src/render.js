@@ -7,6 +7,7 @@ import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, def
 import { currentEvent } from './events.js';
 import { mLP } from './endgame.js';
 import { mechLine, mechHelp, mechManual } from './mech.js';
+import { leakLine, leakOpen } from './leak.js';
 import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, wantPts, CHAN, EXPERIMENTS, expSlots } from './market.js';
 
 export function milestoneProgress(G, m) {
@@ -146,6 +147,7 @@ export function status(G, world) {
   }
   out.push(`🛠  Product: quality ${Math.round(G.p.quality)} · tech debt ${Math.round(G.p.debt)}% · PMF: ${fitLabel(G)} · ${build}`);
   if (mechLine(G)) out.push(mechLine(G));
+  if (leakLine(G)) out.push(leakLine(G));
   const m = avgMorale(G);
   const teamStr = G.team.length ? `${G.team.length} staff (morale ${Math.round(m)}${m < 45 ? ' ⚠' : ''})` : 'no employees';
   const cof = G.cof ? ` + cofounder ${G.cof.name.split(' ')[0]}${G.cof.conviction < 40 ? ' ⚠' : ''}` : ' · solo founder';
@@ -194,6 +196,7 @@ export function dash(G, world, profile) {
   if (G.p.launched) out.push(`📈 MRR ${money(G.b.mrr)} (${pct(growthMo(G), 0)}/mo) ${spark(G.h.mrr.slice(-10))} · ${fmtCust(G, G.b.cust)} ${s.unit} · ${fmtCust(G, G.b.leads)} leads · ${pmf} · 🛠 ${build}${G.p.debt > 35 ? ' · debt ' + Math.round(G.p.debt) + '%⚠' : ''}`);
   else out.push(`📈 MVP ${bar(G.p.built / G.p.need, 8)} ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}%${build ? ' ' + build : ''} · ${pmf} · ${G.p.interviews} interviews · ${G.b.lois} LOIs · waitlist ${fmtCust(G, G.b.leads)}`);
   if (mechLine(G)) out.push(mechLine(G));
+  if (leakLine(G)) out.push(leakLine(G));
   const m = avgMorale(G);
   const en = Math.round(f.energy);
   out.push(`⚡ energy ${en}${en < 25 ? '⚠' : ''} · focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, 4 - G.focus.left))} · ${G.team.length ? `team ${G.team.length} (morale ${Math.round(m)}${m < 45 ? '⚠' : ''})` : 'no staff'}${G.cof ? ' + ' + G.cof.name.split(' ')[0] + (G.cof.conviction < 40 ? '⚠' : '') : ''} · you own ${G.cap.founder.toFixed(1)}% of ~${money(valuation(G))}`);
@@ -364,6 +367,7 @@ export function actionsList(G) {
     L('work <#>', `move a named deal forward: demo → proposal → close ('deals' lists them)`);
     L('market', 'content, launches, community → brand & leads');
     L('support', 'handle tickets yourself: cuts churn, surfaces insight');
+    if (leakOpen(G)) L('leavers', `call three customers who cancelled: find the real reasons people leave ('leaks' shows the pattern, 'plug <#>' fixes one)`);
   } else {
     L('sell', 'pre-sell: letters of intent & waitlist (investors love LOIs)');
     if (G.p.built >= G.p.need) L('launch', '🚀 ship it to the world');

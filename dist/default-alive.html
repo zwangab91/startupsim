@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Default Alive: one self-contained file (build 4fb944cae3). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build 008cdd6e13). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -519,7 +519,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build 4fb944cae3: 17 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build 008cdd6e13: 18 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -5119,7 +5119,7 @@ EVENTS.act2 = {
   id: 'act2', w: 0, cd: 999,
   setup: (G) => ({ c: aCust(G), r: (topRival(G) || {}).name || null }),
   title: () => 'ACT II — It Works',
-  text: (G, d) => `It happened quietly. ${d.c} renewed without being asked. A stranger signed up, paid, and sent a thank-you note. ${G.p.fitRead != null && sePct(G.p.fitRead) >= 40 ? `${sePct(G.p.fitRead)}% of your customers say they'd be very disappointed to lose ${G.co.name}.` : `Revenue has passed ${money(G.b.mrr)} a month and keeps coming.`}\nThe search is over. You have a product people need and a company that is still ${G.team.length ? G.team.length + 1 + (G.cof ? 1 : 0) + ' people' : G.cof ? 'two people' : 'one person'}. From here the job changes: stop doing everything yourself, start building the machine that does it — people, money, and a moat${d.r ? ` before ${d.r} builds one` : ''}. (Big 🎲 roadmap bets are now open to you.)\nThree things want you this week. You can only start with one. The other two will find you anyway.`,
+  text: (G, d) => `It happened quietly. ${d.c} renewed without being asked. A stranger signed up, paid, and sent a thank-you note. ${G.p.fitRead != null && sePct(G.p.fitRead) >= 40 ? `${sePct(G.p.fitRead)}% of your customers say they'd be very disappointed to lose ${G.co.name}.` : `Revenue has passed ${money(G.b.mrr)} a month and keeps coming.`}\nThe search is over. You have a product people need and a company that is still ${G.team.length ? G.team.length + 1 + (G.cof ? 1 : 0) + ' people' : G.cof ? 'two people' : 'one person'}. From here the job changes: stop doing everything yourself, start building the machine that does it — people, money, and a moat${d.r ? ` before ${d.r} builds one` : ''}. (Big 🎲 roadmap bets are now open to you.)\nAnd a new question replaces “who needs this?”: why do some of the ones who signed up leave? 'leavers' calls three customers who cancelled; every company has three real reasons hidden among the excuses, and each one you fix cuts churn for good ('leaks').\nThree things want you this week. You can only start with one. The other two will find you anyway.`,
   choices: [
     { l: 'People: meet the three candidates your network sent.', r: (G) => { fireEvent(G, 'hire3'); soon(G, 3, 'coffee', 'coffee with a seed investor'); soon(G, 5, 'noticed', 'a rival makes a move'); return `You clear Thursday for interviews. The investor's coffee moves to week ${G.week + 3}.`; } },
     { l: 'Money: take the coffee with the seed investor who keeps emailing.', r: (G) => { fireEvent(G, 'coffee'); soon(G, 2, 'hire3', 'three candidates to meet'); soon(G, 4, 'noticed', 'a rival makes a move'); return `You say yes to the coffee. The candidates agree to wait two weeks.`; } },
@@ -6266,8 +6266,199 @@ EVENTS.ftNotice = {
 
 });
 
+// ── src/leak.js ──
+__def("src/leak.js", function (__m) { __exports(__m, {"CAUSES": () => CAUSES, "leakWeekly": () => leakWeekly, "leaksView": () => leaksView, "leakCmd": () => leakCmd, "leakLine": () => leakLine, "leakOpen": () => leakOpen, "leakFake": () => leakFake}); let ri, rnd, pick, chance, clamp, money, S, say, story, agendaAdd, agendaDrop, energy, xp, rep, addCash, debt, qual, fitChange, recalcMrr, eff; __link("src/util.js", __m, [(n) => (ri = n.ri), (n) => (rnd = n.rnd), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (clamp = n.clamp), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (agendaAdd = n.agendaAdd), (n) => (agendaDrop = n.agendaDrop), (n) => (energy = n.energy), (n) => (xp = n.xp), (n) => (rep = n.rep), (n) => (addCash = n.addCash), (n) => (debt = n.debt), (n) => (qual = n.qual), (n) => (fitChange = n.fitChange), (n) => (recalcMrr = n.recalcMrr), (n) => (eff = n.eff)]); // DEFAULT ALIVE — why customers leave. Once the product works, the question changes from "who needs
+// this?" to "why do the ones who signed up go quiet?". Every company has three real reasons, hidden
+// among plausible ones. 'leavers' calls the customers who cancelled (a focus action, noisy like the
+// interviews), 'leaks' shows what you have heard, 'plug <#>' pays to fix one — a real one cuts churn
+// for good, a wrong guess costs the same and changes nothing.
+
+
+
+const r500 = (x) => Math.max(500, Math.round(x / 500) * 500);
+// fix: kind 'eng' slows the roadmap, 'cash' costs money up front, 'you' takes a focus point a week, 'deal' trades something away
+const CAUSES = {
+  onboard: { n: 'Setup takes too long', q: ['“We never really got it set up.”', '“It was still half-configured when the trial ended.”', '“I kept meaning to finish the import.”'], fix: 'a guided first-run setup', kind: 'eng', w: 3 },
+  single: { n: 'Only one person ever used it', q: ['“When Dana left, nobody else knew how it worked.”', '“It was really just me in there.”', '“The rest of the team never logged in.”'], fix: 'team invites and shared workspaces', kind: 'eng', w: 3 },
+  silent: { n: 'Nobody talks to them after the sale', q: ['“I didn\'t hear from you once after we signed.”', '“I had a question in month two. I never asked it.”', '“We just sort of drifted.”'], fix: 'a check-in call at day 7, 30 and 60', kind: 'you', w: 3 },
+  bugs: { n: 'The same few bugs', q: ['“It broke twice in front of a client.”', '“The export thing. You know the one.”', '“I reported it in March.”'], fix: 'a two-week bug bash', kind: 'eng', w: 2 },
+  wrong: { n: 'Sold to people it was never for', q: ['“Honestly, we were never the right customer.”', '“Your salesperson was great. The product just isn\'t for a team like ours.”', '“We bought it for a problem we don\'t really have.”'], fix: 'a stricter qualification call before every sale', kind: 'deal', w: 1 },
+  bill: { n: 'The bill surprises them', q: ['“The invoice was twice what I expected.”', '“Finance saw the renewal and asked who approved it.”', '“Nobody told me the price went up with usage.”'], fix: 'usage alerts and a renewal notice', kind: 'cash', w: 1 },
+  value: { n: 'They cannot prove it is working', q: ['“My boss asked what we get for this. I had no answer.”', '“I think it helped? I couldn\'t show it.”', '“At budget time it was the easiest line to cut.”'], fix: 'a monthly results report every customer receives', kind: 'eng', w: 3 },
+  switch: { n: 'A rival moves them for free', q: ['“Their team migrated all our data over a weekend.”', '“They matched your price and did the move for us.”', '“It took less effort to leave than to renew.”'], fix: 'annual plans with a discount', kind: 'deal', w: 1 },
+};
+const NOISE = ['“Budget cuts. Nothing personal.”', '“We got acquired; they use something else.”', '“The project it was for got cancelled.”', '“I changed jobs. Ask my replacement.”', '“We went out of business, actually.”', '“No reason, really. Just tidying up subscriptions.”'];
+const SHARES = [0.42, 0.3, 0.2];
+
+function init(G) {
+  if (G.lk) return G.lk;
+  const ids = Object.keys(CAUSES);
+  const real = [];
+  while (real.length < 3) {
+    const id = ids[ri(G, 0, ids.length - 1)];
+    if (!real.includes(id)) real.push(id);
+  }
+  G.lk = { real, clues: {}, fixed: [], tried: [], calls: 0, prog: null, lastLost: -99, lp: 0 };
+  return G.lk;
+}
+const open = (G) => G.p.launched && (G.act || 1) >= 2;
+const share = (lk, id) => (lk.real.includes(id) ? SHARES[lk.real.indexOf(id)] : 0);
+const churnMo = (G) => (G.lastW && G.lastW.churnRate != null ? G.lastW.churnRate * 4.33 * 100 : S(G).churn * 100);
+function costOf(G, id) {
+  const c = CAUSES[id];
+  if (c.kind === 'cash') return { text: `${money(r500(clamp(G.b.mrr * 0.25, 2000, 60000)))}`, cash: r500(clamp(G.b.mrr * 0.25, 2000, 60000)) };
+  if (c.kind === 'eng') return { text: `the roadmap at 60% for ${c.w} weeks`, slow: c.w };
+  if (c.kind === 'you') return { text: `1 focus now and one fewer for ${c.w} weeks`, you: c.w };
+  return { text: id === 'wrong' ? 'about 8% fewer sales from now on' : 'about 4% of MRR in discounts', deal: 1 };
+}
+// what the founder sees: causes heard about at least once, most-mentioned first
+function known(G) {
+  const lk = init(G);
+  return Object.keys(lk.clues).filter((id) => lk.clues[id] > 0).sort((a, b) => lk.clues[b] - lk.clues[a] || (a < b ? -1 : 1));
+}
+
+function leakWeekly(G) {
+  if (!G.p.launched) return;
+  const lk = init(G);
+  if (G.wk && G.wk.lostC > 0) lk.lastLost = G.week;
+  const p = lk.prog;
+  if (p && p.at <= G.week) {
+    lk.prog = null;
+    agendaDrop(G, 'leak');
+    const c = CAUSES[p.id];
+    lk.tried.push(p.id);
+    if (lk.real.includes(p.id)) {
+      const before = churnMo(G);
+      const cut = share(lk, p.id) * 0.4;
+      G.m.churn = Math.max(0.4, G.m.churn * (1 - cut));
+      lk.fixed.push(p.id);
+      const lp = lk.fixed.length === 1 ? 2 : lk.fixed.length === 3 ? 5 : 1;
+      G.okrLp = (G.okrLp || 0) + lp;
+      fitChange(G, 1);
+      story(G, `🩹 LEAK PLUGGED — “${c.n}”: with ${c.fix} in place, the cancellations that used to cite it stop. Churn falls about ${Math.round(cut * 100)}% (from roughly ${before.toFixed(1)}%/mo to ${(before * (1 - cut)).toFixed(1)}%/mo), for good. (+${lp} LP)${lk.fixed.length === 3 ? ' That was the last of the three real reasons: customers now leave for reasons you cannot fix, which is the best kind.' : ` ${3 - lk.fixed.length} real reason${3 - lk.fixed.length > 1 ? 's' : ''} still out there ('leavers').`}`);
+      if (lk.fixed.length === 3) (rep(G, 3), (G.m.conv *= 1.05));
+    } else {
+      story(G, `🩹 “${c.n}”: ${c.fix} went in — and nothing changes. The same number of customers cancel, for the same reasons as before. It was something a few of them said, not the reason they left. ('leavers' for more calls before the next fix.)`);
+    }
+  }
+}
+
+function leavers(G) {
+  const lk = init(G);
+  if (!G.p.launched) return say(G, `Nobody can leave a product that isn't live.`);
+  if (G.week - lk.lastLost > 8) return say(G, `Nobody has cancelled in the last two months — there is no one to call. (Not a bad problem.)`);
+  if (G.focus.left < 1) return say(G, G.focus.max === 0 ? `(no focus this week — you're out)` : `(out of focus this week — 'leavers' NOT done. 'end' starts the next one.)`);
+  G.focus.left--;
+  G.wk.acted++;
+  energy(G, -5);
+  xp(G, 'product', 1);
+  lk.calls++;
+  const live = lk.real.filter((id) => !lk.fixed.includes(id));
+  const decoys = Object.keys(CAUSES).filter((id) => !lk.real.includes(id));
+  const tot = live.reduce((a, id) => a + share(lk, id), 0);
+  const heard = [];
+  const n = 3;
+  for (let i = 0; i < n; i++) {
+    const r = rnd(G);
+    let id = null;
+    if (live.length && r < 0.62) {
+      let x = rnd(G) * tot;
+      for (const k of live) {
+        x -= share(lk, k);
+        if (x <= 0) { id = k; break; }
+      }
+      id = id || live[0];
+    } else if (r < 0.8) id = pick(G, decoys);
+    if (id) {
+      lk.clues[id] = (lk.clues[id] || 0) + 1;
+      heard.push(`   · ${pick(G, CAUSES[id].q)}  → sounds like: ${CAUSES[id].n.toLowerCase()} (heard ${lk.clues[id]}× now)`);
+    } else heard.push(`   · ${pick(G, NOISE)}  → nothing you could have done`);
+  }
+  say(G, `📞 You call ${n} customers who cancelled. Two don't pick up the first time; all three talk in the end.`);
+  for (const h of heard) say(G, h);
+  const top = known(G).filter((id) => !lk.fixed.includes(id) && !lk.tried.includes(id))[0];
+  if (top) say(G, `   'leaks' shows the pattern so far${lk.clues[top] >= 3 ? ` — “${CAUSES[top].n}” has come up ${lk.clues[top]} times: 'plug ${known(G).indexOf(top) + 1}' fixes it (${costOf(G, top).text})` : `; one mention is an anecdote, three is a reason`}.`);
+}
+
+function leaksView(G) {
+  const lk = init(G);
+  const out = [];
+  const ks = known(G);
+  out.push(`WHY THEY LEAVE — churn ${churnMo(G).toFixed(1)}%/mo · ${lk.calls * 3} exit calls made · ${lk.fixed.length} of 3 real reasons fixed`);
+  if (!ks.length) out.push(`  Nothing yet. 'leavers' (1 focus) calls three customers who cancelled. Every company has three real reasons people leave, hidden among things a few of them merely say.`);
+  ks.forEach((id, i) => {
+    const c = CAUSES[id];
+    const n = lk.clues[id];
+    const st = lk.fixed.includes(id) ? '✓ fixed — churn fell' : lk.tried.includes(id) ? '✗ fixed, changed nothing (not a real reason)' : lk.prog && lk.prog.id === id ? `… fix lands in ${Math.max(1, lk.prog.at - G.week)}w` : n >= 3 ? 'a pattern' : n === 2 ? 'maybe' : 'one mention';
+    out.push(`  ${i + 1}  ${c.n.padEnd(36)} heard ${String(n).padStart(2)}×  ${st}${lk.fixed.includes(id) || lk.tried.includes(id) || (lk.prog && lk.prog.id === id) ? '' : ` · fix: ${c.fix} (${costOf(G, id).text})`}`);
+  });
+  if (ks.length) out.push(`  'plug <#>' fixes one (one at a time). A real reason cuts churn for good — the biggest by about 17%, the smallest about 8%. A wrong guess costs the same and changes nothing, so the more often you have heard it, the safer the bet.`);
+  return out;
+}
+
+function plug(G, arg) {
+  const lk = init(G);
+  const ks = known(G);
+  const id = ks[parseInt(arg, 10) - 1];
+  if (!id) return leaksView(G).forEach((l) => say(G, l));
+  const c = CAUSES[id];
+  if (lk.fixed.includes(id) || lk.tried.includes(id)) return say(G, `“${c.n}” has already been dealt with.`);
+  if (lk.prog) return say(G, `The team is still rolling out ${CAUSES[lk.prog.id].fix} (${Math.max(1, lk.prog.at - G.week)}w to go). One fix at a time.`);
+  const k = costOf(G, id);
+  let w = c.w;
+  if (k.cash) {
+    if (G.co.cash < k.cash) return say(G, `That costs ${money(k.cash)}; the company has ${money(G.co.cash)}.`);
+    addCash(G, -k.cash);
+  } else if (k.slow) {
+    G.flags.buildPenalty = Math.min(G.flags.buildPenalty == null ? 1 : G.flags.buildPenalty, 0.6);
+    G.flags.buildPenaltyWeeks = Math.max(G.flags.buildPenaltyWeeks || 0, k.slow);
+    if (id === 'bugs') (debt(G, -8), qual(G, 2));
+  } else if (k.you) {
+    if (G.focus.left < 1) return say(G, `(out of focus this week — the first check-in calls are yours to make. 'end' starts the next week.)`);
+    G.focus.left--;
+    G.wk.acted++;
+    energy(G, -4);
+    G.flags.focusPenalty = Math.max(G.flags.focusPenalty || 0, 1);
+    if (G.team.some((e) => e.role === 'support')) w = 2;
+  } else if (id === 'wrong') G.m.conv *= 0.92;
+  else {
+    G.b.price = Math.max(1, Math.round(G.b.price * 0.96));
+    recalcMrr(G);
+  }
+  lk.prog = { id, at: G.week + w };
+  agendaAdd(G, lk.prog.at, `the fix for “${c.n.toLowerCase()}” shows in the numbers`, 'leak');
+  say(G, `🩹 You commit to ${c.fix} (${k.text}). In ${w} week${w > 1 ? 's' : ''} the cancellations will say whether “${c.n.toLowerCase()}” was a real reason — you have heard it ${lk.clues[id]}×.`);
+}
+
+function leakCmd(G, cmd, args) {
+  if (cmd === 'leavers' || cmd === 'churned' || cmd === 'exitcalls' || cmd === 'exits') return leavers(G), true;
+  if (cmd === 'leaks' || cmd === 'retention' || cmd === 'leak') return leaksView(G).forEach((l) => say(G, l)), true;
+  if (cmd === 'plug' || cmd === 'fix') return plug(G, args[0]), true;
+  return false;
+}
+// one status line from Act II on, until the three real reasons are fixed
+function leakLine(G) {
+  if (!open(G)) return null;
+  const lk = init(G);
+  if (lk.fixed.length >= 3) return null;
+  const ks = known(G).filter((id) => !lk.fixed.includes(id) && !lk.tried.includes(id));
+  const top = ks[0];
+  const p = lk.prog;
+  return `🩹 Why they leave: churn ${churnMo(G).toFixed(1)}%/mo · ${lk.fixed.length}/3 real reasons fixed · ${p ? `fixing “${CAUSES[p.id].n.toLowerCase()}” (${Math.max(1, p.at - G.week)}w)` : top && lk.clues[top] >= 3 ? `“${CAUSES[top].n.toLowerCase()}” heard ${lk.clues[top]}× → 'plug ${known(G).indexOf(top) + 1}'` : `'leavers' calls three who cancelled`}${ks.length ? ` · 'leaks'` : ''}`;
+}
+const leakOpen = open;
+// fabricated state for the deck check and the fuzzer
+function leakFake(G) {
+  const lk = init(G);
+  lk.lastLost = G.week;
+  for (const id of lk.real.slice(0, 2)) lk.clues[id] = 3;
+}
+
+});
+
 // ── src/render.js ──
-__def("src/render.js", function (__m) { __exports(__m, {"milestoneProgress": () => milestoneProgress, "pmfGain": () => pmfGain, "bottleneck": () => bottleneck, "nextMilestone": () => nextMilestone, "fitLabel": () => fitLabel, "status": () => status, "dash": () => dash, "whyView": () => whyView, "agendaLine": () => agendaLine, "pendingList": () => pendingList, "eventBlock": () => eventBlock, "tip": () => tip, "actionsList": () => actionsList, "roadmapView": () => roadmapView, "financeView": () => financeView, "rivalsView": () => rivalsView, "goalsView": () => goalsView, "helpText": () => helpText, "legacyView": () => legacyView, "newGameMenu": () => newGameMenu}); let SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA, BETS, money, num, pct, bar, spark, clamp, dealsLine, unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine, actName, planLine, resLine, S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept, adoptF, adoptX, earlyPool, currentEvent, mLP, mechLine, mechHelp, mechManual, primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, wantPts, CHAN, EXPERIMENTS, expSlots; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (STAGES = n.STAGES), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES), (n) => (PERKS = n.PERKS), (n) => (ROLES = n.ROLES), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS), (n) => (MEDIA = n.MEDIA), (n) => (BETS = n.BETS)]); __link("src/util.js", __m, [(n) => (money = n.money), (n) => (num = n.num), (n) => (pct = n.pct), (n) => (bar = n.bar), (n) => (spark = n.spark), (n) => (clamp = n.clamp)]); __link("src/deals.js", __m, [(n) => (dealsLine = n.dealsLine)]); __link("src/acts.js", __m, [(n) => (unlockLine = n.unlockLine), (n) => (ladderView = n.ladderView), (n) => (motionLine = n.motionLine), (n) => (THESES = n.THESES), (n) => (cultureLine = n.cultureLine), (n) => (stratLine = n.stratLine), (n) => (actName = n.actName), (n) => (planLine = n.planLine), (n) => (resLine = n.resLine)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (costs = n.costs), (n) => (revenueW = n.revenueW), (n) => (netBurnW = n.netBurnW), (n) => (personalBurnW = n.personalBurnW), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (defaultAlive = n.defaultAlive), (n) => (valuation = n.valuation), (n) => (avgMorale = n.avgMorale), (n) => (climLabel = n.climLabel), (n) => (effFit = n.effFit), (n) => (margin = n.margin), (n) => (rivalPressure = n.rivalPressure), (n) => (stageName = n.stageName), (n) => (fmtCust = n.fmtCust), (n) => (spanIssue = n.spanIssue), (n) => (fitF = n.fitF), (n) => (qualF = n.qualF), (n) => (priceF = n.priceF), (n) => (refPrice = n.refPrice), (n) => (deptOutput = n.deptOutput), (n) => (dept = n.dept), (n) => (adoptF = n.adoptF), (n) => (adoptX = n.adoptX), (n) => (earlyPool = n.earlyPool)]); __link("src/events.js", __m, [(n) => (currentEvent = n.currentEvent)]); __link("src/endgame.js", __m, [(n) => (mLP = n.mLP)]); __link("src/mech.js", __m, [(n) => (mechLine = n.mechLine), (n) => (mechHelp = n.mechHelp), (n) => (mechManual = n.mechManual)]); __link("src/market.js", __m, [(n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segRead = n.segRead), (n) => (sePct = n.sePct), (n) => (chanMult = n.chanMult), (n) => (okrLine = n.okrLine), (n) => (inboxLine = n.inboxLine), (n) => (segBonus = n.segBonus), (n) => (wantPts = n.wantPts), (n) => (CHAN = n.CHAN), (n) => (EXPERIMENTS = n.EXPERIMENTS), (n) => (expSlots = n.expSlots)]); // Text rendering: dashboard, views, help.
+__def("src/render.js", function (__m) { __exports(__m, {"milestoneProgress": () => milestoneProgress, "pmfGain": () => pmfGain, "bottleneck": () => bottleneck, "nextMilestone": () => nextMilestone, "fitLabel": () => fitLabel, "status": () => status, "dash": () => dash, "whyView": () => whyView, "agendaLine": () => agendaLine, "pendingList": () => pendingList, "eventBlock": () => eventBlock, "tip": () => tip, "actionsList": () => actionsList, "roadmapView": () => roadmapView, "financeView": () => financeView, "rivalsView": () => rivalsView, "goalsView": () => goalsView, "helpText": () => helpText, "legacyView": () => legacyView, "newGameMenu": () => newGameMenu}); let SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA, BETS, money, num, pct, bar, spark, clamp, dealsLine, unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine, actName, planLine, resLine, S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept, adoptF, adoptX, earlyPool, currentEvent, mLP, mechLine, mechHelp, mechManual, leakLine, leakOpen, primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, wantPts, CHAN, EXPERIMENTS, expSlots; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (STAGES = n.STAGES), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES), (n) => (PERKS = n.PERKS), (n) => (ROLES = n.ROLES), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS), (n) => (MEDIA = n.MEDIA), (n) => (BETS = n.BETS)]); __link("src/util.js", __m, [(n) => (money = n.money), (n) => (num = n.num), (n) => (pct = n.pct), (n) => (bar = n.bar), (n) => (spark = n.spark), (n) => (clamp = n.clamp)]); __link("src/deals.js", __m, [(n) => (dealsLine = n.dealsLine)]); __link("src/acts.js", __m, [(n) => (unlockLine = n.unlockLine), (n) => (ladderView = n.ladderView), (n) => (motionLine = n.motionLine), (n) => (THESES = n.THESES), (n) => (cultureLine = n.cultureLine), (n) => (stratLine = n.stratLine), (n) => (actName = n.actName), (n) => (planLine = n.planLine), (n) => (resLine = n.resLine)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (costs = n.costs), (n) => (revenueW = n.revenueW), (n) => (netBurnW = n.netBurnW), (n) => (personalBurnW = n.personalBurnW), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (defaultAlive = n.defaultAlive), (n) => (valuation = n.valuation), (n) => (avgMorale = n.avgMorale), (n) => (climLabel = n.climLabel), (n) => (effFit = n.effFit), (n) => (margin = n.margin), (n) => (rivalPressure = n.rivalPressure), (n) => (stageName = n.stageName), (n) => (fmtCust = n.fmtCust), (n) => (spanIssue = n.spanIssue), (n) => (fitF = n.fitF), (n) => (qualF = n.qualF), (n) => (priceF = n.priceF), (n) => (refPrice = n.refPrice), (n) => (deptOutput = n.deptOutput), (n) => (dept = n.dept), (n) => (adoptF = n.adoptF), (n) => (adoptX = n.adoptX), (n) => (earlyPool = n.earlyPool)]); __link("src/events.js", __m, [(n) => (currentEvent = n.currentEvent)]); __link("src/endgame.js", __m, [(n) => (mLP = n.mLP)]); __link("src/mech.js", __m, [(n) => (mechLine = n.mechLine), (n) => (mechHelp = n.mechHelp), (n) => (mechManual = n.mechManual)]); __link("src/leak.js", __m, [(n) => (leakLine = n.leakLine), (n) => (leakOpen = n.leakOpen)]); __link("src/market.js", __m, [(n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segRead = n.segRead), (n) => (sePct = n.sePct), (n) => (chanMult = n.chanMult), (n) => (okrLine = n.okrLine), (n) => (inboxLine = n.inboxLine), (n) => (segBonus = n.segBonus), (n) => (wantPts = n.wantPts), (n) => (CHAN = n.CHAN), (n) => (EXPERIMENTS = n.EXPERIMENTS), (n) => (expSlots = n.expSlots)]); // Text rendering: dashboard, views, help.
+
 
 
 
@@ -6415,6 +6606,7 @@ function status(G, world) {
   }
   out.push(`🛠  Product: quality ${Math.round(G.p.quality)} · tech debt ${Math.round(G.p.debt)}% · PMF: ${fitLabel(G)} · ${build}`);
   if (mechLine(G)) out.push(mechLine(G));
+  if (leakLine(G)) out.push(leakLine(G));
   const m = avgMorale(G);
   const teamStr = G.team.length ? `${G.team.length} staff (morale ${Math.round(m)}${m < 45 ? ' ⚠' : ''})` : 'no employees';
   const cof = G.cof ? ` + cofounder ${G.cof.name.split(' ')[0]}${G.cof.conviction < 40 ? ' ⚠' : ''}` : ' · solo founder';
@@ -6463,6 +6655,7 @@ function dash(G, world, profile) {
   if (G.p.launched) out.push(`📈 MRR ${money(G.b.mrr)} (${pct(growthMo(G), 0)}/mo) ${spark(G.h.mrr.slice(-10))} · ${fmtCust(G, G.b.cust)} ${s.unit} · ${fmtCust(G, G.b.leads)} leads · ${pmf} · 🛠 ${build}${G.p.debt > 35 ? ' · debt ' + Math.round(G.p.debt) + '%⚠' : ''}`);
   else out.push(`📈 MVP ${bar(G.p.built / G.p.need, 8)} ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}%${build ? ' ' + build : ''} · ${pmf} · ${G.p.interviews} interviews · ${G.b.lois} LOIs · waitlist ${fmtCust(G, G.b.leads)}`);
   if (mechLine(G)) out.push(mechLine(G));
+  if (leakLine(G)) out.push(leakLine(G));
   const m = avgMorale(G);
   const en = Math.round(f.energy);
   out.push(`⚡ energy ${en}${en < 25 ? '⚠' : ''} · focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, 4 - G.focus.left))} · ${G.team.length ? `team ${G.team.length} (morale ${Math.round(m)}${m < 45 ? '⚠' : ''})` : 'no staff'}${G.cof ? ' + ' + G.cof.name.split(' ')[0] + (G.cof.conviction < 40 ? '⚠' : '') : ''} · you own ${G.cap.founder.toFixed(1)}% of ~${money(valuation(G))}`);
@@ -6633,6 +6826,7 @@ function actionsList(G) {
     L('work <#>', `move a named deal forward: demo → proposal → close ('deals' lists them)`);
     L('market', 'content, launches, community → brand & leads');
     L('support', 'handle tickets yourself: cuts churn, surfaces insight');
+    if (leakOpen(G)) L('leavers', `call three customers who cancelled: find the real reasons people leave ('leaks' shows the pattern, 'plug <#>' fixes one)`);
   } else {
     L('sell', 'pre-sell: letters of intent & waitlist (investors love LOIs)');
     if (G.p.built >= G.p.need) L('launch', '🚀 ship it to the world');
@@ -7972,8 +8166,9 @@ function staffWeekly(G, busy) {
 });
 
 // ── src/engine.js ──
-__def("src/engine.js", function (__m) { __exports(__m, {"VERSION": () => VERSION, "newProfile": () => newProfile, "newRun": () => newRun, "splitInput": () => splitInput, "deliver": () => deliver, "exec": () => exec, "summary": () => summary}); let SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ACHIEVEMENTS, FIRST, LAST, CO_A, CO_B, SMB_NAMES, ENT_NAMES, BIGCOS, MEDIA, ROUNDS, BETS, rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct, S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel, costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod, mxk, recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName, genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView, EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent, sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord, endRun, obituary, initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax, status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView, initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN, milestoneLP, mLP, actsWeekly, setMotion, ladderView, arcsWeekly, mechInit, mechWeekly, mechCmd, mechIntro; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (FEATURES = n.FEATURES), (n) => (SECTOR_FEATURES = n.SECTOR_FEATURES), (n) => (ROLES = n.ROLES), (n) => (STAGES = n.STAGES), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES), (n) => (PERKS = n.PERKS), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS), (n) => (FIRST = n.FIRST), (n) => (LAST = n.LAST), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B), (n) => (SMB_NAMES = n.SMB_NAMES), (n) => (ENT_NAMES = n.ENT_NAMES), (n) => (BIGCOS = n.BIGCOS), (n) => (MEDIA = n.MEDIA), (n) => (ROUNDS = n.ROUNDS), (n) => (BETS = n.BETS)]); __link("src/util.js", __m, [(n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (rf = n.rf), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (gauss = n.gauss), (n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (parseNum = n.parseNum), (n) => (shuffle = n.shuffle), (n) => (pct = n.pct)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (news = n.news), (n) => (later = n.later), (n) => (energy = n.energy), (n) => (eff = n.eff), (n) => (xp = n.xp), (n) => (rep = n.rep), (n) => (morale = n.morale), (n) => (avgMorale = n.avgMorale), (n) => (dept = n.dept), (n) => (deptOutput = n.deptOutput), (n) => (hasExec = n.hasExec), (n) => (effFit = n.effFit), (n) => (fitF = n.fitF), (n) => (qualF = n.qualF), (n) => (priceF = n.priceF), (n) => (margin = n.margin), (n) => (tam = n.tam), (n) => (climF = n.climF), (n) => (climLabel = n.climLabel), (n) => (costs = n.costs), (n) => (revenueW = n.revenueW), (n) => (netBurnW = n.netBurnW), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (valuation = n.valuation), (n) => (refPrice = n.refPrice), (n) => (addCash = n.addCash), (n) => (addCust = n.addCust), (n) => (unitN = n.unitN), (n) => (loseCust = n.loseCust), (n) => (losePct = n.losePct), (n) => (addLeads = n.addLeads), (n) => (recalcMrr = n.recalcMrr), (n) => (fitChange = n.fitChange), (n) => (qual = n.qual), (n) => (debt = n.debt), (n) => (brand = n.brand), (n) => (rivalPressure = n.rivalPressure), (n) => (fmtCust = n.fmtCust), (n) => (stageName = n.stageName), (n) => (dilute = n.dilute), (n) => (defaultAlive = n.defaultAlive), (n) => (gtm = n.gtm), (n) => (acqPrice = n.acqPrice), (n) => (adoptF = n.adoptF), (n) => (earlyPool = n.earlyPool), (n) => (mod = n.mod), (n) => (mxk = n.mxk)]); __link("src/team.js", __m, [(n) => (recruit = n.recruit), (n) => (interview = n.interview), (n) => (offer = n.offer), (n) => (fire = n.fire), (n) => (layoff = n.layoff), (n) => (oneOnOne = n.oneOnOne), (n) => (allHands = n.allHands), (n) => (hireBatch = n.hireBatch), (n) => (arriveHire = n.arriveHire), (n) => (teamWeekly = n.teamWeekly), (n) => (teamView = n.teamView), (n) => (candLine = n.candLine), (n) => (findPerson = n.findPerson), (n) => (personName = n.personName)]); __link("src/raise.js", __m, [(n) => (genInvestors = n.genInvestors), (n) => (openRound = n.openRound), (n) => (showRaise = n.showRaise), (n) => (pitch = n.pitch), (n) => (deck = n.deck), (n) => (accept = n.accept), (n) => (negotiate = n.negotiate), (n) => (cancelRaise = n.cancelRaise), (n) => (raiseWeekly = n.raiseWeekly), (n) => (capView = n.capView)]); __link("src/events.js", __m, [(n) => (EVENTS = n.EVENTS), (n) => (rollEvents = n.rollEvents), (n) => (fireEvent = n.fireEvent), (n) => (currentEvent = n.currentEvent), (n) => (resolveEvent = n.resolveEvent)]); __link("src/sectors.js", __m, [(n) => (sectorGeneric = n.sectorGeneric), (n) => (sectorCatalog = n.sectorCatalog), (n) => (featureByName = n.featureByName), (n) => (sectorQuote = n.sectorQuote), (n) => (launchCopy = n.launchCopy), (n) => (sectorWord = n.sectorWord)]); __link("src/endgame.js", __m, [(n) => (endRun = n.endRun), (n) => (obituary = n.obituary)]); __link("src/deals.js", __m, [(n) => (initDeals = n.initDeals), (n) => (newDeal = n.newDeal), (n) => (dealsView = n.dealsView), (n) => (findDeal = n.findDeal), (n) => (workDeal = n.workDeal), (n) => (dealCmd = n.dealCmd), (n) => (receiveDeal = n.receiveDeal), (n) => (dealsWeekly = n.dealsWeekly), (n) => (dealMax = n.dealMax)]); __link("src/render.js", __m, [(n) => (status = n.status), (n) => (dash = n.dash), (n) => (eventBlock = n.eventBlock), (n) => (tip = n.tip), (n) => (actionsList = n.actionsList), (n) => (roadmapView = n.roadmapView), (n) => (financeView = n.financeView), (n) => (rivalsView = n.rivalsView), (n) => (goalsView = n.goalsView), (n) => (helpText = n.helpText), (n) => (legacyView = n.legacyView), (n) => (newGameMenu = n.newGameMenu), (n) => (milestoneProgress = n.milestoneProgress), (n) => (whyView = n.whyView)]); __link("src/market.js", __m, [(n) => (initMarket = n.initMarket), (n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segBonus = n.segBonus), (n) => (wantPts = n.wantPts), (n) => (targetBonus = n.targetBonus), (n) => (chanMult = n.chanMult), (n) => (marketWeekly = n.marketWeekly), (n) => (findSeg = n.findSeg), (n) => (sePct = n.sePct), (n) => (segRead = n.segRead), (n) => (setTarget = n.setTarget), (n) => (segmentsView = n.segmentsView), (n) => (lossReasons = n.lossReasons), (n) => (expView = n.expView), (n) => (expStart = n.expStart), (n) => (expWeekly = n.expWeekly), (n) => (inboxAdd = n.inboxAdd), (n) => (inboxWeekly = n.inboxWeekly), (n) => (inboxView = n.inboxView), (n) => (inboxDo = n.inboxDo), (n) => (okrWeekly = n.okrWeekly), (n) => (CHAN = n.CHAN)]); __link("src/endgame.js", __m, [(n) => (milestoneLP = n.milestoneLP), (n) => (mLP = n.mLP)]); __link("src/acts.js", __m, [(n) => (actsWeekly = n.actsWeekly), (n) => (setMotion = n.setMotion), (n) => (ladderView = n.ladderView)]); __link("src/arcs.js", __m, [(n) => (arcsWeekly = n.arcsWeekly)]); __link("src/mech.js", __m, [(n) => (mechInit = n.mechInit), (n) => (mechWeekly = n.mechWeekly), (n) => (mechCmd = n.mechCmd), (n) => (mechIntro = n.mechIntro)]); // DEFAULT ALIVE — core engine: state, commands, weekly simulation.
+__def("src/engine.js", function (__m) { __exports(__m, {"VERSION": () => VERSION, "newProfile": () => newProfile, "newRun": () => newRun, "splitInput": () => splitInput, "deliver": () => deliver, "exec": () => exec, "summary": () => summary}); let SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ACHIEVEMENTS, FIRST, LAST, CO_A, CO_B, SMB_NAMES, ENT_NAMES, BIGCOS, MEDIA, ROUNDS, BETS, rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct, S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel, costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod, mxk, recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName, genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView, EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent, sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord, endRun, obituary, initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax, status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView, initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN, milestoneLP, mLP, actsWeekly, setMotion, ladderView, arcsWeekly, mechInit, mechWeekly, mechCmd, mechIntro, leakWeekly, leakCmd; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (FEATURES = n.FEATURES), (n) => (SECTOR_FEATURES = n.SECTOR_FEATURES), (n) => (ROLES = n.ROLES), (n) => (STAGES = n.STAGES), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES), (n) => (PERKS = n.PERKS), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS), (n) => (FIRST = n.FIRST), (n) => (LAST = n.LAST), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B), (n) => (SMB_NAMES = n.SMB_NAMES), (n) => (ENT_NAMES = n.ENT_NAMES), (n) => (BIGCOS = n.BIGCOS), (n) => (MEDIA = n.MEDIA), (n) => (ROUNDS = n.ROUNDS), (n) => (BETS = n.BETS)]); __link("src/util.js", __m, [(n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (rf = n.rf), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (gauss = n.gauss), (n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (parseNum = n.parseNum), (n) => (shuffle = n.shuffle), (n) => (pct = n.pct)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (news = n.news), (n) => (later = n.later), (n) => (energy = n.energy), (n) => (eff = n.eff), (n) => (xp = n.xp), (n) => (rep = n.rep), (n) => (morale = n.morale), (n) => (avgMorale = n.avgMorale), (n) => (dept = n.dept), (n) => (deptOutput = n.deptOutput), (n) => (hasExec = n.hasExec), (n) => (effFit = n.effFit), (n) => (fitF = n.fitF), (n) => (qualF = n.qualF), (n) => (priceF = n.priceF), (n) => (margin = n.margin), (n) => (tam = n.tam), (n) => (climF = n.climF), (n) => (climLabel = n.climLabel), (n) => (costs = n.costs), (n) => (revenueW = n.revenueW), (n) => (netBurnW = n.netBurnW), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (valuation = n.valuation), (n) => (refPrice = n.refPrice), (n) => (addCash = n.addCash), (n) => (addCust = n.addCust), (n) => (unitN = n.unitN), (n) => (loseCust = n.loseCust), (n) => (losePct = n.losePct), (n) => (addLeads = n.addLeads), (n) => (recalcMrr = n.recalcMrr), (n) => (fitChange = n.fitChange), (n) => (qual = n.qual), (n) => (debt = n.debt), (n) => (brand = n.brand), (n) => (rivalPressure = n.rivalPressure), (n) => (fmtCust = n.fmtCust), (n) => (stageName = n.stageName), (n) => (dilute = n.dilute), (n) => (defaultAlive = n.defaultAlive), (n) => (gtm = n.gtm), (n) => (acqPrice = n.acqPrice), (n) => (adoptF = n.adoptF), (n) => (earlyPool = n.earlyPool), (n) => (mod = n.mod), (n) => (mxk = n.mxk)]); __link("src/team.js", __m, [(n) => (recruit = n.recruit), (n) => (interview = n.interview), (n) => (offer = n.offer), (n) => (fire = n.fire), (n) => (layoff = n.layoff), (n) => (oneOnOne = n.oneOnOne), (n) => (allHands = n.allHands), (n) => (hireBatch = n.hireBatch), (n) => (arriveHire = n.arriveHire), (n) => (teamWeekly = n.teamWeekly), (n) => (teamView = n.teamView), (n) => (candLine = n.candLine), (n) => (findPerson = n.findPerson), (n) => (personName = n.personName)]); __link("src/raise.js", __m, [(n) => (genInvestors = n.genInvestors), (n) => (openRound = n.openRound), (n) => (showRaise = n.showRaise), (n) => (pitch = n.pitch), (n) => (deck = n.deck), (n) => (accept = n.accept), (n) => (negotiate = n.negotiate), (n) => (cancelRaise = n.cancelRaise), (n) => (raiseWeekly = n.raiseWeekly), (n) => (capView = n.capView)]); __link("src/events.js", __m, [(n) => (EVENTS = n.EVENTS), (n) => (rollEvents = n.rollEvents), (n) => (fireEvent = n.fireEvent), (n) => (currentEvent = n.currentEvent), (n) => (resolveEvent = n.resolveEvent)]); __link("src/sectors.js", __m, [(n) => (sectorGeneric = n.sectorGeneric), (n) => (sectorCatalog = n.sectorCatalog), (n) => (featureByName = n.featureByName), (n) => (sectorQuote = n.sectorQuote), (n) => (launchCopy = n.launchCopy), (n) => (sectorWord = n.sectorWord)]); __link("src/endgame.js", __m, [(n) => (endRun = n.endRun), (n) => (obituary = n.obituary)]); __link("src/deals.js", __m, [(n) => (initDeals = n.initDeals), (n) => (newDeal = n.newDeal), (n) => (dealsView = n.dealsView), (n) => (findDeal = n.findDeal), (n) => (workDeal = n.workDeal), (n) => (dealCmd = n.dealCmd), (n) => (receiveDeal = n.receiveDeal), (n) => (dealsWeekly = n.dealsWeekly), (n) => (dealMax = n.dealMax)]); __link("src/render.js", __m, [(n) => (status = n.status), (n) => (dash = n.dash), (n) => (eventBlock = n.eventBlock), (n) => (tip = n.tip), (n) => (actionsList = n.actionsList), (n) => (roadmapView = n.roadmapView), (n) => (financeView = n.financeView), (n) => (rivalsView = n.rivalsView), (n) => (goalsView = n.goalsView), (n) => (helpText = n.helpText), (n) => (legacyView = n.legacyView), (n) => (newGameMenu = n.newGameMenu), (n) => (milestoneProgress = n.milestoneProgress), (n) => (whyView = n.whyView)]); __link("src/market.js", __m, [(n) => (initMarket = n.initMarket), (n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segBonus = n.segBonus), (n) => (wantPts = n.wantPts), (n) => (targetBonus = n.targetBonus), (n) => (chanMult = n.chanMult), (n) => (marketWeekly = n.marketWeekly), (n) => (findSeg = n.findSeg), (n) => (sePct = n.sePct), (n) => (segRead = n.segRead), (n) => (setTarget = n.setTarget), (n) => (segmentsView = n.segmentsView), (n) => (lossReasons = n.lossReasons), (n) => (expView = n.expView), (n) => (expStart = n.expStart), (n) => (expWeekly = n.expWeekly), (n) => (inboxAdd = n.inboxAdd), (n) => (inboxWeekly = n.inboxWeekly), (n) => (inboxView = n.inboxView), (n) => (inboxDo = n.inboxDo), (n) => (okrWeekly = n.okrWeekly), (n) => (CHAN = n.CHAN)]); __link("src/endgame.js", __m, [(n) => (milestoneLP = n.milestoneLP), (n) => (mLP = n.mLP)]); __link("src/acts.js", __m, [(n) => (actsWeekly = n.actsWeekly), (n) => (setMotion = n.setMotion), (n) => (ladderView = n.ladderView)]); __link("src/arcs.js", __m, [(n) => (arcsWeekly = n.arcsWeekly)]); __link("src/mech.js", __m, [(n) => (mechInit = n.mechInit), (n) => (mechWeekly = n.mechWeekly), (n) => (mechCmd = n.mechCmd), (n) => (mechIntro = n.mechIntro)]); __link("src/leak.js", __m, [(n) => (leakWeekly = n.leakWeekly), (n) => (leakCmd = n.leakCmd)]); // DEFAULT ALIVE — core engine: state, commands, weekly simulation.
 // Pure: exec(P, input, world) mutates P = { profile, G } and returns text.
+
 
 
 
@@ -8978,6 +9173,7 @@ function endWeek(G, world) {
     betWeekly(G);
     actsWeekly(G, ensureIdea);
     arcsWeekly(G);
+    leakWeekly(G);
     if (G.p.launched && G.p.backlog.filter((x) => !x.bet).length < 6 && chance(G, clamp(0.1 + dept(G, 'support').length * 0.04 + dept(G, 'sales').length * 0.02 + (W.support ? 0.3 : 0) + (G.cof ? 0.04 : 0), 0, 0.5))) {
       const f = addIdea(G);
       f.known = 1;
@@ -9100,7 +9296,7 @@ function endWeek(G, world) {
 
 // ───────────────────────── command dispatch ─────────────────────────
 const ALIASES = { s: 'status', st: 'status', a: 'actions', e: 'end', next: 'end', n: 'end', c: 'choose', ch: 'choose', fin: 'finance', money: 'finance', t: 'team', r: 'roadmap', product: 'roadmap', backlog: 'roadmap', candidates: 'cands', investors: 'raise', market: 'market', rivals: 'rivals', competitors: 'rivals', goals: 'goals', milestones: 'goals', '1:1': '1on1', oneonone: '1on1', '?': 'help', h: 'help', sleep: 'rest', vacation: 'rest', interviews: 'talk', dev: 'code', sales: 'sell', mkt: 'market', lb: 'rank', leaderboard: 'rank', chat: 'say', achievements: 'legacy', captable: 'cap', seg: 'segments', segs: 'segments', segment: 'segments', who: 'segments', experiment: 'exp', experiments: 'exp', growth: 'exp', opp: 'inbox', opps: 'inbox', mail: 'inbox', funnel: 'why', diagnose: 'why', explain: 'why', sellco: 'banker', mna: 'acquire', message: 'dm', whisper: 'dm', profile: 'look', dashboard: 'status', pipeline: 'deals', accounts: 'deals', demo: 'work', discount: 'deal', promise: 'deal', drop: 'deal', refer: 'deal' };
-const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals', 'compute', 'risk', 'stock']);
+const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals', 'leaks', 'compute', 'risk', 'stock']);
 
 function needFocus(G, n = 1, what = '') {
   if (G.focus.left < n) {
@@ -9634,6 +9830,7 @@ function runCmd0(P, line, world) {
       }
       return G.evq.length ? 'stop' : undefined;
     default:
+      if (leakCmd(G, cmd, args)) return;
       if (mechCmd(G, cmd, args)) return;
       say(G, `Unknown command '${cmd}'. Try 'actions' or 'help'.`);
       return 'stop';
@@ -9939,7 +10136,7 @@ function summary(P) {
 });
 
 // ── src/view.js ──
-__def("src/view.js", function (__m) { __exports(__m, {"ENERGY_COST": () => ENERGY_COST, "REST_GAIN": () => REST_GAIN, "energyDelta": () => energyDelta, "vitals": () => vitals, "focusActions": () => focusActions, "recruitRoles": () => recruitRoles, "teamRows": () => teamRows, "candRows": () => candRows, "teamOptions": () => teamOptions, "roadmapModel": () => roadmapModel, "moneyModel": () => moneyModel, "raiseModel": () => raiseModel, "marketModel": () => marketModel, "growthModel": () => growthModel, "dealsModel": () => dealsModel, "inboxModel": () => inboxModel, "goalsModel": () => goalsModel, "rivalsModel": () => rivalsModel, "startOptions": () => startOptions, "perkRows": () => perkRows}); let SECTORS, BACKGROUNDS, ROLES, TRAITS, ROUNDS, INV_QUIRKS, PERKS, MEDIA, MILESTONES, SIDE_MILESTONES, clamp, money, S, costs, netBurnW, personalBurnW, selfFunded, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, stageName, fmtCust, ownership, hasExec, margin, rivalPressure, nextMilestone, milestoneProgress, pendingList, fitLabel, agendaLine, actName, planLine, resLine, availableRounds, traction, fairPost, core, mkt, rse, mechLine; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (ROLES = n.ROLES), (n) => (TRAITS = n.TRAITS), (n) => (ROUNDS = n.ROUNDS), (n) => (INV_QUIRKS = n.INV_QUIRKS), (n) => (PERKS = n.PERKS), (n) => (MEDIA = n.MEDIA), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES)]); __link("src/util.js", __m, [(n) => (clamp = n.clamp), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (costs = n.costs), (n) => (netBurnW = n.netBurnW), (n) => (personalBurnW = n.personalBurnW), (n) => (selfFunded = n.selfFunded), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (defaultAlive = n.defaultAlive), (n) => (valuation = n.valuation), (n) => (avgMorale = n.avgMorale), (n) => (climLabel = n.climLabel), (n) => (stageName = n.stageName), (n) => (fmtCust = n.fmtCust), (n) => (ownership = n.ownership), (n) => (hasExec = n.hasExec), (n) => (margin = n.margin), (n) => (rivalPressure = n.rivalPressure)]); __link("src/render.js", __m, [(n) => (nextMilestone = n.nextMilestone), (n) => (milestoneProgress = n.milestoneProgress), (n) => (pendingList = n.pendingList), (n) => (fitLabel = n.fitLabel), (n) => (agendaLine = n.agendaLine)]); __link("src/acts.js", __m, [(n) => (actName = n.actName), (n) => (planLine = n.planLine), (n) => (resLine = n.resLine)]); __link("src/raise.js", __m, [(n) => (availableRounds = n.availableRounds), (n) => (traction = n.traction), (n) => (fairPost = n.fairPost)]); __link("src/core.js", __m, [(n) => (core = n)]); __link("src/market.js", __m, [(n) => (mkt = n)]); __link("src/raise.js", __m, [(n) => (rse = n)]); __link("src/mech.js", __m, [(n) => (mechLine = n.mechLine)]); // Structured view models for graphical clients (pure, no DOM, no I/O).
+__def("src/view.js", function (__m) { __exports(__m, {"ENERGY_COST": () => ENERGY_COST, "REST_GAIN": () => REST_GAIN, "energyDelta": () => energyDelta, "vitals": () => vitals, "focusActions": () => focusActions, "recruitRoles": () => recruitRoles, "teamRows": () => teamRows, "candRows": () => candRows, "teamOptions": () => teamOptions, "roadmapModel": () => roadmapModel, "moneyModel": () => moneyModel, "raiseModel": () => raiseModel, "marketModel": () => marketModel, "growthModel": () => growthModel, "dealsModel": () => dealsModel, "inboxModel": () => inboxModel, "goalsModel": () => goalsModel, "rivalsModel": () => rivalsModel, "startOptions": () => startOptions, "perkRows": () => perkRows}); let SECTORS, BACKGROUNDS, ROLES, TRAITS, ROUNDS, INV_QUIRKS, PERKS, MEDIA, MILESTONES, SIDE_MILESTONES, clamp, money, S, costs, netBurnW, personalBurnW, selfFunded, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, stageName, fmtCust, ownership, hasExec, margin, rivalPressure, nextMilestone, milestoneProgress, pendingList, fitLabel, agendaLine, actName, planLine, resLine, availableRounds, traction, fairPost, core, mkt, rse, mechLine, leakLine; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (ROLES = n.ROLES), (n) => (TRAITS = n.TRAITS), (n) => (ROUNDS = n.ROUNDS), (n) => (INV_QUIRKS = n.INV_QUIRKS), (n) => (PERKS = n.PERKS), (n) => (MEDIA = n.MEDIA), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES)]); __link("src/util.js", __m, [(n) => (clamp = n.clamp), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (costs = n.costs), (n) => (netBurnW = n.netBurnW), (n) => (personalBurnW = n.personalBurnW), (n) => (selfFunded = n.selfFunded), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (defaultAlive = n.defaultAlive), (n) => (valuation = n.valuation), (n) => (avgMorale = n.avgMorale), (n) => (climLabel = n.climLabel), (n) => (stageName = n.stageName), (n) => (fmtCust = n.fmtCust), (n) => (ownership = n.ownership), (n) => (hasExec = n.hasExec), (n) => (margin = n.margin), (n) => (rivalPressure = n.rivalPressure)]); __link("src/render.js", __m, [(n) => (nextMilestone = n.nextMilestone), (n) => (milestoneProgress = n.milestoneProgress), (n) => (pendingList = n.pendingList), (n) => (fitLabel = n.fitLabel), (n) => (agendaLine = n.agendaLine)]); __link("src/acts.js", __m, [(n) => (actName = n.actName), (n) => (planLine = n.planLine), (n) => (resLine = n.resLine)]); __link("src/raise.js", __m, [(n) => (availableRounds = n.availableRounds), (n) => (traction = n.traction), (n) => (fairPost = n.fairPost)]); __link("src/core.js", __m, [(n) => (core = n)]); __link("src/market.js", __m, [(n) => (mkt = n)]); __link("src/raise.js", __m, [(n) => (rse = n)]); __link("src/mech.js", __m, [(n) => (mechLine = n.mechLine)]); __link("src/leak.js", __m, [(n) => (leakLine = n.leakLine)]); // Structured view models for graphical clients (pure, no DOM, no I/O).
 // Everything here is read-only and derived from G through the same helpers the
 // text views in render.js use. Nothing in this file changes game rules.
 //
@@ -9958,6 +10155,7 @@ __def("src/view.js", function (__m) { __exports(__m, {"ENERGY_COST": () => ENERG
 
 // Newer engine modules are read through their namespace and every use is
 // guarded, so a renamed helper degrades one widget instead of the whole client.
+
 
 
 
@@ -10059,7 +10257,7 @@ function vitals(G) {
     mech: mechLine(G), // the sector's own status line (inventory, compute, liquidity, compliance) or null
     deals: G.p.launched && G.dl && Array.isArray(G.dl.list) ? G.dl.list.length : 0,
     // strip the CLI command hints, e.g. "2 candidates waiting ('cands')"
-    pending: [...pendingList(G).map((p) => p.replace(/\s*\('[^']*'\)/g, '').replace(/\s+—\s+'[^']*'.*$/, '')), ...[planLine(G), resLine(G), agendaLine(G)].filter(Boolean).map((l) => l.replace(/^\S+\s/, ''))],
+    pending: [...pendingList(G).map((p) => p.replace(/\s*\('[^']*'\)/g, '').replace(/\s+—\s+'[^']*'.*$/, '')), ...[planLine(G), resLine(G), leakLine(G), agendaLine(G)].filter(Boolean).map((l) => l.replace(/^\S+\s/, ''))],
   };
 }
 

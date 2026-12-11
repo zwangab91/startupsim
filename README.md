@@ -78,6 +78,8 @@ runs the interrupted commands up to the next `end`; `go` runs whatever is still 
 - Sector mechanics that change what you do each week: production runs and inventory in
   hardware, the compute bill and model generations in AI tools, two-sided liquidity and
   the take rate in marketplaces, compliance and a sponsor bank in fintech
+- After product-market fit, a second investigation: call the customers who cancelled, separate
+  the three real reasons people leave from the excuses, and fix them one at a time
 - Growth experiments with permanent wins, an inbox of expiring opportunities,
   quarterly objectives
 - The chasm: early adopters in a segment run out (around $50–100k MRR), and growth fades
@@ -95,7 +97,7 @@ runs the interrupted commands up to the next `end`; `go` runs whatever is still 
 
 ## Layout
 
-- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `acts.js`, `arcs.js`, `mech.js`, `sectors.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
+- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `acts.js`, `arcs.js`, `leak.js`, `mech.js`, `sectors.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
 - `cli.js`, `play` — terminal client and the file-backed shared world
 - `web/`, `src/view.js`, `server.js` — browser client, its view models and a static dev server
 - `tools/build-web.js` — bundles the browser client into `dist/default-alive.html`
