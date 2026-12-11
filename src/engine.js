@@ -1072,7 +1072,29 @@ function endWeek(G, world) {
   let head;
   if (G.p.launched) head = `+${fmtCust(G, W.newC)} −${fmtCust(G, W.lostC)} ${s.unit} · MRR ${money(G.b.mrr)} (${dM >= 0 ? '+' : '−'}${money(Math.abs(dM))})`;
   else head = `MVP ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}%${W.build && W.build.total > 0 ? ` (+${Math.round(W.build.total)} pts)` : ''}`;
+  // the number founders actually watch: how many weeks in a row revenue went up
+  let streakMsg = null;
+  if (G.p.launched && prevM > 0) {
+    const st = (G.streak = G.streak || { n: 0, best: 0, paid: 0 });
+    if (dM > prevM * 0.001) {
+      st.n++;
+      st.best = Math.max(st.best, st.n);
+      if (st.n >= 3) head += ` · 🔥 ${st.n} weeks of growth in a row`;
+      const tier = [10, 20, 30, 52].indexOf(st.n);
+      if (tier >= 0 && st.paid <= tier) {
+        st.paid = tier + 1;
+        const lp = [1, 1, 2, 3][tier];
+        G.okrLp = (G.okrLp || 0) + lp;
+        rep(G, 1);
+        streakMsg = `🔥 ${st.n} straight weeks of growth — the kind of chart investors screenshot. (+${lp} LP, reputation up)`;
+      }
+    } else {
+      if (st.n >= 5) streakMsg = `The growth streak ends at ${st.n} weeks${st.n >= st.best && st.n >= 8 ? ' — your longest yet' : ''}. A flat week is a week; two is a trend.`;
+      st.n = 0;
+    }
+  }
   say(G, `━━ Week ${G.week - 1} ━━ ${head}`);
+  if (streakMsg) say(G, ' • ' + streakMsg);
   for (const l of lines.slice(0, 10)) say(G, ' • ' + l);
   if (lines.length > 10) say(G, ` • …and ${lines.length - 10} more ('log')`);
   if (G.p.launched && W.leadsIn != null) {
