@@ -454,6 +454,7 @@ export function financeView(G) {
   const nb = netBurnW(G) * m;
   out.push(`  ─────────────────────────`);
   out.push(`  Net            ${money(-nb).padStart(9)}/mo   · cash ${money(G.co.cash)} · runway ${runwayStr(G)} · ${aliveNow(G) ? 'DEFAULT ALIVE' : 'default dead'}`);
+  if (G.co.stage === 0 && !G.st.raised && personalBurnW(G) > 0) out.push(`  + your living   ${money(-personalBurnW(G) * m).padStart(8)}/mo   → ${money((nb + personalBurnW(G) * m))}/mo leaves your savings in total: that is the “burn” on the status line while you are self-funded.`);
   out.push(`Personal: savings ${money(G.f.savings)} · living costs ${money(G.f.living * 52)}/yr · your salary ${money(G.f.salary)}/yr${G.f.ccDebt ? ' · credit card debt ' + money(G.f.ccDebt) : ''}`);
   if (G.p.launched) {
     const s = S(G);
@@ -462,7 +463,7 @@ export function financeView(G) {
     out.push(`Unit economics: price ${money(G.b.price)}/mo · churn ${churnMo.toFixed(1)}%/mo · LTV ~${money(ltv)}${G.lastW.cac ? ' · blended CAC ~' + money(G.lastW.cac) + ' → LTV/CAC ' + (ltv / G.lastW.cac > 20 ? '20x+ (you are barely spending to acquire customers)' : (ltv / G.lastW.cac).toFixed(1) + 'x') : ''}`);
     out.push(`Funnel last week: ${fmtCust(G, G.lastW.leadsIn || 0)} new leads (word-of-mouth ${fmtCust(G, G.lastW.wom || 0)}, content ${fmtCust(G, G.lastW.content || 0)}, ads ${fmtCust(G, G.lastW.adLeads || 0)}, outbound ${fmtCust(G, G.lastW.outbound || 0)}) → ${fmtCust(G, G.lastW.newC)} won · conversion ${(100 * (G.lastW.conv || 0)).toFixed(1)}%`);
     const ref = refPrice(G);
-    out.push(`Pricing read: your current customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? `You are priced BELOW perceived value: 'price ${Math.round(ref * 0.95)}' would raise revenue per customer with little effect on sales.` : 'Price is about right.'}`);
+    out.push(`Pricing read: your current customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? `You are priced BELOW perceived value. New customers would pay more without blinking; existing ones signed at ${money(G.b.price)}, so raise in steps — 'price ${Math.round(Math.min(ref * 0.95, G.b.price * 1.25))}' now (the command shows what it costs before anything changes), the next step in six months.` : 'Price is about right.'}`);
   }
   out.push(`History: MRR ${spark(G.h.mrr.slice(-26))}  cash ${spark(G.h.cash.slice(-26))}`);
   return out;
