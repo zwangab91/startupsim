@@ -13,7 +13,7 @@ import { sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, s
 import { endRun, obituary } from './endgame.js';
 import { initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax } from './deals.js';
 import { status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView } from './render.js';
-import { initMarket, primary, servedSegs, segBonus, wantPts, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
+import { initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
 import { milestoneLP, mLP } from './endgame.js';
 import { actsWeekly, setMotion, ladderView } from './acts.js';
 
@@ -171,9 +171,13 @@ function doCode(G) {
 }
 function readFit(G, sd0) {
   const sd = sd0 || (G.perks.includes('scars') ? 4 : 7);
-  const r = clamp(G.p.fit + G.mk.bonus + gauss(G, 0, sd), 0, 100);
+  const truth = G.p.fit + G.mk.bonus;
+  const r = clamp(truth + gauss(G, 0, sd), 0, 100);
   const a = Math.max(0.3, 1 / (G.p.reads + 1));
+  // what really changed since the last read shows up at once; only the measurement error is averaged out
+  if (G.p.fitRead != null && G.p.readAt != null) G.p.fitRead = clamp(G.p.fitRead + (truth - G.p.readAt), 0, 100);
   G.p.fitRead = G.p.fitRead == null ? r : G.p.fitRead * (1 - a) + r * a;
+  G.p.readAt = truth;
   G.p.reads++;
 }
 function ensureIdea(G, name, seg) {
@@ -525,7 +529,17 @@ function shipFeature(G, f) {
     G.p.fitCap += 1.5;
     react += ' Depth like this raises the ceiling on what the product can be.';
   }
-  if (sv.length) react = `🎯 A must-have for ${sv.map((x) => x.n).join(' & ')} — their PMF jumps (+${wantPts(sv[0].wants.indexOf(f.n))} fit).`;
+  if (sv.length) {
+    // the jump lands the week it ships, weighted by how much of your customer base wanted it
+    const i0 = G.p.shipped.lastIndexOf(f.n);
+    const t1 = targetBonus(G);
+    if (i0 >= 0) G.p.shipped.splice(i0, 1);
+    const t0 = targetBonus(G);
+    if (i0 >= 0) G.p.shipped.splice(i0, 0, f.n);
+    const jump = Math.max(0, t1 - t0);
+    G.mk.bonus += jump;
+    react = `🎯 A must-have for ${sv.map((x) => x.n).join(' & ')} — PMF +${Math.max(1, Math.round(jump * 0.6))} points${G.mk.served.length > sv.length ? ` (it matters to ${sv.length} of your ${G.mk.served.length} target segments)` : ''}.`;
+  }
   else if (fans.length) react += ` (${fans.map((x) => x.n).join(' & ')} would love this — you're not targeting them.)`;
   G.wk.fitGain = (G.wk.fitGain || 0) + gain;
   const capped = before + gain > G.p.fitCap + 0.5 ? ' (PMF is near this idea\'s ceiling.)' : '';
@@ -674,7 +688,7 @@ function processPending(G) {
       case 'banker': {
         G.flags.banker = 0;
         const hot = growthMo(G) > 8 ? 1.25 : 1;
-        fireEvent(G, 'acqoffer', { co: pick(G, BIGCOS), price: Math.round(acqPrice(G, rf(G, 0.9, 1.5) * hot) / 1e5) * 1e5 });
+        fireEvent(G, 'acqoffer', { co: pick(G, BIGCOS), price: Math.round(acqPrice(G, rf(G, 0.9, 1.5) * hot) / 1e5) * 1e5, banker: true });
         break;
       }
       case 'acqchurn': {
@@ -735,7 +749,8 @@ function checkMilestones(G) {
     if (G.miles[m.id] != null) continue;
     if (milestoneProgress(G, m) >= m.t) {
       G.miles[m.id] = G.week;
-      story(G, `🏆 MILESTONE: ${m.n}!  (+${mLP(G, m)} LP banked${mLP(G, m) < m.lp ? ' — you have been here before' : ''})`);
+      const pb = (G.pb || {})[m.id];
+      story(G, `🏆 MILESTONE: ${m.n}!  (+${mLP(G, m)} LP banked${pb == null ? '' : G.week < pb ? ` — ⚡ PERSONAL BEST: week ${G.week}, ${pb - G.week} week${pb - G.week === 1 ? '' : 's'} faster than your record` : ` — your record is week ${pb}; beating it pays in full`})`);
       energy(G, 5);
       morale(G, 4);
       if (m.lp >= 5) {
@@ -816,7 +831,7 @@ function endWeek(G, world) {
     if (!G.flags.chasmWarn && !G.flags.chasm && G.b.cust / earlyPool(G) >= 0.42) {
       G.flags.chasmWarn = G.week;
       const sv = servedSegs(G);
-      story(G, `🧗 Heads-up: you've already reached about ${Math.round((G.b.cust / earlyPool(G)) * 100)}% of the early adopters among ${sv.length ? sv.map((x) => x.n).join(' + ') : 'your market'}. Past ~60% new leads start to dry up. The founders who cross that gap start learning their SECOND segment before they need it ('segments', 'talk <#>').`);
+      story(G, `🧗 Heads-up: you've already reached about ${Math.min(100, Math.round((G.b.cust / earlyPool(G)) * 100))}% of the early adopters among ${sv.length ? sv.map((x) => x.n).join(' + ') : 'your market'}. Past ~60% new leads start to dry up. The founders who cross that gap start learning their SECOND segment before they need it ('segments', 'talk <#>').`);
     }
     if (ad < 0.97 && !G.flags.chasm) {
       G.flags.chasm = G.week;
@@ -1149,7 +1164,7 @@ function runCmd0(P, line, world) {
   if (blocked) {
     say(G, `A decision is waiting — deal with it first:`);
     eventBlock(G).forEach((l) => say(G, l));
-    return 'stop';
+    return 'blocked';
   }
 
   switch (cmd) {
@@ -1554,6 +1569,7 @@ function runCmd0(P, line, world) {
       if ((G.flags.expansions || 0) >= 3) return say(G, `You're already everywhere.`);
       const cost = Math.max(750000, G.b.mrr * 4);
       if (G.co.cash < cost) return say(G, `Expansion costs ${money(cost)}. You have ${money(G.co.cash)}.`);
+      if ((args[0] || '').toLowerCase() !== 'confirm') return say(G, `OPEN A NEW MARKET: ${money(cost)} up front (you have ${money(G.co.cash)}), live in ~16 weeks. Your addressable market grows 80% and lead flow 20% — a way across the chasm when the early adopters run out. ${3 - (G.flags.expansions || 0)} of 3 expansions left. → 'expand confirm'`);
       addCash(G, -cost);
       G.flags.expansions = (G.flags.expansions || 0) + 1;
       later(G, 16, 'expand', {});
@@ -1675,6 +1691,7 @@ function bankLP(P) {
   if (!G) return;
   const banked = milestoneLP(G);
   P.profile.milesLive = Object.keys(G.miles);
+  P.profile.pbLive = { ...G.miles };
   const d = banked - (G.lpPaid || 0);
   if (d > 0) {
     P.profile.lp += d;
@@ -1723,6 +1740,7 @@ export function deliver(P, items) {
 export function exec(P, input, world) {
   const out = [];
   P.halt = false;
+  P.blocked = false;
   let cmds = splitInput(input);
   if (!cmds.length) cmds.push('status');
   // 'go' runs whatever a decision interrupted last time (the real-time host expands it itself)
@@ -1777,8 +1795,12 @@ export function exec(P, input, world) {
       const pf = P.profile;
       pf.milesSeen = [...new Set([...(pf.milesSeen || []), ...(pf.milesLive || [])])];
       pf.milesLive = [];
+      pf.pb = pf.pb || {};
+      for (const [k, w] of Object.entries(pf.pbLive || {})) pf.pb[k] = pf.pb[k] == null ? w : Math.min(pf.pb[k], w);
+      pf.pbLive = {};
       P.G = newRun(P.profile, { sector: sec.toLowerCase(), bg: bg.toLowerCase(), cof: mode.toLowerCase() === 'cofounder', name, seed });
       P.G.seenMiles = pf.milesSeen.slice();
+      P.G.pb = { ...pf.pb };
       const G2 = P.G;
       out.push(`╔══════════════════════════════════════════════════════════╗`);
       out.push(`  DAY ONE — ${name}`);
@@ -1846,11 +1868,13 @@ export function exec(P, input, world) {
       out.push(...finalize(P));
       break;
     }
-    if (r === 'stop') {
+    if (r === 'stop' || r === 'blocked') {
       P.halt = true;
-      if (ci < cmds.length - 1) {
-        if (G.evq.length) P.pend = cmds.slice(ci + 1);
-        out.push(G.evq.length ? `(⏸ paused before: ${cmds.slice(ci + 1).join(', ')} — a decision came up. 'choose <n>', then 'go' runs the rest: e.g. 'choose 1, go')` : `(not run: ${cmds.slice(ci + 1).join(', ')} — fix the command above)`);
+      P.blocked = r === 'blocked'; // the command itself did not run: it stays on the list
+      const rest = cmds.slice(ci + (P.blocked ? 0 : 1));
+      if (rest.length && (ci < cmds.length - 1 || P.blocked)) {
+        if (G.evq.length) P.pend = rest;
+        if (ci < cmds.length - 1) out.push(G.evq.length ? `(⏸ paused before: ${rest.join(', ')} — a decision came up. 'choose <n>', then 'go' runs the rest: e.g. 'choose 1, go')` : `(not run: ${rest.join(', ')} — fix the command above)`);
       }
       break;
     }

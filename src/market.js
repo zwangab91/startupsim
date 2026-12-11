@@ -71,6 +71,7 @@ export const wantPts = (i) => (i < 2 ? 9 : 6);
 export function segBonus(G, seg) {
   return seg.aff + seg.wants.reduce((a, w, i) => a + (G.p.shipped.includes(w) ? wantPts(i) : 0), 0);
 }
+export const targetBonus = (G) => targetVals(G).bonus;
 function targetVals(G) {
   const sv = servedSegs(G);
   const list = sv.length ? sv : G.mk.segs;

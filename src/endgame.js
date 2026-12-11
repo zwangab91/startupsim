@@ -15,7 +15,14 @@ const TITLES = {
 };
 
 // A milestone you already reached with an earlier company is worth a third: no farming the easy ones.
-export const mLP = (G, m) => ((G.seenMiles || []).includes(m.id) ? Math.floor(m.lp / 3) : m.lp) * (G.thesis === 'boot' ? 2 : 1);
+// a milestone you have hit before pays half — or in full when this company gets there faster than your record
+export const mLP = (G, m) => {
+  const seen = (G.seenMiles || []).includes(m.id);
+  const pb = (G.pb || {})[m.id];
+  const at = G.miles[m.id] != null ? G.miles[m.id] : G.week;
+  const fast = pb != null && at < pb;
+  return (seen && !fast ? Math.max(1, Math.ceil(m.lp / 2)) : m.lp) * (G.thesis === 'boot' ? 2 : 1);
+};
 export function milestoneLP(G) {
   let lp = 0;
   for (const m of [...MILESTONES, ...SIDE_MILESTONES]) if (G.miles[m.id] != null) lp += mLP(G, m);

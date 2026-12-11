@@ -172,9 +172,11 @@ function odds(G, d, sk, effMult = 1) {
   const fit = segFit(G, seg);
   const blk = blocking(G, d);
   const hard = blk && (d.blk.t === 'feat' || d.blk.t === 'timing');
-  let p = (0.3 + (sk == null ? G.f.skills.sales : sk) * 0.05 + (fit - 45) / 110 + (d.heat - 50) / 300 + D(G).refs * 0.02) * effMult;
+  let p = (0.3 + (sk == null ? G.f.skills.sales : sk) * 0.05 + (fit - 45) / 110 + (d.heat - 50) / 300 + Math.min(5, D(G).refs) * 0.02) * effMult;
   if (blk && !hard) p -= d.blk.t === 'rival' ? clamp((rivalPressure(G) - G.p.quality) / 120, -0.05, 0.25) + 0.08 : 0.12;
-  return clamp(p, 0.07, 0.93);
+  // bigger companies sell to bigger buyers: more signatures, more rivals in the room
+  p -= Math.max(0, G.co.stage - 1) * 0.035 + clamp((rivalPressure(G) - G.p.quality) / 160, 0, 0.15);
+  return clamp(p, 0.07, 0.86);
 }
 const oddsWhy = (G, d) => {
   const fit = segFit(G, G.mk.segs[d.seg - 1]);

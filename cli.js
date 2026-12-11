@@ -394,6 +394,7 @@ function worldFirsts() {
 }
 function save() {
   delete P.halt;
+  delete P.blocked;
   fs.writeFileSync(F.sum(name), JSON.stringify(summary(P)));
   writeJson(F.player(name), P);
 }
@@ -480,6 +481,7 @@ if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
       const firsts = worldFirsts();
       if (firsts.length) emit(firsts.join('\n'));
       const halted = P.halt;
+      const wasBlocked = P.blocked;
       if (autoGo && i === 0 && !halted && P.G && !P.G.over) {
         if (P.G.evq && P.G.evq.length) emit(`(still paused: ${pend.join(', ')} — one more decision first)`);
         else {
@@ -493,10 +495,11 @@ if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
       }
       save();
       if (halted) {
-        if (i < cmds.length - 1) {
+        const left = cmds.slice(i + (wasBlocked ? 0 : 1));
+        if (left.length) {
           const dec = P.G && P.G.evq && P.G.evq.length;
-          if (dec) P.meta.pend = cmds.slice(i + 1);
-          emit(dec ? `(⏸ paused before: ${cmds.slice(i + 1).join(', ')} — a decision came up. 'choose <n>' answers it and then runs the rest.)` : `(not run: ${cmds.slice(i + 1).join(', ')} — see above)`);
+          if (dec) P.meta.pend = left;
+          emit(dec ? `(⏸ paused before: ${left.join(', ')} — a decision came up. 'choose <n>' answers it and then runs the rest.)` : `(not run: ${left.join(', ')} — see above)`);
           if (dec) save();
         }
         break;

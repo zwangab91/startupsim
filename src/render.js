@@ -5,6 +5,7 @@ import { dealsLine } from './deals.js';
 import { unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine, actName, planLine } from './acts.js';
 import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept, adoptF, adoptX, earlyPool } from './core.js';
 import { currentEvent } from './events.js';
+import { mLP } from './endgame.js';
 import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, wantPts, CHAN, EXPERIMENTS, expSlots } from './market.js';
 
 export function milestoneProgress(G, m) {
@@ -49,7 +50,7 @@ export function bottleneck(G) {
   const pmf = G.p.fitRead == null ? null : sePct(G.p.fitRead);
   const speed = Math.max(W.build ? W.build.total : 0, 0.01);
   const wks = (f) => { const w = Math.ceil((f.cost - f.done) / speed); return w > 30 ? 'months at this build speed' : `~${w}w at this build speed`; };
-  if (priceF(G) < 0.8) return `🧭 Bottleneck: PRICE — you charge ${money(G.b.price)} but customers now value it at about ${money(refPrice(G))}${(G.flags.priceWarUntil || 0) > G.week ? ' (a rival is undercutting you)' : ''}: that is costing you conversions and raising churn. Next: 'price ${Math.max(1, Math.round(refPrice(G)))}', or ship what your target values so they'll pay more ('why' shows the multipliers).`;
+  if (priceF(G) < 0.8 && (priceF(G) < 0.55 || growthMo(G) < 6)) return `🧭 Bottleneck: PRICE — you charge ${money(G.b.price)} but customers now value it at about ${money(refPrice(G))}${(G.flags.priceWarUntil || 0) > G.week ? ' (a rival is undercutting you)' : ''}: that is costing you conversions and raising churn. Next: 'price ${Math.max(1, Math.round(refPrice(G)))}', or ship what your target values so they'll pay more ('why' shows the multipliers).`;
   if (G.p.cur == null && G.p.backlog.length && (G.team.some((e) => e.role === 'eng') || (G.cof && G.cof.role === 'tech'))) return `🧭 Bottleneck: ENGINEERING IS IDLE — your builders have nothing assigned. Next: 'roadmap', then 'build <#> <#> …' (queue several; highest ≈ PMF gain per cost first).`;
   if (!p) return `🧭 Bottleneck: FOCUS — you're selling to everyone, which fits no one. Next: 'segments', then 'target <#>' the one with the best read.`;
   const building = W.build && W.build.total >= 1;
@@ -78,7 +79,7 @@ export function bottleneck(G) {
   if (adoptF(G) < 0.85) {
     const nx = G.mk.segs.filter((x) => !G.mk.served.includes(x.i)).sort((a, b) => (b.read ?? -1) - (a.read ?? -1))[0];
     const ready = nx && nx.talks >= 3 && !nx.kw.includes(false) && nx.wants.every((w) => G.p.shipped.includes(w));
-    return `🧭 Bottleneck: MARKET — you've reached ${Math.round(adoptX(G) * 100)}% of the early adopters among ${sv.map((x) => x.n).join(' + ')}; new-lead flow is ×${adoptF(G).toFixed(2)} and falling. Next: ${nx ? (ready ? `'target add ${nx.i}' — ${nx.n} have their must-haves and are ready for you` : nx.talks < 3 || nx.kw.includes(false) ? `open a second segment — 'talk ${nx.i}' to learn what ${nx.n} must have, build it, then 'target add ${nx.i}'` : `build ${nx.n}' must-haves (${nx.wants.filter((w) => !G.p.shipped.includes(w)).map((w) => '“' + w + '”').join(', ')}), then 'target add ${nx.i}'`) : 'widen the market you have'}; or widen this one: brand (marketers), quality 80+ (now ${Math.round(G.p.quality)}), a 🎲 big bet.`;
+    return `🧭 Bottleneck: MARKET — you've reached ${Math.min(100, Math.round(adoptX(G) * 100))}% of the early adopters among ${sv.map((x) => x.n).join(' + ')}; new-lead flow is ×${adoptF(G).toFixed(2)} and falling. Next: ${nx ? (ready ? `'target add ${nx.i}' — ${nx.n} have their must-haves and are ready for you` : nx.talks < 3 || nx.kw.includes(false) ? `open a second segment — 'talk ${nx.i}' to learn what ${nx.n} must have, build it, then 'target add ${nx.i}'` : `build ${nx.n}' must-haves (${nx.wants.filter((w) => !G.p.shipped.includes(w)).map((w) => '“' + w + '”').join(', ')}), then 'target add ${nx.i}'`) : 'widen the market you have'}; or widen this one: brand (marketers), quality 80+ (now ${Math.round(G.p.quality)}), a 🎲 big bet.`;
   }
   if (late) return null;
   if ((W.leadsIn || 0) + (W.oneoff || 0) < Math.max(3, G.b.cust * 0.04) * S(G).scale) return `🧭 Bottleneck: DEMAND — the product works (PMF ${pmf}%) but few people hear about it. Next: ${p.kc ? { content: "'market' (they find products through content/SEO)", ads: `'ads <$/wk>' (they respond to paid ads)${rw < 26 ? ' once you can afford it' : ''}`, sales: "'sell' and 'recruit sales' (they buy through direct sales)", viral: "ship sharing/virality features and run a referral experiment (they spread it by word of mouth)" }[p.chan] : "'market'"}, plus a growth experiment ('exp').`;
@@ -196,7 +197,8 @@ export function dash(G, world, profile) {
   const nm = nextMilestone(G);
   if (nm) {
     const v = milestoneProgress(G, nm);
-    goals.push(`🏆 next: ${nm.n} ${Math.min(99, Math.floor((v / nm.t) * 100))}% (+${nm.lp} LP)`);
+    const pb = (G.pb || {})[nm.id];
+    goals.push(`🏆 next: ${nm.n} ${Math.min(99, Math.floor((v / nm.t) * 100))}% (+${mLP(G, nm)} LP${pb != null ? (G.week < pb ? ` · ⚡ your record: week ${pb}` : ` · record w${pb} gone`) : ''})`);
   }
   const ul = unlockLine(G);
   if (ul) goals.push(ul);
