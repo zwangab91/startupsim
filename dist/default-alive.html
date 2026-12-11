@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Default Alive: one self-contained file (build 113ed2b2ab). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build cfa28f8211). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -519,7 +519,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build 113ed2b2ab: 21 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build cfa28f8211: 21 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -12620,7 +12620,7 @@ function perkRows(profile) {
 });
 
 // ── web/app.js ──
-__def("web/app.js", function (__m) { __exports(__m, {}); let exec, newProfile, summary, VERSION, status, tip, render$, currentEvent, SECTORS, CO_A, CO_B, ACHIEVEMENTS, money, vitals, focusActions, energyDelta, recruitRoles, teamRows, candRows, teamOptions, roadmapModel, moneyModel, raiseModel, goalsModel, rivalsModel, startOptions, perkRows, marketModel, growthModel, inboxModel, view$, career$; __link("src/engine.js", __m, [(n) => (exec = n.exec), (n) => (newProfile = n.newProfile), (n) => (summary = n.summary), (n) => (VERSION = n.VERSION)]); __link("src/render.js", __m, [(n) => (status = n.status), (n) => (tip = n.tip)]); __link("src/render.js", __m, [(n) => (render$ = n)]); __link("src/events.js", __m, [(n) => (currentEvent = n.currentEvent)]); __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS)]); __link("src/util.js", __m, [(n) => (money = n.money)]); __link("src/view.js", __m, [(n) => (vitals = n.vitals), (n) => (focusActions = n.focusActions), (n) => (energyDelta = n.energyDelta), (n) => (recruitRoles = n.recruitRoles), (n) => (teamRows = n.teamRows), (n) => (candRows = n.candRows), (n) => (teamOptions = n.teamOptions), (n) => (roadmapModel = n.roadmapModel), (n) => (moneyModel = n.moneyModel), (n) => (raiseModel = n.raiseModel), (n) => (goalsModel = n.goalsModel), (n) => (rivalsModel = n.rivalsModel), (n) => (startOptions = n.startOptions), (n) => (perkRows = n.perkRows), (n) => (marketModel = n.marketModel), (n) => (growthModel = n.growthModel), (n) => (inboxModel = n.inboxModel)]); __link("src/view.js", __m, [(n) => (view$ = n)]); __link("src/career.js", __m, [(n) => (career$ = n)]); // DEFAULT ALIVE — browser client.
+__def("web/app.js", function (__m) { __exports(__m, {}); let exec, newProfile, summary, VERSION, status, tip, render$, currentEvent, SECTORS, CO_A, CO_B, ACHIEVEMENTS, money, vitals, focusActions, energyDelta, recruitRoles, teamRows, candRows, teamOptions, roadmapModel, moneyModel, raiseModel, goalsModel, rivalsModel, startOptions, perkRows, marketModel, growthModel, inboxModel, view$, career$, ORDERS, execOrder, crisisView; __link("src/engine.js", __m, [(n) => (exec = n.exec), (n) => (newProfile = n.newProfile), (n) => (summary = n.summary), (n) => (VERSION = n.VERSION)]); __link("src/render.js", __m, [(n) => (status = n.status), (n) => (tip = n.tip)]); __link("src/render.js", __m, [(n) => (render$ = n)]); __link("src/events.js", __m, [(n) => (currentEvent = n.currentEvent)]); __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS)]); __link("src/util.js", __m, [(n) => (money = n.money)]); __link("src/view.js", __m, [(n) => (vitals = n.vitals), (n) => (focusActions = n.focusActions), (n) => (energyDelta = n.energyDelta), (n) => (recruitRoles = n.recruitRoles), (n) => (teamRows = n.teamRows), (n) => (candRows = n.candRows), (n) => (teamOptions = n.teamOptions), (n) => (roadmapModel = n.roadmapModel), (n) => (moneyModel = n.moneyModel), (n) => (raiseModel = n.raiseModel), (n) => (goalsModel = n.goalsModel), (n) => (rivalsModel = n.rivalsModel), (n) => (startOptions = n.startOptions), (n) => (perkRows = n.perkRows), (n) => (marketModel = n.marketModel), (n) => (growthModel = n.growthModel), (n) => (inboxModel = n.inboxModel)]); __link("src/view.js", __m, [(n) => (view$ = n)]); __link("src/career.js", __m, [(n) => (career$ = n)]); __link("src/exec.js", __m, [(n) => (ORDERS = n.ORDERS), (n) => (execOrder = n.execOrder)]); __link("src/crisis.js", __m, [(n) => (crisisView = n.crisisView)]); // DEFAULT ALIVE — browser client.
 // Drives the pure engine in ../src exactly like cli.js does: one player record
 // P = { profile, G, meta }, exec(P, "talk, code x2, end", world) mutates it and
 // returns text. This file only renders state and issues commands.
@@ -12636,6 +12636,8 @@ __def("web/app.js", function (__m) { __exports(__m, {}); let exec, newProfile, s
 
 
 // newer view models are read through the namespace so an older src/view.js still loads
+
+
 
 
 
@@ -13323,6 +13325,41 @@ function renderPanel() {
   $panel.scrollTop = scroll;
 }
 
+// Executives: who runs what, and the other standing orders one click away.
+function execSec() {
+  const G = P.G;
+  const here = G.team.filter((e) => ORDERS[e.role]);
+  if (!here.length) return null;
+  return section(
+    'Executives',
+    'each runs a department on a standing order',
+    h(
+      'ul',
+      { class: 'rows' },
+      here.map((e) => {
+        const cur = execOrder(G, e.role);
+        return h(
+          'li',
+          { class: 'row' },
+          h('div', { class: 'row-main' }, h('div', { class: 'row-t' }, h('span', { class: 'row-n' }, e.name), h('span', { class: 'tag' }, cur)), h('div', { class: 'row-s' }, ORDERS[e.role][cur])),
+          h('div', { class: 'row-act' }, Object.keys(ORDERS[e.role]).filter((k) => k !== cur).map((k) => cmdBtn(k, `order ${e.role} ${k}`, { ...P_BTN, free: true, title: ORDERS[e.role][k] }))),
+        );
+      }),
+    ),
+  );
+}
+// A running crisis (or a scaling wall): what it costs, what ends it, and the moves as buttons.
+function crisisSec() {
+  const G = P.G;
+  if (!G.crx || !(G.crx.on || G.crx.wall || (G.crx.past && G.crx.past.length))) return null;
+  const lines = crisisView(G);
+  const moves = lines.map((l) => l.match(/^\s*'crisis (\w+)'\s+(.*)$/)).filter(Boolean);
+  const text = lines.filter((l) => !/^\s*'crisis \w+'/.test(l) && !/^\s*Moves:\s*$/.test(l)).join('\n');
+  const row = moves.map((m) => cmdBtn(m[2].length > 70 ? m[2].slice(0, 68) + '…' : m[2], `crisis ${m[1]}`, { ...P_BTN, title: m[2] }));
+  if (G.crx.wall && !G.crx.wall.done) row.push(cmdBtn('Reorganize', 'reorg', { ...P_BTN, title: 'Give the org structure: needs enough executives' }));
+  return section(G.crx.on || G.crx.wall ? 'On fire' : 'Past crises', null, term(text, 'term-paper'), row.length ? h('div', { class: 'paper-row' }, row) : null);
+}
+
 function panelTeam() {
   const G = P.G;
   const rows = teamRows(G);
@@ -13355,6 +13392,7 @@ function panelTeam() {
       ),
     );
   }
+  out.push(execSec());
   out.push(section(`People`, rows.length ? `${plural(rows.length, 'employee')}, payroll ${money(o.payrollMo)}/mo` : 'no employees yet', people.length ? h('ul', { class: 'rows' }, people) : h('p', { class: 'empty' }, 'It is just you. Recruit below, or meet people with network.'), rows.length > 30 ? h('p', { class: 'note' }, `Showing the 30 least happy of ${rows.length}. Reach anyone else from the command line: 1on1 <#>, fire <#>.`) : null));
 
   if (cands.length) {
@@ -13844,7 +13882,7 @@ function panelGoals() {
   const obj = v.objective
     ? section('This quarter’s objective', `${v.objective.weeksLeft}w left, +${v.objective.lp} LP`, h('p', { class: 'obj' }, v.objective.label), h('div', { class: 'meter-row' }, h('span', { class: 'meter-cap' }, `${v.objective.pct}%`), meter(v.objective.frac, v.objective.frac >= 1 ? 'good' : 'ok')))
     : section('This quarter’s objective', null, h('p', { class: 'empty' }, 'None right now. Quarterly planning comes up as a decision; pick one objective and hitting it banks legacy points.'));
-  return [obj, section('Milestones', `${m.banked} LP banked this run`, list(m.main)), section('Side quests', m.okrLp ? `${m.okrLp} LP from ${plural(m.okrs, 'objective')}` : null, list(m.side)), h('p', { class: 'note' }, 'Legacy points are banked the moment you hit a milestone or an objective. Spend them under Legacy; perks apply from your next company.')];
+  return [crisisSec(), obj, section('Milestones', `${m.banked} LP banked this run`, list(m.main)), section('Side quests', m.okrLp ? `${m.okrLp} LP from ${plural(m.okrs, 'objective')}` : null, list(m.side)), h('p', { class: 'note' }, 'Legacy points are banked the moment you hit a milestone or an objective. Spend them under Legacy; perks apply from your next company.')];
 }
 
 function perkShop(src) {

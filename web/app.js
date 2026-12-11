@@ -16,6 +16,8 @@ import {
 // newer view models are read through the namespace so an older src/view.js still loads
 import * as view$ from '../src/view.js';
 import * as career$ from '../src/career.js';
+import { ORDERS, execOrder } from '../src/exec.js';
+import { crisisView } from '../src/crisis.js';
 
 // ───────────────────────── storage ─────────────────────────
 const KEY = { save: 'default-alive:v1:save', world: 'default-alive:v1:world', ui: 'default-alive:v1:ui' };
@@ -701,6 +703,41 @@ function renderPanel() {
   $panel.scrollTop = scroll;
 }
 
+// Executives: who runs what, and the other standing orders one click away.
+function execSec() {
+  const G = P.G;
+  const here = G.team.filter((e) => ORDERS[e.role]);
+  if (!here.length) return null;
+  return section(
+    'Executives',
+    'each runs a department on a standing order',
+    h(
+      'ul',
+      { class: 'rows' },
+      here.map((e) => {
+        const cur = execOrder(G, e.role);
+        return h(
+          'li',
+          { class: 'row' },
+          h('div', { class: 'row-main' }, h('div', { class: 'row-t' }, h('span', { class: 'row-n' }, e.name), h('span', { class: 'tag' }, cur)), h('div', { class: 'row-s' }, ORDERS[e.role][cur])),
+          h('div', { class: 'row-act' }, Object.keys(ORDERS[e.role]).filter((k) => k !== cur).map((k) => cmdBtn(k, `order ${e.role} ${k}`, { ...P_BTN, free: true, title: ORDERS[e.role][k] }))),
+        );
+      }),
+    ),
+  );
+}
+// A running crisis (or a scaling wall): what it costs, what ends it, and the moves as buttons.
+function crisisSec() {
+  const G = P.G;
+  if (!G.crx || !(G.crx.on || G.crx.wall || (G.crx.past && G.crx.past.length))) return null;
+  const lines = crisisView(G);
+  const moves = lines.map((l) => l.match(/^\s*'crisis (\w+)'\s+(.*)$/)).filter(Boolean);
+  const text = lines.filter((l) => !/^\s*'crisis \w+'/.test(l) && !/^\s*Moves:\s*$/.test(l)).join('\n');
+  const row = moves.map((m) => cmdBtn(m[2].length > 70 ? m[2].slice(0, 68) + '…' : m[2], `crisis ${m[1]}`, { ...P_BTN, title: m[2] }));
+  if (G.crx.wall && !G.crx.wall.done) row.push(cmdBtn('Reorganize', 'reorg', { ...P_BTN, title: 'Give the org structure: needs enough executives' }));
+  return section(G.crx.on || G.crx.wall ? 'On fire' : 'Past crises', null, term(text, 'term-paper'), row.length ? h('div', { class: 'paper-row' }, row) : null);
+}
+
 function panelTeam() {
   const G = P.G;
   const rows = teamRows(G);
@@ -733,6 +770,7 @@ function panelTeam() {
       ),
     );
   }
+  out.push(execSec());
   out.push(section(`People`, rows.length ? `${plural(rows.length, 'employee')}, payroll ${money(o.payrollMo)}/mo` : 'no employees yet', people.length ? h('ul', { class: 'rows' }, people) : h('p', { class: 'empty' }, 'It is just you. Recruit below, or meet people with network.'), rows.length > 30 ? h('p', { class: 'note' }, `Showing the 30 least happy of ${rows.length}. Reach anyone else from the command line: 1on1 <#>, fire <#>.`) : null));
 
   if (cands.length) {
@@ -1222,7 +1260,7 @@ function panelGoals() {
   const obj = v.objective
     ? section('This quarter’s objective', `${v.objective.weeksLeft}w left, +${v.objective.lp} LP`, h('p', { class: 'obj' }, v.objective.label), h('div', { class: 'meter-row' }, h('span', { class: 'meter-cap' }, `${v.objective.pct}%`), meter(v.objective.frac, v.objective.frac >= 1 ? 'good' : 'ok')))
     : section('This quarter’s objective', null, h('p', { class: 'empty' }, 'None right now. Quarterly planning comes up as a decision; pick one objective and hitting it banks legacy points.'));
-  return [obj, section('Milestones', `${m.banked} LP banked this run`, list(m.main)), section('Side quests', m.okrLp ? `${m.okrLp} LP from ${plural(m.okrs, 'objective')}` : null, list(m.side)), h('p', { class: 'note' }, 'Legacy points are banked the moment you hit a milestone or an objective. Spend them under Legacy; perks apply from your next company.')];
+  return [crisisSec(), obj, section('Milestones', `${m.banked} LP banked this run`, list(m.main)), section('Side quests', m.okrLp ? `${m.okrLp} LP from ${plural(m.okrs, 'objective')}` : null, list(m.side)), h('p', { class: 'note' }, 'Legacy points are banked the moment you hit a milestone or an objective. Spend them under Legacy; perks apply from your next company.')];
 }
 
 function perkShop(src) {
