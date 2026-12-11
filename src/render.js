@@ -1,0 +1,356 @@
+// Text rendering: dashboard, views, help.
+import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA } from './data.js';
+import { money, num, pct, bar, spark, clamp } from './util.js';
+import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF } from './core.js';
+import { currentEvent } from './events.js';
+
+export function milestoneProgress(G, m) {
+  let v = 0;
+  switch (m.kind) {
+    case 'interviews': v = G.p.interviews; break;
+    case 'mvp': v = Math.min(100, (G.p.built / G.p.need) * 100); break;
+    case 'launched': v = G.p.launched ? 1 : 0; break;
+    case 'mrr': v = G.b.mrr; break;
+    case 'team': v = G.team.length; break;
+    case 'raised': v = G.st.raised > 0 ? 1 : 0; break;
+    case 'stage': v = G.co.stage; break;
+    case 'profit': v = G.st.profitWeeks >= 4 ? 1 : 0; break;
+    case 'val': v = G.st.peakVal || 0; break;
+    case 'week': v = G.week; break;
+  }
+  return v;
+}
+export function nextMilestone(G) {
+  return MILESTONES.find((m) => G.miles[m.id] == null) || null;
+}
+
+function runwayStr(G) {
+  const rw = runwayWeeks(G);
+  if (rw === Infinity) return 'PROFITABLE ∞';
+  const mo = rw / 4.33;
+  const s = mo >= 3 ? mo.toFixed(0) + ' mo' : Math.max(0, rw).toFixed(0) + ' WEEKS';
+  return s + (rw < 8 ? ' 🔥' : rw < 16 ? ' ⚠' : '');
+}
+
+export function fitLabel(G) {
+  const r = G.p.fitRead;
+  if (r == null) return 'unknown — talk to users';
+  const se = Math.round(clamp(r * 0.6, 0, 100));
+  const word = r >= 72 ? 'STRONG PMF' : r >= 58 ? 'real pull' : r >= 42 ? 'lukewarm' : r >= 25 ? 'weak' : 'nobody cares';
+  return `${word} (${se}% “very disappointed” without it · ${G.p.reads} reads)`;
+}
+
+export function status(G, world) {
+  const out = [];
+  const s = S(G);
+  const f = G.f;
+  const c = costs(G);
+  const rw = runwayWeeks(G);
+  const yr = Math.floor(G.week / 52) + 1;
+  out.push(`═══ ${G.co.name} · ${s.name} · ${stageName(G)} · Week ${G.week} (Y${yr}) · market: ${climLabel(G)} ═══`);
+  const selfFund = G.co.stage === 0 && !G.st.raised;
+  const cashStr = selfFund && G.co.cash < 1000 ? `Savings ${money(f.savings)} (self-funded)` : `Cash ${money(G.co.cash)}`;
+  const nb = (netBurnW(G) + (selfFund ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
+  const alive = G.b.mrr > 500 || G.co.cash > 0 ? (defaultAlive(G) ? ' · DEFAULT ALIVE ✓' : ' · default dead ✗') : '';
+  out.push(`💰 ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) + '/mo' : 'profit ' + money(-nb) + '/mo'} · runway ${runwayStr(G)}${alive}`);
+  if (G.p.launched) {
+    const g = growthMo(G);
+    const h = G.h.mrr.slice(-12);
+    out.push(`📈 MRR ${money(G.b.mrr)} (${pct(g, 0)}/mo) ${spark(h)} · ${fmtCust(G, G.b.cust)} ${s.unit} (+${fmtCust(G, G.lastW.newC)}/−${fmtCust(G, G.lastW.lostC)}) · leads ${fmtCust(G, G.b.leads)} · price ${money(G.b.price)}`);
+  } else {
+    out.push(`📈 Pre-launch · MVP ${bar(G.p.built / G.p.need)} ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}% · ${G.p.interviews} customer interviews · ${G.b.lois} LOIs · waitlist ${fmtCust(G, G.b.leads)}`);
+  }
+  let build;
+  if (!G.p.launched) build = G.p.built >= G.p.need ? "MVP READY — 'launch' it!" : 'building MVP';
+  else if (G.p.cur === 'refactor') build = 'refactoring (paying down debt)';
+  else if (G.p.cur === 'polish') build = 'polishing (raising quality)';
+  else {
+    const cf = G.p.backlog.find((x) => x.id === G.p.cur);
+    build = cf ? `building “${cf.n}” ${bar(cf.done / cf.cost, 6)} ${Math.round((cf.done / cf.cost) * 100)}%` : "IDLE — pick with 'build <#>' (see 'roadmap')";
+  }
+  out.push(`🛠  Product: quality ${Math.round(G.p.quality)} · tech debt ${Math.round(G.p.debt)}% · PMF: ${fitLabel(G)} · ${build}`);
+  const m = avgMorale(G);
+  const teamStr = G.team.length ? `${G.team.length} staff (morale ${Math.round(m)}${m < 45 ? ' ⚠' : ''})` : 'no employees';
+  const cof = G.cof ? ` + cofounder ${G.cof.name.split(' ')[0]}${G.cof.conviction < 40 ? ' ⚠' : ''}` : ' · solo founder';
+  out.push(`👥 ${teamStr}${cof} · you own ${G.cap.founder.toFixed(1)}% · valuation ~${money(valuation(G))}`);
+  const en = Math.round(f.energy);
+  out.push(`⚡ Energy ${bar(en / 100, 8)} ${en}${en < 25 ? ' ⚠ EXHAUSTED' : ''} · Focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, G.focus.max - G.focus.left))} (${G.focus.left} left this week) · personal savings ${money(f.savings)}`);
+  const nm = nextMilestone(G);
+  if (nm) {
+    const v = milestoneProgress(G, nm);
+    out.push(`🎯 Next: ${nm.n} ${bar(v / nm.t)} ${Math.min(99, Math.floor((v / nm.t) * 100))}%  (+${nm.lp} LP)`);
+  }
+  const pend = pendingList(G);
+  if (pend.length) out.push(`⏳ ${pend.join(' · ')}`);
+  if (world && world.line) out.push(world.line);
+  return out;
+}
+
+export function pendingList(G) {
+  const p = [];
+  if (G.raise) {
+    const r = G.raise;
+    const wait = r.list.filter((e) => e.status === 'waiting').length;
+    const sheets = r.list.filter((e) => e.status === 'sheet').length;
+    if (r.closing) p.push(`round closes in ${r.closing.at - G.week}w`);
+    else if (sheets) p.push(`${sheets} TERM SHEET${sheets > 1 ? 'S' : ''} in hand ('raise')`);
+    if (wait) p.push(`${wait} investor repl${wait > 1 ? 'ies' : 'y'} pending`);
+    if (!r.closing && !sheets && !wait) p.push(`raising — 'pitch <#>' investors`);
+  }
+  const hires = G.pend.filter((x) => x.k === 'hire').length;
+  if (hires) p.push(`${hires} hires starting soon`);
+  if (G.cands.length) p.push(`${G.cands.length} candidate${G.cands.length > 1 ? 's' : ''} waiting ('cands')`);
+  if (G.flags.accel > G.week) p.push(`Demo Day in ${G.flags.accel - G.week}w`);
+  if (G.flags.applied && G.flags.applied > G.week) p.push(`${MEDIA.accel} decision in ${G.flags.applied - G.week}w`);
+  if (G.flags.ipoPrep) p.push(`IPO in ${G.flags.ipoPrep - G.week}w`);
+  if (G.b.pipe.length) p.push(`${G.b.pipe.reduce((a, x) => a + x.n, 0)} deals in pipeline`);
+  if (G.flags.frozen > G.week) p.push(`${money(G.flags.frozenAmt)} frozen at bank (${G.flags.frozen - G.week}w)`);
+  if (G.co.stage >= 3 && G.flags.nextBoard) p.push(`board meeting in ${Math.max(0, G.flags.nextBoard - G.week)}w`);
+  return p;
+}
+
+export function eventBlock(G) {
+  const e = currentEvent(G);
+  if (!e) return [];
+  const out = [];
+  out.push('');
+  out.push(`┏━━ ✉ DECISION: ${e.title} ━━`);
+  for (const line of e.text.split('\n')) out.push('┃ ' + line);
+  e.choices.forEach((c, i) => out.push(`┃   ${i + 1}) ${c}`));
+  out.push(`┗━━ 'choose <1-${e.choices.length}>'${G.evq.length > 1 ? ` (${G.evq.length - 1} more waiting)` : ''}`);
+  return out;
+}
+
+export function tip(G) {
+  if (!G.tips) return null;
+  const f = G.focus.left;
+  if (G.evq.length) return null;
+  if (G.week === 0 && G.p.interviews === 0) return `Tip: every week you get focus points. Spend them, then 'end' the week. Chain with commas: 'talk, code, code, end'. Start by talking to customers — it shows what to build. ('actions' lists everything)`;
+  if (!G.p.launched && G.p.built >= G.p.need) return `Tip: the MVP is done. 'launch' it — real users are the only truth.`;
+  if (!G.p.launched && G.f.skills.tech <= 3 && !G.cof && !G.team.some((e) => e.role === 'eng') && !G.flags.contractWeeks && G.week >= 2) return `Tip: you're not technical. Find an engineer ('recruit eng'), a cofounder ('network'), or pay a dev shop ('contract on').`;
+  if (G.p.launched && G.p.cur == null && G.p.backlog.length) return `Tip: nobody is building anything. 'roadmap' to see feature ideas, 'build <#>' to pick one. Talk to users first to learn which ones matter.`;
+  const rw = runwayWeeks(G);
+  if (rw < 10 && !G.raise && G.co.stage > 0) return `Tip: ${Math.round(rw)} weeks of runway. Raise ('raise'), cut ('layoff', 'ads 0'), or grow revenue. Fundraising takes 6–12 weeks.`;
+  if (G.co.stage === 0 && G.f.savings < 20000 && !G.raise && G.week > 8) return `Tip: your savings are draining. An angel round ('raise angel') or the accelerator ('apply') buys time.`;
+  if (G.f.energy < 30) return `Tip: you're running on empty — exhausted founders work at half effectiveness. 'rest' (or leave focus unspent).`;
+  if (G.p.launched && G.p.fitRead != null && G.p.fitRead < 40 && G.week - G.p.launchWeek > 8) return `Tip: PMF looks weak. Talk to users, build what they ask for — or consider a 'pivot'.`;
+  if (G.p.launched && G.p.fitRead != null && G.p.fitRead > 62 && G.b.ads === 0 && G.co.cash > 100000) return `Tip: you have real pull. Time to pour fuel: 'ads <weekly $>', 'recruit marketing', 'recruit sales'.`;
+  if (G.p.debt > 55) return `Tip: tech debt is ${Math.round(G.p.debt)}%. Outages are coming. 'build refactor' pays it down.`;
+  if (spanIssue(G)) return `Tip: a team is too big for you to manage directly. Hire an exec ('recruit cto|vpsales|cmo|coo').`;
+  if (G.week === 1) return `Tip: 'status' anytime. 'help' for the full manual. Unspent focus restores energy.`;
+  if (G.week === 3 && !G.raise && G.co.stage === 0) return `Tip: 'network' meets investors, candidates and customers. 'raise' shows funding options.`;
+  return null;
+}
+
+export function actionsList(G) {
+  const out = [];
+  const L = (cmd, d) => out.push(`  ${cmd.padEnd(26)} ${d}`);
+  out.push(`FOCUS ACTIONS (1 focus each · ${G.focus.left} left · 'x2' repeats, e.g. 'code x2'):`);
+  L('code', `build the product yourself (tech ${G.f.skills.tech})`);
+  L('talk', `customer interviews: reveal demand, sharpen PMF (product ${G.f.skills.product})`);
+  if (G.p.launched) {
+    L('sell', `work leads / cold outreach yourself (sales ${G.f.skills.sales})`);
+    L('market', 'content, launches, community → brand & leads');
+    L('support', 'handle tickets yourself: cuts churn, surfaces insight');
+  } else {
+    L('sell', 'pre-sell: letters of intent & waitlist (investors love LOIs)');
+    if (G.p.built >= G.p.need) L('launch', '🚀 ship it to the world');
+  }
+  if (G.p.launched && G.flags.canRelaunch) L('launch', '🚀 big-bang relaunch of the new version');
+  L('network', 'meet investors, candidates, customers, maybe a cofounder');
+  L('recruit <role>', `find candidates: eng design sales marketing support ops${G.co.stage >= 2 ? ' · execs: cto vpsales cmo coo cfo' : ''}`);
+  if (G.cands.length) L('interview <#>', 'reveal a candidate\'s real skill and traits');
+  if (G.team.length) L('1on1 <#>', 'boost one person\'s morale, learn what\'s really going on');
+  if (G.team.length >= 3) L('allhands', 'rally the whole team');
+  if (G.raise) {
+    L('pitch <#>', 'advance an investor one step');
+    L('deck', 'improve pitch quality for this round');
+  } else L('deck', 'prep your pitch before raising');
+  if (G.co.stage <= 1 && !G.flags.accelDone) L('apply', `apply to the ${MEDIA.accel} accelerator ($150k for 7%)`);
+  L('rest', 'recover energy (unspent focus also rests you a little)');
+  out.push(`FREE DECISIONS (no focus):`);
+  if (G.p.launched) {
+    L('roadmap / build <#>', "choose what engineering builds · 'build refactor' · 'build polish'");
+    L('price <$>', `set monthly price (now ${money(G.b.price)})`);
+    L('ads <$/week>', `paid acquisition budget (now ${money(G.b.ads)}/wk)`);
+  }
+  L('mode ship|balanced|craft', `engineering style (now ${G.p.mode}): speed vs. debt vs. quality`);
+  if (G.cands.length) L('offer <#> [salary] [eq%]', 'make an offer (blank = their ask)');
+  if (G.team.length) L('fire <#> / layoff <n> [dept]', 'let people go');
+  if (G.co.stage >= 2 || G.team.length >= 6) L('hire <n> <role>', 'bulk-hire through recruiters (15% fee, average talent)');
+  L('raise [round] [amt] [post]', 'fundraising: see options / open a round');
+  if (G.raise) L('accept <#> / negotiate <#> <term>', 'term sheets · raise cancel');
+  L('salary <$/yr>', `your own pay (now ${money(G.f.salary)})`);
+  if (!G.team.some((e) => e.role === 'eng') || G.flags.contractWeeks) L('contract on|off', 'dev shop builds for you: $6k/wk, sloppy code');
+  if (G.team.length >= 3) L('crunch on|off', `mandatory overtime: +25% output, morale bleeds (now ${G.co.crunch ? 'ON' : 'off'})`);
+  if (G.team.length >= 5) L('office on|off', `lease an office: morale+, cost+ (now ${G.co.office ? 'on' : 'off'})`);
+  if (G.p.launched || G.week > 8) L('pivot', 'change direction: re-roll product-market fit, lose most customers');
+  if (G.co.stage >= 5) L('ipo', 'start the IPO process (needs $80M ARR + a CFO)');
+  L('shutdown', 'wind the company down gracefully');
+  out.push(`INFO: status · team · cands · roadmap · finance · cap · raise · rivals · goals · log · help`);
+  out.push(`WORLD: rank · feed · say <message> · hall · legacy`);
+  out.push(`THEN: 'end' to finish the week.`);
+  return out;
+}
+
+export function roadmapView(G) {
+  const out = [];
+  const stars = (f) => (f.known === 0 ? 'demand ?????' : 'demand ' + '★'.repeat(Math.round(clamp(f.est, 0, 10) / 2)) + '☆'.repeat(5 - Math.round(clamp(f.est, 0, 10) / 2)) + (f.known === 1 ? ' (rough guess)' : ' (confirmed)'));
+  const FX = { churn: 'retention', fit: 'core value', viral: 'virality', arpa: 'pricing power', ent: 'sales-ready', quality: 'quality', hype: 'hype', conv: 'conversion', leads: 'top-of-funnel', tam: 'bigger market', margin: 'gross margin' };
+  if (!G.p.launched) out.push(`MVP: ${Math.round(G.p.built)}/${G.p.need} build points. Feature ideas below are for after launch.`);
+  out.push(`Engineering mode: ${G.p.mode} · tech debt ${Math.round(G.p.debt)}% · quality ${Math.round(G.p.quality)} · shipped: ${G.p.shipped.length ? G.p.shipped.slice(-6).join(', ') : 'nothing yet'}`);
+  for (const f of G.p.backlog) {
+    const cur = G.p.cur === f.id ? '→' : ' ';
+    const q = G.p.queue.includes(f.id) ? ` [queued #${G.p.queue.indexOf(f.id) + 1}]` : '';
+    out.push(` ${cur} ${String(f.id).padStart(2)}  ${f.n.padEnd(30)} ${f.done > 0 ? bar(f.done / f.cost, 6) + ' ' + Math.round(f.done) + '/' + f.cost : 'cost ' + String(f.cost).padEnd(4)}  ${stars(f)}  [${FX[f.fx]}]${q}`);
+  }
+  out.push(`  'build <#>' sets current work ('build <#> <#> ...' queues several) · 'build refactor' / 'build polish' · 'talk' reveals real demand`);
+  return out;
+}
+
+export function financeView(G) {
+  const c = costs(G);
+  const out = [];
+  const m = 4.33;
+  out.push(`Monthly P&L (run-rate):`);
+  out.push(`  Revenue        ${money(revenueW(G) * m).padStart(9)}   (MRR ${money(G.b.mrr)}, ARR ${money(G.b.mrr * 12)}, gross margin ${Math.round(margin(G) * 100)}%)`);
+  out.push(`  Payroll        ${money(-c.payroll * m).padStart(9)}   (${G.team.length} staff)`);
+  if (c.founderPay) out.push(`  Founder pay    ${money(-c.founderPay * m).padStart(9)}`);
+  out.push(`  COGS / infra   ${money(-c.cogs * m).padStart(9)}`);
+  if (c.ads) out.push(`  Ads            ${money(-c.ads * m).padStart(9)}`);
+  out.push(`  Tools/office   ${money(-c.tools * m).padStart(9)}`);
+  out.push(`  Legal/admin    ${money(-c.admin * m).padStart(9)}`);
+  if (c.contract) out.push(`  Dev shop       ${money(-c.contract * m).padStart(9)}`);
+  if (c.debt) out.push(`  Debt service   ${money(-c.debt * m).padStart(9)}   (until week ${G.co.debtUntil})`);
+  const nb = netBurnW(G) * m;
+  out.push(`  ─────────────────────────`);
+  out.push(`  Net            ${money(-nb).padStart(9)}/mo   · cash ${money(G.co.cash)} · runway ${runwayStr(G)} · ${defaultAlive(G) ? 'DEFAULT ALIVE' : 'default dead'}`);
+  out.push(`Personal: savings ${money(G.f.savings)} · living costs ${money(G.f.living * 52)}/yr · your salary ${money(G.f.salary)}/yr${G.f.ccDebt ? ' · credit card debt ' + money(G.f.ccDebt) : ''}`);
+  if (G.p.launched) {
+    const s = S(G);
+    const churnMo = G.lastW.churnRate != null ? G.lastW.churnRate * 4.33 * 100 : s.churn * 100;
+    const ltv = churnMo > 0 ? (G.b.price * margin(G)) / (churnMo / 100) : 0;
+    out.push(`Unit economics: price ${money(G.b.price)}/mo · churn ${churnMo.toFixed(1)}%/mo · LTV ~${money(ltv)}${G.lastW.cac ? ' · blended CAC ~' + money(G.lastW.cac) + ' → LTV/CAC ' + (ltv / G.lastW.cac).toFixed(1) + 'x' : ''}`);
+    out.push(`Funnel last week: ${fmtCust(G, G.lastW.leadsIn || 0)} new leads (word-of-mouth ${fmtCust(G, G.lastW.wom || 0)}, content ${fmtCust(G, G.lastW.content || 0)}, ads ${fmtCust(G, G.lastW.adLeads || 0)}, outbound ${fmtCust(G, G.lastW.outbound || 0)}) → ${fmtCust(G, G.lastW.newC)} won · conversion ${(100 * (G.lastW.conv || 0)).toFixed(1)}%`);
+    const ref = s.arpa * G.b.ref;
+    out.push(`Pricing read: customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? 'You are priced BELOW perceived value (room to raise).' : 'Price is about right.'}`);
+  }
+  out.push(`History: MRR ${spark(G.h.mrr.slice(-26))}  cash ${spark(G.h.cash.slice(-26))}`);
+  return out;
+}
+
+export function rivalsView(G) {
+  const out = [];
+  out.push(`Market: ${S(G).name} · your product quality ${Math.round(G.p.quality)} · funding climate ${climLabel(G)}`);
+  for (const r of G.rivals) {
+    if (!r.alive) out.push(`  ✝ ${r.name} — dead (${r.fate})`);
+    else out.push(`  ${r.name} (founder: ${r.founder}) — product strength ${Math.round(r.str)}${r.str > G.p.quality ? ' ▲ ahead of you' : ''} · raised ${money(r.funding)} · ${r.note || 'quiet lately'}`);
+  }
+  const top = rivalPressure(G);
+  if (top > G.p.quality) out.push(`  ⚠ A rival's product is stronger than yours — it drags your conversion and retention. Raise quality ('build polish', designers, craft mode).`);
+  return out;
+}
+
+export function goalsView(G) {
+  const out = ['Milestones:'];
+  for (const m of MILESTONES) {
+    const done = G.miles[m.id] != null;
+    const v = milestoneProgress(G, m);
+    out.push(`  ${done ? '✔' : '·'} ${m.n.padEnd(34)} ${done ? 'week ' + G.miles[m.id] : bar(v / m.t, 8) + ' ' + Math.floor(clamp(v / m.t, 0, 1) * 100) + '%'}  (+${m.lp} LP)`);
+  }
+  out.push('Side quests:');
+  for (const m of SIDE_MILESTONES) {
+    const done = G.miles[m.id] != null;
+    out.push(`  ${done ? '✔' : '·'} ${m.n.padEnd(34)} ${done ? 'week ' + G.miles[m.id] : ''}  (+${m.lp} LP)`);
+  }
+  return out;
+}
+
+export function helpText(topic) {
+  const T = {
+    main: [
+      'DEFAULT ALIVE — build a startup from nothing. Reach an exit, or run out of money trying.',
+      '',
+      'THE LOOP: each week you have a few FOCUS points. Spend them on actions, make free decisions, then `end` the week.',
+      '  Chain commands with commas:  talk, code x2, end',
+      'THE GOAL: product-market fit → revenue → funding → scale → exit (acquisition or IPO). Every run ends; your LEGACY carries on.',
+      '',
+      'Topics: help product · help growth · help team · help money · help founder · help world',
+      "`actions` lists every command available right now. `status` shows the dashboard.",
+    ],
+    product: [
+      'PRODUCT: Build the MVP (`code`, engineers, or `contract on`), then `launch`.',
+      'Product-market fit (PMF) is hidden. `talk` to users to read it and to learn which features they actually want.',
+      'After launch pick features with `build <#>`. High-demand features raise PMF; low-demand ones waste time and add tech debt.',
+      'Tech debt slows building and causes outages: `build refactor`. Quality affects conversion, churn, and how you compare to rivals: `build polish`.',
+      '`mode ship` = fast and messy · `mode craft` = slow and clean. If PMF has hit a ceiling, `pivot`.',
+    ],
+    growth: [
+      'GROWTH: leads come from word of mouth (needs PMF), brand/content (`market`, marketers), paid `ads`, and outbound (`sell`, sales reps).',
+      'Leads convert based on PMF, quality, price, and competition. Customers churn monthly; low PMF = leaky bucket.',
+      '`finance` shows your funnel, CAC and LTV. Do not pour money into ads before PMF — you are just renting customers.',
+      'Sales reps pay off when contracts are big (enterprise). Self-serve and marketing fit cheaper products.',
+    ],
+    team: [
+      'TEAM: `recruit <role>` → `interview <#>` (reveals real skill & hidden traits) → `offer <#> [salary] [equity%]`.',
+      'Early hires trade salary for equity; later ones want cash. Watch for brilliant jerks and coasters.',
+      'Morale drives output and attrition: pay fairly, do `1on1`s, win. Low runway and layoffs crush it.',
+      'Past ~6–8 people per function you need an exec (`recruit cto|vpsales|cmo|coo|cfo`). `hire <n> <role>` bulk-hires later on.',
+    ],
+    money: [
+      'MONEY: you start on personal savings. `raise` shows rounds; opening one gives you an investor list to `pitch`.',
+      'Each investor needs several meetings. Traction, momentum (other investors moving), warm intros and your ask all matter.',
+      'SAFE rounds (angel/pre-seed) wire money as each investor commits. Priced rounds (seed+) need a lead TERM SHEET: `accept`, or `negotiate` if you have leverage.',
+      'Every round dilutes you; board seats and liquidation preferences decide who controls the company and who gets paid at exit.',
+      'Runway = cash ÷ net burn. "Default alive" means you reach profitability on current trajectory before the money runs out.',
+    ],
+    founder: [
+      'YOU: actions cost energy. Below 25 energy you work at half effectiveness; hit zero for long and you burn out.',
+      '`rest`, or leave focus unspent. Your skills (tech/product/sales/leadership/fundraising) improve with use.',
+      'Your personal savings pay your rent until the company can pay you (`salary`).',
+    ],
+    world: [
+      'WORLD: other founders are playing right now. `rank` = live leaderboard, `feed` = news + founder chat, `say <msg>` to post.',
+      '`hall` = hall of fame. `legacy` = spend Legacy Points on permanent perks and unlocks for your next company.',
+    ],
+  };
+  return T[topic] || T.main;
+}
+
+export function legacyView(profile) {
+  const out = [];
+  out.push(`LEGACY — ${profile.name} · ${profile.lp} LP to spend (${profile.lpTotal} earned lifetime) · ${profile.runs.length} compan${profile.runs.length === 1 ? 'y' : 'ies'} founded`);
+  for (const [k, p] of Object.entries(PERKS)) {
+    const owned = profile.perks.includes(k);
+    const locked = p.needsExit && !profile.runs.some((r) => ['acquired', 'ipo', 'acquihire'].includes(r.outcome));
+    out.push(`  ${owned ? '✔' : ' '} ${k.padEnd(10)} ${String(p.cost).padStart(2)} LP  ${p.n} — ${p.d}${locked ? ' [requires an exit]' : ''}`);
+  }
+  out.push(`  'buy <perk>' to purchase. Perks apply to every future run.`);
+  const ach = Object.keys(profile.ach || {});
+  out.push(`Achievements ${ach.length}/${Object.keys(ACHIEVEMENTS).length}: ${ach.map((a) => ACHIEVEMENTS[a].n).join(', ') || 'none yet'}`);
+  if (profile.runs.length) {
+    out.push('Past companies:');
+    for (const r of profile.runs.slice(-6)) out.push(`  ${r.co} (${SECTORS[r.sector].name}) — ${r.title}, week ${r.week} · peak MRR ${money(r.peakMrr)} · net worth ${money(r.netWorth)} · +${r.lp} LP`);
+  }
+  return out;
+}
+
+export function newGameMenu(profile) {
+  const out = [];
+  out.push('START A COMPANY:  start <sector> <background> <solo|cofounder> <Company Name>');
+  out.push('Sectors:');
+  for (const [k, s] of Object.entries(SECTORS)) {
+    const locked = s.locked && !profile.perks.includes(s.locked);
+    out.push(`  ${k.padEnd(12)} ${locked ? '🔒 ' : ''}${s.name} — ${s.blurb}${locked ? ` (unlock in 'legacy')` : ''}`);
+  }
+  out.push('Backgrounds:');
+  for (const [k, b] of Object.entries(BACKGROUNDS)) {
+    const locked = b.locked && !profile.perks.includes(b.locked);
+    const sk = b.skills;
+    out.push(`  ${k.padEnd(12)} ${locked ? '🔒 ' : ''}${b.name} — ${b.blurb} [tech ${sk.tech} product ${sk.product} sales ${sk.sales} lead ${sk.lead} raise ${sk.raise} · savings ${money(b.savings)}]`);
+  }
+  out.push('Cofounder: a partner who covers your weak side and shares the load — for a big slice of equity. Solo: all yours, all on you.');
+  out.push(`Example:  start saas engineer cofounder Loopwise`);
+  if (profile.lp > 0) out.push(`You have ${profile.lp} Legacy Points — 'legacy' to spend them first.`);
+  return out;
+}

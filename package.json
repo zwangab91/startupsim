@@ -1,0 +1,13 @@
+{
+  "name": "startupsim",
+  "version": "0.1.0",
+  "description": "DEFAULT ALIVE — a startup founder simulator. Zero to IPO, or die trying.",
+  "type": "module",
+  "bin": { "play": "./cli.js" },
+  "scripts": {
+    "play": "node cli.js",
+    "bot": "node tools/bot.js",
+    "test": "node tools/fuzz.js"
+  },
+  "license": "MIT"
+}
