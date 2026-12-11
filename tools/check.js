@@ -4,7 +4,7 @@ import { exec, newProfile } from '../src/engine.js';
 import { EVENTS, fireEvent, currentEvent } from '../src/events.js';
 import { genCand, addEmployee } from '../src/team.js';
 
-const SECTORS = ['saas', 'enterprise', 'consumer', 'marketplace', 'ai'];
+const SECTORS = ['saas', 'enterprise', 'consumer', 'marketplace', 'ai', 'fintech', 'hardware'];
 const STATES = {
   idea: () => {},
   launched: (G) => {
@@ -68,6 +68,7 @@ for (const [sname, setup] of Object.entries(STATES)) {
           const ctx = `${id}#${ch} ${sname}/${sector}/${mode}`;
           const seed = (runs * 2654435761) % 2147483647;
           const P = { profile: newProfile('check'), G: null, meta: {} };
+          P.profile.perks.push('fintech', 'hardware'); // the unlockable sectors have their own events too
           const world = { seed: () => seed };
           try {
             exec(P, `start ${sector} pm ${mode} Checkco`, world);

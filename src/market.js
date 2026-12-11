@@ -6,6 +6,7 @@ import {
   effFit, fitF, priceF, rivalPressure, hasExec, dept, runwayWeeks,
 } from './core.js';
 import { EVENTS, fireEvent } from './events.js';
+import { sectorGeneric, sectorLoss } from './sectors.js';
 
 // ───────────────────────── segments ─────────────────────────
 // [name, share of market, willingness to pay (× list price), best channel]
@@ -27,7 +28,7 @@ export function initMarket(G) {
   let second = ri(G, 0, defs.length - 2);
   if (second >= hero) second++;
   // must-haves fit the kind of buyer: big-ticket segments want enterprise plumbing, small ones want self-serve polish
-  const pool = [...FEATURES.map((t) => ({ ...t, w: 1 })), ...(SECTOR_FEATURES[G.co.sector] || []).map((t) => ({ ...t, w: 2 }))];
+  const pool = [...sectorGeneric(G.co.sector).map((t) => ({ ...t, w: 1 })), ...(SECTOR_FEATURES[G.co.sector] || []).map((t) => ({ ...t, w: 2 }))];
   const SMALL = ['Self-serve checkout', 'Templates gallery', 'Mobile app', 'Onboarding flow', 'Referral program', 'Smart notifications', 'Offline mode', 'Visual redesign'];
   const BIG = ['Integrations', 'API & webhooks', 'Automations', 'Analytics dashboard', 'Reporting exports', 'Team collaboration'];
   const taken = new Set();
@@ -181,7 +182,7 @@ export function lossReasons(G) {
     if (r) rs.push([(rp - G.p.quality) / 35, `“we went with ${r.name}”`]);
   }
   rs.sort((a, b) => b[0] - a[0]);
-  return { list: rs.filter((r) => r[0] > 0.12).slice(0, 2).map((r) => r[1]), reveal };
+  return sectorLoss(G, { list: rs.filter((r) => r[0] > 0.12).slice(0, 2).map((r) => r[1]), reveal });
 }
 
 // ───────────────────────── growth experiments ─────────────────────────
