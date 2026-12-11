@@ -4,7 +4,7 @@ import { ROLES, BIGCOS, SMB_NAMES, ENT_NAMES, MEDIA } from './data.js';
 import { rnd, ri, rf, pick, chance, clamp, money, weighted } from './util.js';
 import {
   S, say, story, news, later, queueEvent, energy, xp, rep, morale, avgMorale, addCash, addLeads, addCust, losePct, loseCust, recalcMrr,
-  fitChange, qual, debt, brand, valuation, runwayWeeks, growthMo, costs, netBurnW, waterfall, dilute, effFit, dept, hasExec, climLabel, tam,
+  fitChange, qual, debt, brand, valuation, runwayWeeks, growthMo, costs, netBurnW, waterfall, dilute, effFit, dept, hasExec, climLabel, tam, defaultAlive,
 } from './core.js';
 import { removeEmployee, marketSalary, personName, genCand, addEmployee } from './team.js';
 import { endRun } from './endgame.js';
@@ -770,3 +770,119 @@ export function resolveEvent(G, n) {
   G.st.decisions = (G.st.decisions || 0) + 1;
   return true;
 }
+
+// ───────────────────────── scale-stage dilemmas ─────────────────────────
+ev('megarival', {
+  w: 2, cd: 60,
+  when: (G) => G.co.stage >= 2 && G.b.mrr > 60000 && G.rivals.some((r) => r.alive),
+  setup: (G) => ({ r: liveRival(G).name, amt: ri(G, 6, 15) * 1e7 }),
+  title: 'The War Chest',
+  text: (G, d) => `${MEDIA.pub} has the scoop before you finish your coffee: ${d.r} just raised ${money(d.amt)}. Their CEO's quote: “We intend to win this category.” Your best engineer got a recruiter email from them eleven minutes later.`,
+  choices: [
+    { l: 'Out-ship them. Six weeks of wartime roadmap.', r: (G, d) => { const r = G.rivals.find((x) => x.name === d.r); if (r) { r.str = clamp(r.str + 8, 0, 97); r.funding += d.amt; } fitChange(G, 2); debt(G, 8); morale(G, -5); energy(G, -10); return `The team rallies. You ship more in six weeks than in the last quarter — and the codebase and the people both show it. (${d.r} still got stronger, but so did you.)`; } },
+    { l: 'Lock customers in: annual contracts at 10% off.', r: (G, d) => { const r = G.rivals.find((x) => x.name === d.r); if (r) { r.str = clamp(r.str + 12, 0, 97); r.funding += d.amt; } G.b.price = Math.round(G.b.price * 0.94 * 100) / 100; G.m.churn *= 0.88; recalcMrr(G); return `Two thirds of your base signs for a year. Price realization drops ~6%, but their sales team is now calling people who can't switch.`; } },
+    { l: 'Ignore it. Money is not a product.', r: (G, d) => { const r = G.rivals.find((x) => x.name === d.r); if (r) { r.str = clamp(r.str + 15, 0, 97); r.funding += d.amt; } if (effFit(G) > 62) { brand(G, 5); return `You tell the team: “They have to spend it somewhere. Usually on billboards.” Customers who love you don't leave for a press release.`; } losePct(G, 0.05); return `They spend it on your customers: free migrations, 50% off for a year. 5% of your base takes the deal.`; } },
+  ],
+});
+ev('reorg', {
+  w: 2, cd: 70,
+  when: (G) => G.team.length >= 15,
+  title: 'Growing Pains',
+  text: (G) => `Three different people asked this week who their manager is. Two teams built the same thing. The all-hands ran 40 minutes over and decided nothing. ${G.team.length} people is not a bigger startup — it is a different company.`,
+  choices: [
+    { l: 'Reorganize: real teams, real managers, written goals.', r: (G) => { addCash(G, -G.team.length * 1500); G.flags.buildPenalty = 0.7; G.flags.buildPenaltyWeeks = 3; morale(G, -3); later(G, 5, 'note', { text: 'The reorg has settled. People know what they own; decisions that took a week take a day.', morale: 9 }); return `Three weeks of calendar chaos, awkward 1:1s and new titles. Output dips while everyone finds their seat.`; } },
+    { l: 'Stay flat. Process is how startups die.', r: (G) => { morale(G, -4); if (chance(G, 0.4) && G.team.length) { const e = G.team.slice().sort((a, b) => b.skill - a.skill)[0]; removeEmployee(G, e); return `You keep the magic — and the confusion. ${e.name}, one of your best, quits: “I spend all day figuring out who decides.”`; } return `The early crew loves it. The newer people keep asking who decides. You do. All of it. Still.`; } },
+    { l: 'Bring in an experienced operator.', r: (G) => { if (!hasExec(G, 'coo')) { const c = genCand(G, 'coo'); c.skill = Math.max(c.skill, 7); c.shown = c.skill; c.interviewed = true; G.cands.push(c); return `Your network surfaces ${c.name}, who has scaled a company through exactly this. They're in 'cands' — expensive, and worth a real conversation.`; } morale(G, 4); return `Your COO takes it on: an org chart by Friday, and nobody cries. (+morale)`; } },
+  ],
+});
+ev('hitpiece', {
+  w: 1, cd: 90,
+  when: (G) => G.b.mrr > 80000 && G.team.length >= 10,
+  title: 'The Hit Piece',
+  text: (G) => `A reporter from ${MEDIA.pub} emails at 6:40 PM: “We're publishing a story about ${G.co.name} tomorrow. Former employees describe ${avgMorale(G) < 55 ? 'a culture of burnout and broken promises' : 'aggressive sales tactics and a founder who can\'t take no'}. Comment by 9 AM?”`,
+  choices: [
+    { l: 'Get on the phone. Answer everything honestly.', r: (G) => { brand(G, -4); rep(G, 2); morale(G, 2); return `The piece runs, but with your side in it — and one line about “a founder who picked up the phone.” It stings for a week. The team notices you didn't hide.`; } },
+    { l: 'Lawyers. Threaten, deny, delay.', r: (G) => { addCash(G, -40000); if (chance(G, 0.5)) { brand(G, -14); losePct(G, 0.03); morale(G, -5); return `It runs anyway, now with the headline “…and Its Lawyers.” Screenshots of the legal letter get more shares than the story.`; } return `The story quietly loses its place in the queue. $40k well spent, you tell yourself.`; } },
+    { l: 'No comment. This too shall pass.', r: (G) => { brand(G, -9); morale(G, -4); return `It runs unanswered. Candidates bring it up in interviews for months.`; } },
+  ],
+});
+ev('renewals', {
+  w: 2, cd: 52,
+  when: (G) => G.p.launched && G.week - G.p.launchWeek > 50 && G.b.cust > 150 && G.co.sector !== 'consumer',
+  setup: (G) => ({ n: Math.round(G.b.cust * rf(G, 0.12, 0.2)) }),
+  title: 'Renewal Season',
+  text: (G, d) => `${d.n} of your earliest customers come up for renewal this month. Some of them signed when the product was half of what it is now. Some of them haven't logged in since.`,
+  choices: [
+    { l: 'Founder-led renewal tour. Call the big ones yourself.', r: (G, d) => { focusPenalty(G, 2); const lost = Math.round(d.n * 0.04); loseCust(G, lost); G.b.price = Math.round(G.b.price * 1.02 * 100) / 100; recalcMrr(G); G.p.insight += 3; xp(G, 'sales', 2); return `Forty calls. You lose ${lost}, upsell a dozen, and learn more about your product than in a quarter of dashboards. (−2 focus next week)`; } },
+    { l: 'Loyalty discount: renew now, 10% off.', r: (G, d) => { const lost = Math.round(d.n * 0.02); loseCust(G, lost); G.b.price = Math.round(G.b.price * 0.97 * 100) / 100; recalcMrr(G); return `Almost everyone takes it. Renewal rate looks great on the board slide; net revenue retention, less so.`; } },
+    { l: 'Let customer success run the playbook.', r: (G, d) => { const cs = dept(G, 'support').length; const p = clamp(0.3 - cs * 0.04 - (effFit(G) - 50) * 0.004, 0.05, 0.4); const lost = Math.round(d.n * p); loseCust(G, lost); recalcMrr(G); return cs >= 3 ? `Your CS team handles it like professionals. ${lost} don't renew; the rest never needed you in the room.` : `Renewal emails go out from a no-reply address. ${lost} customers quietly let it lapse. (A real customer-success team would have caught most of these.)`; } },
+  ],
+});
+ev('execquit', {
+  w: 2, cd: 60,
+  when: (G) => G.team.some((e) => ROLES[e.role].exec && G.week - e.joined > 20),
+  setup: (G) => { const e = pick(G, G.team.filter((x) => ROLES[x.role].exec && G.week - x.joined > 20)); return { id: e.id, co: bigco(G) }; },
+  title: 'The Resignation Letter',
+  text: (G, d) => { const e = emp(G, d.id); if (!e) return 'The moment has passed.'; return `${e.name}, your ${ROLES[e.role].name}, asks for ten minutes and closes the door. “I've been offered the CEO job at a ${d.co} spin-out. I haven't said yes.” A pause. “I haven't said no.”`; },
+  choices: [
+    { l: 'Fight for them: equity refresh and a bigger mandate.', r: (G, d) => { const e = emp(G, d.id); if (!e) return 'Nothing to do.'; dilute(G, 0.008); e.morale = clamp(e.morale + 20, 0, 100); if (chance(G, 0.7)) return `${first(e.name)} stays. It cost 0.8% of the company and one honest conversation about what they actually want.`; removeEmployee(G, e); morale(G, -4); return `They take the refresh under advisement — and the CEO job by Friday. Some doors only open once.`; } },
+    { l: 'Let them go with grace. Promote from within.', r: (G, d) => { const e = emp(G, d.id); if (!e) return 'Nothing to do.'; const role = e.role, sk = e.skill; removeEmployee(G, e); const c = genCand(G, role); c.skill = clamp(sk - 2, 3, 9); c.shown = c.skill; c.traits = ['loyal']; c.seen = ['loyal']; addEmployee(G, c, Math.round(ROLES[role].salary * 0.75), 0.3); morale(G, 2); return `You throw them a real send-off. ${c.name} steps up — greener, cheaper, and visibly thrilled. The team sees that people grow here.`; } },
+    { l: '“Then go.” Loyalty is the job.', r: (G, d) => { const e = emp(G, d.id); if (!e) return 'Nothing to do.'; removeEmployee(G, e); morale(G, -7); rep(G, -1); return `${first(e.name)} is gone by Friday, and takes two people along within the quarter. The story of how you handled it travels.`; } },
+  ],
+});
+ev('austerity', {
+  w: 3, cd: 50,
+  when: (G) => G.clim.v < -0.35 && G.team.length >= 8 && runwayWeeks(G) < 48 && G.st.raised,
+  title: 'The Spreadsheet',
+  text: (G) => `The funding market is frozen and your runway is ${Math.round(runwayWeeks(G) / 4.33)} months. Your ${hasExec(G, 'cfo') ? 'CFO' : 'spreadsheet'} shows three scenarios. In two of them, you are writing a very different email in the spring.`,
+  choices: [
+    { l: 'Cut deep, once: lay off the bottom 20%.', r: (G) => { const n = Math.max(1, Math.round(G.team.length * 0.2)); const out = G.team.slice().sort((a, b) => a.skill * (0.5 + a.morale / 100) - b.skill * (0.5 + b.morale / 100)).slice(0, n); for (const e of out) removeEmployee(G, e); addCash(G, -n * 12000); morale(G, -10); G.board.conf = clamp((G.board.conf || 50) + 6, 0, 100); return `${n} people. You do every conversation yourself. Severance costs ${money(n * 12000)}; the burn drops for good. The office is very quiet.`; } },
+    { l: 'Everyone takes a 15% pay cut, you take 50%.', r: (G) => { for (const e of G.team) e.salary = Math.round(e.salary * 0.85); G.f.salary = Math.round(G.f.salary * 0.5); morale(G, -6); const q = G.team.filter((e) => e.traits.includes('mercenary') || e.traits.includes('flight')); for (const e of q.slice(0, 2)) removeEmployee(G, e); return `Nobody is laid off. ${q.length ? Math.min(2, q.length) + ' of your more mercenary people leave anyway. ' : ''}The ones who stay remember that you went first.`; } },
+    { l: 'Hold the line. Growth will fix it.', r: (G) => { G.board.conf = clamp((G.board.conf || 50) - 6, 0, 100); morale(G, 2); return `You tell the team the plan is the plan. The board asks you to “keep them closely updated,” which is investor for “we are worried.”`; } },
+  ],
+});
+ev('keynote', {
+  w: 2, cd: 70,
+  when: (G) => G.p.launched && G.b.mrr > 40000,
+  setup: (G) => ({ co: bigco(G) }),
+  title: 'The Keynote',
+  text: (G, d) => `${d.co}'s annual keynote. Slide 14: a free feature, bundled for all their customers, that does about 60% of what ${G.co.name} does. The demo gets applause. Your phone starts buzzing before the slide changes.`,
+  choices: [
+    { l: 'Go deeper where they are shallow: double down on your segment.', r: (G) => { fitChange(G, 2.5); losePct(G, 0.03); G.p.insight += 2; return `The casual 3% leave for “free.” The customers who actually need this get a product built only for them. Depth is a moat a bundle can't cross.`; } },
+    { l: 'Integrate with them. Become the pro tier of their free one.', r: (G, d) => { addLeads(G, 60 * S(G).scale); G.m.leads *= 1.08; G.flags.platformDep = true; brand(G, 6); return `You ship a ${d.co} integration in three weeks and get listed in their marketplace. A new lead channel — on someone else's land.`; } },
+    { l: 'Move upmarket, away from where they play.', r: (G) => { G.b.price = Math.round(G.b.price * 1.15 * 100) / 100; losePct(G, 0.07); recalcMrr(G); return `Price up 15%, small accounts churn, and the roadmap gets a lot more enterprise. Different game now.`; } },
+  ],
+});
+ev('rewrite', {
+  w: 2, cd: 80,
+  when: (G) => G.p.debt > 42 && dept(G, 'eng').length >= 5,
+  title: 'The Rewrite Debate',
+  text: (G) => `${hasExec(G, 'cto') ? 'Your CTO' : first(bestEng(G).name)} puts it on the table: “Every feature takes three times longer than it should. We're at ${Math.round(G.p.debt)}% tech debt. I want to stop and rebuild the core.” Half the room nods. The sales side of the room does not.`,
+  choices: [
+    { l: 'Full rewrite. Ten weeks, feature freeze.', r: (G) => { G.flags.buildPenalty = 0.25; G.flags.buildPenaltyWeeks = 10; G.p.debt = Math.min(G.p.debt, 12); qual(G, 6); morale(G, 5, (e) => ROLES[e.role].dept === 'eng'); morale(G, -4, (e) => ROLES[e.role].dept === 'sales'); return `The roadmap goes dark for a quarter. Engineering is giddy; sales has nothing new to sell. Debt drops to ${Math.round(G.p.debt)}%.`; } },
+    { l: 'Incremental: 30% of every sprint goes to cleanup.', r: (G) => { G.flags.buildPenalty = 0.7; G.flags.buildPenaltyWeeks = 8; debt(G, -16); return `Nobody is thrilled, which is how you know it's a compromise. Debt comes down steadily without stopping the line.`; } },
+    { l: 'No. Customers don\'t pay for refactors.', r: (G) => { morale(G, -7, (e) => ROLES[e.role].dept === 'eng'); if (chance(G, 0.5)) later(G, ri(G, 3, 9), 'ev', { id: 'outage' }); return `The engineers go quiet in the way that precedes résumé updates. The system holds. For now.`; } },
+  ],
+});
+ev('growthmandate', {
+  w: 2, cd: 45,
+  when: (G) => G.co.stage >= 3 && G.board.i > 0 && growthMo(G) < 5 && G.b.mrr > 50000,
+  title: 'Grow Faster',
+  text: (G) => `The board deck's growth slide gets a long silence. Your lead investor finally speaks: “${Math.round(growthMo(G))}% a month doesn't return the fund. What's the plan to get back to triple-triple-double?”`,
+  choices: [
+    { l: 'Commit: double go-to-market spend this quarter.', r: (G) => { G.b.ads = Math.round(Math.max(G.b.ads * 2, G.b.mrr * 0.06)); for (let k = 0; k < 3; k++) { const c = genCand(G, 'sales'); addEmployee(G, c, c.ask, c.askEq); } G.board.conf = clamp((G.board.conf || 50) + 8, 0, 100); return `Three sales hires start Monday and the ad budget doubles to ${money(G.b.ads)}/wk. The board is pleased. Your burn is not.`; } },
+    { l: 'Push back: efficient growth, a path to profit.', r: (G) => { if (defaultAlive(G)) { G.board.conf = clamp((G.board.conf || 50) + 3, 0, 100); return `You walk them through the unit economics. Grudging respect: “Fine. Default alive is a strategy.”`; } G.board.conf = clamp((G.board.conf || 50) - 7, 0, 100); return `“Slow AND burning?” The meeting ends early. That is never good.`; } },
+    { l: 'Promise the moon. Figure it out later.', r: (G) => { G.board.conf = clamp((G.board.conf || 50) + 4, 0, 100); later(G, 13, 'note', { text: 'The board remembers last quarter\'s growth promise. The number on the slide is not that number.', conf: growthMo(G) > 9 ? 0 : -14 }); return `You commit to a number you don't believe. Everyone nods. It's in the minutes now.`; } },
+  ],
+});
+ev('intl', {
+  w: 2, cd: 999, once: true,
+  when: (G) => G.co.stage >= 3 && G.b.mrr > 150000,
+  title: 'Going Global',
+  text: (G) => `A fifth of your signups now come from outside your home market — with no local pricing, no local support and invoices in the wrong currency. ${hasExec(G, 'vpsales') ? 'Your VP Sales' : 'Your best rep'} wants to open a European office. Your ${hasExec(G, 'cfo') ? 'CFO' : 'bank balance'} has opinions.`,
+  choices: [
+    { l: 'Open the office: country manager, local team.', r: (G) => { addCash(G, -350000); G.m.tam *= 1.45; G.m.leads *= 1.1; for (let k = 0; k < 2; k++) { const c = genCand(G, 'sales'); addEmployee(G, c, c.ask, c.askEq); } morale(G, 2); return `$350k and four months later there is a ${G.co.name} sign on a door in another time zone. The market just got 45% bigger. So did the org chart.`; } },
+    { l: 'Localize the product, sell remotely.', r: (G) => { addCash(G, -60000); G.m.tam *= 1.18; return `Currencies, languages, tax IDs. Unglamorous, cheap, and it works — up to a point. (market +18%)`; } },
+    { l: 'Not yet. Win at home first.', r: (G) => { fitChange(G, 1); return `Focus. The international signups keep trickling in, unserved. Someone local will eventually notice that gap.`; } },
+  ],
+});

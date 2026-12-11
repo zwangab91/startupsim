@@ -127,7 +127,7 @@ function mkRival(G) {
   return { name, founder: pick(G, FIRST) + ' ' + pick(G, LAST), str: ri(G, 14, 42), funding: ri(G, 0, 30) * 1e5, alive: true, note: '' };
 }
 function resetWeek(G) {
-  G.wk = { story: [], codePts: 0, newC: 0, lostC: 0, acted: 0, rested: 0, support: false };
+  G.wk = { story: [], codePts: 0, newC: 0, lostC: 0, acted: 0, rested: 0, support: false, lead0: G.b ? G.b.leads : 0 };
 }
 
 // ───────────────────────── focus actions ─────────────────────────
@@ -523,6 +523,8 @@ function processPending(G) {
         break;
       case 'note':
         story(G, p.d.text);
+        if (p.d.morale) morale(G, p.d.morale);
+        if (p.d.conf) G.board.conf = clamp(G.board.conf + p.d.conf, 0, 100);
         break;
       case 'banker': {
         G.flags.banker = 0;
@@ -665,6 +667,7 @@ function endWeek(G, world) {
     const salesOut = deptOutput(G, 'sales') + (G.cof && G.cof.role === 'biz' ? G.cof.skill * 3.2 * (0.6 + G.cof.conviction / 250) : 0);
     const outbound = salesOut * 0.45 * sc * sat * chanMult(G, 'sales') * (G.m.out || 1);
     const partner = (G.flags.partnerUntil || 0) > G.week ? (6 + (G.flags.partnerAud || 8) + (G.b.cust * 0.012) / sc) * sc : 0;
+    W.oneoff = Math.max(0, G.b.leads - (G.wk.lead0 == null ? G.b.leads : G.wk.lead0));
     addLeads(G, content + adLeads + outbound + partner);
     const pool = G.b.leads;
     const cap = salesOut * 1.2 * sc;
@@ -835,7 +838,7 @@ function endWeek(G, world) {
   for (const l of lines.slice(0, 10)) say(G, ' • ' + l);
   if (lines.length > 10) say(G, ` • …and ${lines.length - 10} more ('log')`);
   if (G.p.launched && W.leadsIn != null) {
-    const src = [['content', W.content], ['ads', W.adLeads], ['outbound', W.outbound], ['word-of-mouth', W.wom], ['partners', W.partner]].filter((x) => x[1] >= 0.5).sort((x, y) => y[1] - x[1]).map((x) => `${x[0]} ${fmtCust(G, x[1])}`);
+    const src = [['content', W.content], ['ads', W.adLeads], ['outbound', W.outbound], ['word-of-mouth', W.wom], ['partners', W.partner], ['your pushes & events', W.oneoff]].filter((x) => x[1] >= 0.5).sort((x, y) => y[1] - x[1]).map((x) => `${x[0]} ${fmtCust(G, x[1])}`);
     say(G, ` funnel: ${src.length ? src.join(' · ') : 'no inbound leads'} → ${fmtCust(G, W.newC)} won${W.loss && W.loss.length ? ' · lost deals say: ' + W.loss.join(', ') : ''}`);
   }
   if (G.p.launched && W.build && W.build.total > 0.5 && W.build.mult < 0.8) say(G, ` build: ${Math.round(W.build.you + W.build.team)} pts × ${W.build.mult.toFixed(2)} (tech debt ${Math.round(G.p.debt)}%${G.p.mode !== 'balanced' ? ', ' + G.p.mode + ' mode' : ''}) = ${Math.round(W.build.total)}`);

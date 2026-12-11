@@ -54,7 +54,7 @@ export function status(G, world) {
   const yr = Math.floor(G.week / 52) + 1;
   out.push(`═══ ${G.co.name} · ${s.name} · ${stageName(G)} · Week ${G.week} (Y${yr}) · market: ${climLabel(G)} ═══`);
   const selfFund = G.co.stage === 0 && !G.st.raised;
-  const cashStr = selfFund && G.co.cash < 1000 ? `Savings ${money(f.savings)} (self-funded)` : `Cash ${money(G.co.cash)}`;
+  const cashStr = selfFund ? (G.co.cash < 1000 ? `Savings ${money(f.savings)} (self-funded)` : `Cash ${money(G.co.cash)} + savings ${money(f.savings)} (self-funded)`) : `Cash ${money(G.co.cash)}`;
   const nb = (netBurnW(G) + (selfFund ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
   const alive = G.b.mrr > 500 || G.co.cash > 0 ? (defaultAlive(G) ? ' · DEFAULT ALIVE ✓' : ' · default dead ✗') : '';
   out.push(`💰 ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) + '/mo' : 'profit ' + money(-nb) + '/mo'} · runway ${runwayStr(G)}${alive}`);
@@ -102,7 +102,7 @@ export function dash(G, world) {
   const f = G.f;
   const selfFund = G.co.stage === 0 && !G.st.raised;
   const nb = (netBurnW(G) + (selfFund ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
-  const cashStr = selfFund && G.co.cash < 1000 ? `savings ${money(f.savings)}` : `cash ${money(G.co.cash)}`;
+  const cashStr = selfFund ? (G.co.cash < 1000 ? `savings ${money(f.savings)}` : `cash ${money(G.co.cash)} + savings ${money(f.savings)}`) : `cash ${money(G.co.cash)}`;
   const alive = G.p.launched && G.b.mrr > 500 && runwayWeeks(G) !== Infinity ? (defaultAlive(G) ? ' · default alive ✓' : ' · default dead ✗') : '';
   out.push(`═ ${G.co.name} · ${stageName(G)} · W${G.week} · market ${climLabel(G)} ═ ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) : 'profit ' + money(-nb)}/mo · runway ${runwayStr(G)}${alive}`);
   let build;
