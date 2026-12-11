@@ -145,7 +145,9 @@ export function priceF(G) {
   const e = r >= 1 ? 0.5 : effFit(G) > 60 ? 1.25 : 1.6;
   return clamp(Math.pow(r, e), 0.08, 1.5);
 }
-export const margin = (G) => clamp(S(G).margin + G.m.margin, 0.1, 0.95);
+export const margin = (G) => (G.mx && G.mx.margin != null ? clamp(G.mx.margin + G.m.margin, -0.5, 0.95) : clamp(S(G).margin + G.m.margin, 0.1, 0.95));
+// sector mechanics (src/mech.js) override a few formulas through G.mx; every other sector reads the neutral 1
+export const mxk = (G, k) => (G.mx && G.mx[k] != null ? G.mx[k] : 1);
 export const tam = (G) => S(G).tam * G.m.tam * (G.mk && G.mk.reach ? G.mk.reach : 1);
 // Early adopters are a thin slice of any segment. Past them the mainstream wants references, polish and a name
 // it has heard of — or you go and find the early adopters of the next segment.
@@ -174,7 +176,7 @@ export function costs(G) {
   const heads = G.team.length + 1 + (G.cof ? 1 : 0);
   const tools = heads * (G.co.office ? 400 : 110);
   const admin = [40, 200, 700, 2500, 8000, 20000, 45000, 90000][G.co.stage];
-  const cogs = ((G.b.mrr * 12) / 52) * (1 - margin(G));
+  const cogs = ((G.b.mrr * 12) / 52) * (1 - margin(G)) + ((G.mx && G.mx.cost) || 0);
   const ads = G.b.ads;
   const contract = G.flags.contractWeeks > 0 ? 6000 : 0;
   const debt = G.co.debtPay || 0;
@@ -311,6 +313,7 @@ export function addCust(G, n) {
   if (n <= 0) return 0;
   const room = Math.max(0, tam(G) * 0.6 - G.b.cust);
   n = Math.min(n, Math.round(room));
+  if (G.mx && G.mx.cap != null) ((G.mx.miss = (G.mx.miss || 0) + n - Math.min(n, Math.max(0, Math.floor(G.mx.cap)))), (n = Math.min(n, Math.max(0, Math.floor(G.mx.cap)))), (G.mx.cap -= n));
   G.b.cust += n;
   G.wk.newC += n;
   return n;

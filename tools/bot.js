@@ -3,11 +3,12 @@
 //   node tools/bot.js fuzz [runs=30]                       random commands
 import { exec, newProfile } from '../src/engine.js';
 import { SECTORS, BACKGROUNDS, ROUNDS } from '../src/data.js';
-import { runwayWeeks, growthMo, valuation, costs, refPrice, adoptF } from '../src/core.js';
+import { runwayWeeks, growthMo, valuation, costs, refPrice, adoptF, netBurnW } from '../src/core.js';
 import { primary } from '../src/market.js';
 import { availableRounds, traction } from '../src/raise.js';
 import { currentEvent } from '../src/events.js';
 import { money } from '../src/util.js';
+import { unitCost } from '../src/mech.js';
 
 let seedC = 12345;
 export const mkWorld = () => ({ seed: () => (seedC = (seedC * 1103515245 + 12345) & 0x7fffffff), rank: () => [], feed: () => [], say: () => [], hall: () => [] });
@@ -86,6 +87,67 @@ export function botWeek(P, world, log) {
   if (!G.p.launched && f.skills.tech < 4 && !hasEng && !G.flags.contractWeeks) run('contract on');
   if (G.flags.contractWeeks && (hasEng && G.team.filter((e) => e.role === 'eng').length >= 1)) run('contract off');
   if (G.co.cash > 60000 && f.salary < f.living * 52) run('salary ' + Math.ceil((f.living * 52) / 1000) * 1000);
+  // sector systems: keep stock ahead of demand, compute cheap, both sides liquid, compliance ahead of risk
+  const cash = Math.max(0, G.co.cash) + (G.co.stage === 0 && !G.st.raised ? Math.max(0, f.savings) : 0);
+  if (G.hw) {
+    const h = G.hw;
+    const stock = G.mx.cap;
+    const onOrd = h.orders.reduce((a, o) => a + o.n, 0);
+    const owed = h.orders.reduce((a, o) => a + (o.due || 0), 0); // balances due when runs land
+    const free = Math.max(0, cash - owed);
+    const burn = Math.max(0, netBurnW(G));
+    const left = (spend) => (burn > 0 ? (free - spend) / burn : Infinity); // runway after paying for the run
+    const built = G.p.built / G.p.need;
+    // the biggest run under the budget that still leaves enough runway; 0 if even the minimum does not fit
+    const order = (n, share, minWeeks, rush) => {
+      n = Math.max(50, Math.ceil(n));
+      const cost = (k) => unitCost(G, k) * k * (rush ? 1.3 : 1);
+      while (n > 50 && (cost(n) > free * share || left(cost(n)) < minWeeks)) n = Math.floor(n * 0.8);
+      if (cost(n) <= free * share && left(cost(n)) >= minWeeks) return run(`produce ${n}${rush ? ' rush' : ''}`), n;
+      return 0;
+    };
+    if (!G.p.launched) {
+      if (built >= 0.25 && h.pre.reduce((a, p) => a + p.n, 0) < 25 && focus > 1) use('preorder');
+      if (built >= 0.45 && stock + onOrd < 50) order(60 + G.b.lois * 2, 0.5, 14, false);
+    } else {
+      const dem = Math.max(h.dem, 0.8);
+      const back = h.back.reduce((a, b) => a + b.n, 0);
+      if (stock + onOrd < dem * 10 + back) {
+        const rush = stock < dem * 2 && (back > 0 || !onOrd) && free > 150000 && rw > 20;
+        // waiting orders are revenue already won: cover them even when cash is tight
+        if (!order(dem * (rw > 20 ? 14 : 10) + back - stock - onOrd, 0.5, 14, rush) && back > 0 && !onOrd) order(50, 0.8, 5, false);
+      }
+    }
+  }
+  if (G.ai && G.p.launched && G.b.cust > 20) {
+    const a = G.ai;
+    const use$ = G.b.cust * a.cpc;
+    const want = Math.round((use$ * 0.6 * 0.75) / 100) * 100;
+    if (rw > 20 && (want > a.res * 1.25 + 200 || (want < a.res * 0.6 && !a.resTo))) run('compute reserve ' + want);
+    const gm = 1 - 0.06 - (a.res + Math.max(0, use$ - a.res / 0.6)) / Math.max(1, G.b.mrr);
+    if (gm < 0.5 && G.week % 3 === 0) use('compute optimize');
+  }
+  if (G.mp) {
+    const m = G.mp;
+    const r = (m.sup * 8) / Math.max(G.b.cust, 20);
+    const liq = r / (r + 0.5);
+    if (!G.p.launched) {
+      if (G.p.built / G.p.need >= 0.3 && m.sup < 8) use('supply');
+    } else if (liq < 0.66) {
+      if (cash > 120000) run('supply ' + Math.round(Math.min(cash * 0.03, Math.max(3000, G.b.mrr * 0.25))));
+      else use('supply');
+    }
+  }
+  if (G.ft && G.p.launched) {
+    const t = G.ft;
+    const gap = t.risk - t.comp;
+    if (gap > -6) {
+      const cpp = 1500 * Math.sqrt(1 + G.b.cust / 2000);
+      const amt = Math.round(cpp * (gap + 12));
+      if (cash > amt * 8 && cash > 150000) run('comply ' + amt);
+      else use('comply');
+    }
+  }
   // candidates
   for (const c of G.cands.slice()) {
     if (rw > 26 || (G.co.stage === 0 && c.role === 'eng' && !hasEng)) {
@@ -196,12 +258,13 @@ if (!isMain) {
   // imported as a library
 } else if (args[0] === 'fuzz') {
   const N = parseInt(args[1] || '30', 10);
-  const CMDS = ['code', 'talk', 'sell', 'market', 'support', 'network', 'rest', 'launch', 'apply', 'recruit eng', 'recruit sales', 'recruit marketing', 'recruit cto', 'recruit cfo', 'interview 1', 'interview 3', 'offer 1', 'offer 2', 'offer 3 100 1', 'offer 5', '1on1 1', '1on1 4', 'allhands', 'pitch 1', 'pitch 3', 'pitch 13', 'pitch 22', 'pitch 25', 'deck', 'build 1', 'build 2 3', 'build refactor', 'build polish', 'mode ship', 'mode craft', 'price 99', 'price 300', 'ads 2000', 'ads 0', 'salary 90', 'fire 1', 'layoff 2', 'hire 3 eng', 'hire 2 sales', 'raise', 'raise angel', 'raise preseed', 'raise seed', 'raise a', 'raise b 30m', 'raise c', 'raise d', 'raise cancel', 'accept', 'accept 13', 'negotiate 13 valuation', 'contract on', 'contract off', 'crunch on', 'office on', 'pivot confirm', 'expand', 'ipo', 'status', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'actions', 'legacy', 'choose 1', 'choose 2', 'choose 3', 'end', 'end', 'end', 'end', 'end', 'end', 'help', 'rank', 'feed', 'say hi', 'buy nestegg', 'code x3', 'xyzzy', 'segments', 'target 1', 'target 3', 'target add 2', 'target add 4', 'target all', 'talk 2', 'talk 5', 'talk 9', 'exp', 'exp 1', 'exp 2', 'exp 3', 'inbox', 'do 1', 'do 2', 'do 3', 'do', 'do 5', 'skip 1', 'why', 'why', 'banker', 'banker confirm', 'acquire', 'acquire 1 confirm', 'partner bob', 'dm bob hi', 'look bob', 'say hi, there', 'buy headstart', 'motion sales', 'motion product', 'motion community', 'motion', 'unlocks', 'target drop 2', 'target drop 1', 'target drop', 'deals', 'deals', 'work 1', 'work 2', 'work 3', 'work 9', 'work', 'deal 1 discount', 'deal 2 promise', 'deal 1 promise', 'deal 3 drop', 'deal 2 refer bob', 'deal 1 refer', 'deal 1', 'deal', 'discount 2', 'promise 3', 'drop 4', 'refer 1 bob', 'demo 1', 'pipeline', 'again'];
+  const CMDS = ['code', 'talk', 'sell', 'market', 'support', 'network', 'rest', 'launch', 'apply', 'recruit eng', 'recruit sales', 'recruit marketing', 'recruit cto', 'recruit cfo', 'interview 1', 'interview 3', 'offer 1', 'offer 2', 'offer 3 100 1', 'offer 5', '1on1 1', '1on1 4', 'allhands', 'pitch 1', 'pitch 3', 'pitch 13', 'pitch 22', 'pitch 25', 'deck', 'build 1', 'build 2 3', 'build refactor', 'build polish', 'mode ship', 'mode craft', 'price 99', 'price 300', 'ads 2000', 'ads 0', 'salary 90', 'fire 1', 'layoff 2', 'hire 3 eng', 'hire 2 sales', 'raise', 'raise angel', 'raise preseed', 'raise seed', 'raise a', 'raise b 30m', 'raise c', 'raise d', 'raise cancel', 'accept', 'accept 13', 'negotiate 13 valuation', 'contract on', 'contract off', 'crunch on', 'office on', 'pivot confirm', 'expand', 'ipo', 'status', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'actions', 'legacy', 'choose 1', 'choose 2', 'choose 3', 'end', 'end', 'end', 'end', 'end', 'end', 'help', 'rank', 'feed', 'say hi', 'buy nestegg', 'code x3', 'xyzzy', 'segments', 'target 1', 'target 3', 'target add 2', 'target add 4', 'target all', 'talk 2', 'talk 5', 'talk 9', 'exp', 'exp 1', 'exp 2', 'exp 3', 'inbox', 'do 1', 'do 2', 'do 3', 'do', 'do 5', 'skip 1', 'why', 'why', 'banker', 'banker confirm', 'acquire', 'acquire 1 confirm', 'partner bob', 'dm bob hi', 'look bob', 'say hi, there', 'buy headstart', 'motion sales', 'motion product', 'motion community', 'motion', 'unlocks', 'target drop 2', 'target drop 1', 'target drop', 'deals', 'deals', 'work 1', 'work 2', 'work 3', 'work 9', 'work', 'deal 1 discount', 'deal 2 promise', 'deal 1 promise', 'deal 3 drop', 'deal 2 refer bob', 'deal 1 refer', 'deal 1', 'deal', 'discount 2', 'promise 3', 'drop 4', 'refer 1 bob', 'demo 1', 'pipeline', 'again', 'produce', 'produce 50', 'produce 500', 'produce 2000 rush', 'produce 10', 'produce abc', 'stock', 'preorder', 'compute', 'compute reserve 2000', 'compute reserve 0', 'compute reserve', 'compute optimize', 'compute bogus', 'supply', 'supply 5000', 'supply -3', 'take 20%', 'take rate 8', 'take 1', 'take', 'take 45', 'comply', 'comply 20000', 'comply x', 'risk', 'help sector'];
   let crashes = 0, steps = 0;
   for (let i = 0; i < N; i++) {
     const P = { profile: newProfile('fuzz'), G: null };
+    P.profile.perks.push('fintech', 'hardware'); // the unlockable sectors run their own systems
     const world = mkWorld();
-    const secs = Object.keys(SECTORS).filter((k) => !SECTORS[k].locked);
+    const secs = Object.keys(SECTORS);
     const bgs = Object.keys(BACKGROUNDS).filter((k) => !BACKGROUNDS[k].locked);
     exec(P, `start ${secs[R(secs.length)]} ${bgs[R(bgs.length)]} ${R(2) ? 'solo' : 'cofounder'} Fuzz Co`, world);
     for (let s = 0; s < 1500; s++) {
