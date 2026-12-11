@@ -96,7 +96,7 @@ export function status(G, world) {
 }
 
 // Compact weekly dashboard (printed after every 'end').
-export function dash(G, world) {
+export function dash(G, world, profile) {
   const out = [];
   const s = S(G);
   const f = G.f;
@@ -131,6 +131,10 @@ export function dash(G, world) {
   if (nm) {
     const v = milestoneProgress(G, nm);
     goals.push(`🏆 next: ${nm.n} ${Math.min(99, Math.floor((v / nm.t) * 100))}% (+${nm.lp} LP)`);
+  }
+  if (profile && G.week % 4 === 0) {
+    const can = Object.entries(PERKS).filter(([k, p]) => !profile.perks.includes(k) && p.cost <= profile.lp && !p.needsExit).sort((a, b) => b[1].cost - a[1].cost)[0];
+    if (can) goals.push(`✦ ${profile.lp} LP banked — enough for “${can[1].n}” ('legacy')`);
   }
   if (goals.length) out.push(goals.join(' · '));
   const pend = pendingList(G);

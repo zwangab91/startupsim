@@ -1289,7 +1289,7 @@ function runCmd(P, line, world) {
     case 'end':
       endWeek(G, world);
       if (!G.over) {
-        dash(G, world).forEach((l) => say(G, l));
+        dash(G, world, P.profile).forEach((l) => say(G, l));
         eventBlock(G).forEach((l) => say(G, l));
         const t = tip(G);
         if (t) say(G, t);
