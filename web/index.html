@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f262c">
+<title>Default Alive</title>
+<meta name="description" content="Default Alive: a turn-based startup founder simulator. Build a product, find product-market fit, raise money, and reach an exit before the cash runs out.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%230f262c'/%3E%3Cpath d='M4 17h6l3-8 5 15 3-9h7' fill='none' stroke='%23ece5d3' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- The company: dashboard, story log, actions, panels. -->
+<div class="game" id="game" hidden>
+  <aside class="rail" id="rail" aria-label="Company dashboard"></aside>
+  <nav class="tabs" id="tabs" aria-label="Views"></nav>
+  <section class="play" id="play" aria-label="Story and actions">
+    <div class="log" id="log" role="log" aria-live="polite" aria-label="Story log" tabindex="0"></div>
+    <div class="dock" id="dock"></div>
+  </section>
+  <section class="panel" id="panel" aria-live="off"></section>
+  <div class="decision" id="decision" hidden></div>
+</div>
+
+<!-- The desk: founding a company, and what is left when one ends. -->
+<div class="desk" id="desk" hidden></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<noscript>
+  <p style="font:16px/1.5 monospace;color:#ece5d3;background:#0f262c;padding:2rem;margin:0;min-height:100vh">
+    Default Alive is a game that runs entirely in your browser. It needs JavaScript turned on.
+  </p>
+</noscript>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

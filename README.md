@@ -26,7 +26,16 @@ Your founder name is your account. Everyone playing in the same `world/` directo
 shares one economy (a single funding climate), a leaderboard (`rank`), a news feed and
 chat (`feed`, `say`), private messages (`dm`), profiles (`look`), co-marketing deals
 (`partner`), world-first milestones and a hall of fame (`hall`). Founders selling to the
-same segment of the same sector compete for the same deals.
+same segment of the same sector compete for the same deals. Every 12 weeks of the world
+clock a **Founder Showcase** ranks launched companies by 8-week MRR growth; the winner
+takes $20k, press and legacy points (`rank` shows the live standings).
+
+### In a browser
+
+```bash
+node server.js            # http://localhost:5173  (single-player, saves to localStorage)
+node tools/build-web.js   # rebuilds dist/default-alive.html, one self-contained file
+```
 
 ### World clock
 
@@ -44,6 +53,11 @@ else stays instant.
   conversion, churn, leads and build speed into their factors
 - A feature roadmap where demand is uncertain until you ask users
 - Funnel, churn, pricing power, CAC/LTV, five sectors with different economics
+- Named deals: a handful of big opportunities with a size, a stage, a deadline and one
+  thing in the way (a missing feature, price, a security review, a rival bake-off,
+  timing, a champion who left) — `work` them, `discount`, `promise` the roadmap (and
+  ship within 8 weeks, or they cancel), or `refer` them to another founder
+- A weekly bottleneck line naming what holds the company back and the next concrete move
 - Growth experiments with permanent wins, an inbox of expiring opportunities,
   quarterly objectives
 - Named employees with hidden traits, morale, attrition, management span
@@ -55,8 +69,10 @@ else stays instant.
 
 ## Layout
 
-- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
+- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
 - `cli.js`, `play` — terminal client and the file-backed shared world
+- `web/`, `src/view.js`, `server.js` — browser client, its view models and a static dev server
+- `tools/build-web.js` — bundles the browser client into `dist/default-alive.html`
 - `tools/bot.js` — heuristic autoplayer and fuzzer (`node tools/bot.js 100`, `node tools/bot.js fuzz`)
 - `tools/pace.js` — pacing report: how many bot runs reach each milestone, and when
 - `tools/check.js` — deck check: plays every decision event and choice on fabricated company states

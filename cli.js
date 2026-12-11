@@ -24,6 +24,7 @@ const F = {
   config: path.join(ROOT, 'config.json'),
   clock: path.join(ROOT, 'clock.json'),
   firsts: path.join(ROOT, 'firsts.json'),
+  show: path.join(ROOT, 'showcase.json'),
 };
 const readJson = (f, d) => {
   try {
@@ -194,6 +195,38 @@ function sharedClimate() {
   return c.v;
 }
 
+// ── Founder Showcase: every 12 world weeks the fastest-growing live company wins cash and press
+const SHOW_EVERY = 12;
+const showScore = (s) => (s.mrr - (s.mrr8 || 0)) / Math.max(s.mrr8 || 0, 2000);
+const showField = () => allSums().filter((s) => s.co && !s.over && s.launched && s.mrr > 0 && Date.now() - (s.t || 0) < Math.max(10 * 60e3, 30 * TICK)).sort((a, b) => showScore(b) - showScore(a));
+function worldWeek() {
+  const c = TICK ? readJson(F.clock, null) : null;
+  return c ? Math.floor((Date.now() - c.epoch) / TICK) : null;
+}
+function showcase() {
+  const ww = worldWeek();
+  if (ww == null) return;
+  const round = Math.floor(ww / SHOW_EVERY);
+  const st = readJson(F.show, { round: 0 });
+  if (round <= st.round) return;
+  writeJson(F.show, { round }); // claim the round first so two players can't both judge it
+  const field = showField();
+  if (field.length < 2) return;
+  const g = (s) => Math.round(showScore(s) * 100);
+  field.forEach((s, i) => append(F.mail(s.player), { from: 'showcase', kind: 'showcase', t: Date.now(), round, place: i + 1, of: field.length, growth: g(s), every: SHOW_EVERY }));
+  append(F.feed, { kind: 'news', p: '', t: Date.now(), text: `🎤 FOUNDER SHOWCASE #${round}: ${field.slice(0, 3).map((s, i) => `${i + 1}. ${s.co} (${s.player}) ${g(s) >= 0 ? '+' : ''}${g(s)}%`).join(' · ')} — 8-week MRR growth. Winner takes $20k and the press.` });
+}
+function showcaseLines() {
+  const ww = worldWeek();
+  if (ww == null) return [];
+  const left = SHOW_EVERY - (ww % SHOW_EVERY);
+  const field = showField();
+  const out = [`FOUNDER SHOWCASE — in ${left} week${left === 1 ? '' : 's'} · fastest 8-week MRR growth wins $20k, press and +3 LP`];
+  field.slice(0, 6).forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.co} (${s.player})${s.player === name ? ' ← you' : ''} · ${showScore(s) >= 0 ? '+' : ''}${Math.round(showScore(s) * 100)}% (MRR ${money(s.mrr8 || 0)} → ${money(s.mrr)})`));
+  if (!field.length) out.push('  (no launched companies yet)');
+  return out;
+}
+
 const world = {
   seed: () => (Math.floor(Math.random() * 2 ** 31) ^ now) | 0,
   clim: sharedClimate(),
@@ -207,6 +240,7 @@ const world = {
     if (!live.length) out.push('  (no live companies)');
     live.forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.co} (${s.player})${s.player === name ? ' ← you' : ''} · ${SECT[s.sector]}${s.seg ? ' → ' + s.seg : ''} · ${s.stage} · wk ${s.week} · MRR ${money(s.mrr)} · team ${s.team} · val ${money(s.val)}`));
     const fd = sums.slice().sort((a, b) => b.lpTotal - a.lpTotal);
+    out.push(...showcaseLines());
     out.push('FOUNDERS — lifetime legacy');
     fd.forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.player}${s.player === name ? ' ← you' : ''} · ${s.lpTotal} LP · ${s.runs} finished compan${s.runs === 1 ? 'y' : 'ies'} · best net worth ${money(s.best || 0)}`));
     out.push(`  'look <founder>' for a profile · 'dm <founder> <msg>' · 'partner <founder>' to propose co-marketing`);
@@ -275,6 +309,12 @@ function ticker() {
       parts.push(line);
     }
   }
+  const ww = worldWeek();
+  if (ww != null && P.G && !P.G.over && P.G.p.launched && SHOW_EVERY - (ww % SHOW_EVERY) <= 4 && sums.length > 1) {
+    const field = showField();
+    const me = field.findIndex((s) => s.player === name);
+    if (me >= 0) parts.push(`🎤 Founder Showcase in ${SHOW_EVERY - (ww % SHOW_EVERY)}w — you're #${me + 1} of ${field.length} on 8-week growth ('rank')`);
+  }
   const from = Math.max(P.meta.tickSeen || 0, all.length - 30);
   const fresh = all.slice(from).filter((x) => x.p !== name);
   const chats = fresh.filter((x) => x.kind === 'chat').slice(-2);
@@ -332,6 +372,7 @@ const emit = (text) => {
 };
 
 // private messages & proposals from other founders
+showcase();
 const mail = readLines(F.mail(name));
 if (mail.length > (P.meta.mailSeen || 0)) {
   const lines = deliver(P, mail.slice(P.meta.mailSeen || 0));

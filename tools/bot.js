@@ -150,6 +150,20 @@ export function botWeek(P, world, log) {
     if (rw < 8 && G.team.length > 3 && !G.raise) run('layoff ' + Math.ceil(G.team.length / 3));
     if (fr < 38 && G.week - G.p.launchWeek > 30 && !(G.flags.pivotCd > G.week) && G.p.fit >= G.p.fitCap - 5) run('pivot confirm');
     if (G.flags.canRelaunch) use('launch');
+    // named deals: unblock what can be unblocked, then work the closest ones
+    if (G.dl && !process.env.NODEALS) {
+      let worked = 0;
+      for (const d of G.dl.list.slice().sort((a, b) => b.stage - a.stage || a.due - b.due)) {
+        const b = d.blk;
+        const blocked = b.t && !b.ok && b.known;
+        if (blocked && b.t === 'feat' && d.stage === 2 && !d.prom) {
+          run(`deal ${d.id} promise`);
+          const ft = G.p.backlog.find((x) => x.n === b.f);
+          if (ft) run(`build ${ft.id}${typeof G.p.cur === 'number' && G.p.cur !== ft.id ? ' ' + G.p.cur : ''}`);
+        } else if (blocked && ['price', 'rival', 'timing'].includes(b.t) && !d.disc && (d.due - G.week <= 2 || b.t === 'timing')) run(`deal ${d.id} discount`);
+        if (worked < 2) use(`work ${d.id}`), worked++;
+      }
+    }
     while (focus > 0) use(G.co.sector === 'enterprise' || f.skills.sales >= 5 ? (focus % 2 ? 'sell' : 'market') : focus % 2 ? 'market' : G.team.filter((e) => e.role === 'eng').length < 3 && f.skills.tech >= 5 ? 'code' : 'sell');
   }
   run(acts.join(', ') + (acts.length ? ', ' : '') + 'end');
@@ -170,7 +184,7 @@ if (!isMain) {
   // imported as a library
 } else if (args[0] === 'fuzz') {
   const N = parseInt(args[1] || '30', 10);
-  const CMDS = ['code', 'talk', 'sell', 'market', 'support', 'network', 'rest', 'launch', 'apply', 'recruit eng', 'recruit sales', 'recruit marketing', 'recruit cto', 'recruit cfo', 'interview 1', 'interview 3', 'offer 1', 'offer 2', 'offer 3 100 1', 'offer 5', '1on1 1', '1on1 4', 'allhands', 'pitch 1', 'pitch 3', 'pitch 13', 'pitch 22', 'pitch 25', 'deck', 'build 1', 'build 2 3', 'build refactor', 'build polish', 'mode ship', 'mode craft', 'price 99', 'price 300', 'ads 2000', 'ads 0', 'salary 90', 'fire 1', 'layoff 2', 'hire 3 eng', 'hire 2 sales', 'raise', 'raise angel', 'raise preseed', 'raise seed', 'raise a', 'raise b 30m', 'raise c', 'raise d', 'raise cancel', 'accept', 'accept 13', 'negotiate 13 valuation', 'contract on', 'contract off', 'crunch on', 'office on', 'pivot confirm', 'expand', 'ipo', 'status', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'actions', 'legacy', 'choose 1', 'choose 2', 'choose 3', 'end', 'end', 'end', 'end', 'end', 'end', 'help', 'rank', 'feed', 'say hi', 'buy nestegg', 'code x3', 'xyzzy', 'segments', 'target 1', 'target 3', 'target add 2', 'target add 4', 'target all', 'talk 2', 'talk 5', 'talk 9', 'exp', 'exp 1', 'exp 2', 'exp 3', 'inbox', 'do 1', 'do 2', 'do 3', 'do', 'do 5', 'skip 1', 'why', 'why', 'banker', 'banker confirm', 'acquire', 'acquire 1 confirm', 'partner bob', 'dm bob hi', 'look bob', 'say hi, there', 'buy headstart'];
+  const CMDS = ['code', 'talk', 'sell', 'market', 'support', 'network', 'rest', 'launch', 'apply', 'recruit eng', 'recruit sales', 'recruit marketing', 'recruit cto', 'recruit cfo', 'interview 1', 'interview 3', 'offer 1', 'offer 2', 'offer 3 100 1', 'offer 5', '1on1 1', '1on1 4', 'allhands', 'pitch 1', 'pitch 3', 'pitch 13', 'pitch 22', 'pitch 25', 'deck', 'build 1', 'build 2 3', 'build refactor', 'build polish', 'mode ship', 'mode craft', 'price 99', 'price 300', 'ads 2000', 'ads 0', 'salary 90', 'fire 1', 'layoff 2', 'hire 3 eng', 'hire 2 sales', 'raise', 'raise angel', 'raise preseed', 'raise seed', 'raise a', 'raise b 30m', 'raise c', 'raise d', 'raise cancel', 'accept', 'accept 13', 'negotiate 13 valuation', 'contract on', 'contract off', 'crunch on', 'office on', 'pivot confirm', 'expand', 'ipo', 'status', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'actions', 'legacy', 'choose 1', 'choose 2', 'choose 3', 'end', 'end', 'end', 'end', 'end', 'end', 'help', 'rank', 'feed', 'say hi', 'buy nestegg', 'code x3', 'xyzzy', 'segments', 'target 1', 'target 3', 'target add 2', 'target add 4', 'target all', 'talk 2', 'talk 5', 'talk 9', 'exp', 'exp 1', 'exp 2', 'exp 3', 'inbox', 'do 1', 'do 2', 'do 3', 'do', 'do 5', 'skip 1', 'why', 'why', 'banker', 'banker confirm', 'acquire', 'acquire 1 confirm', 'partner bob', 'dm bob hi', 'look bob', 'say hi, there', 'buy headstart', 'deals', 'deals', 'work 1', 'work 2', 'work 3', 'work 9', 'work', 'deal 1 discount', 'deal 2 promise', 'deal 1 promise', 'deal 3 drop', 'deal 2 refer bob', 'deal 1 refer', 'deal 1', 'deal', 'discount 2', 'promise 3', 'drop 4', 'refer 1 bob', 'demo 1', 'pipeline', 'again'];
   let crashes = 0, steps = 0;
   for (let i = 0; i < N; i++) {
     const P = { profile: newProfile('fuzz'), G: null };
@@ -188,6 +202,7 @@ if (!isMain) {
       if (P.G && P.G.evq.length && Math.random() < 0.8) c = 'choose ' + (1 + R(4));
       if (P.G && P.G.cands.length && Math.random() < 0.15) c = (R(2) ? 'offer ' : 'interview ') + P.G.cands[R(P.G.cands.length)].id;
       if (P.G && P.G.raise && Math.random() < 0.25) c = 'pitch ' + P.G.raise.list[R(P.G.raise.list.length)].id;
+      if (P.G && P.G.dl && P.G.dl.list.length && Math.random() < 0.12) c = ['work ', 'work ', 'work ', 'deal promise ', 'discount ', 'drop '][R(6)].replace('deal promise ', 'promise ') + P.G.dl.list[R(P.G.dl.list.length)].id;
       if (P.G && P.G.raise && Math.random() < 0.1) c = 'accept ' + P.G.raise.list[R(P.G.raise.list.length)].id;
       try {
         const o = exec(P, c, world);

@@ -211,7 +211,8 @@ export function pitch(G, key) {
     const k = String(key).toLowerCase();
     e = r.list.find((x) => G.inv.find((i) => i.id === x.id).name.toLowerCase().includes(k));
   }
-  if (!e) return say(G, `No such investor in this round. 'raise' to list them.`), false;
+  if (!e && idn >= 1 && idn <= r.list.length && String(key).length <= 2) e = r.list.filter((x) => x.status === 'open')[idn - 1] || null; // by position among the ones still open
+  if (!e) return say(G, `No such investor in this round — use the number in [brackets] from 'raise'.`), false;
   const inv = G.inv.find((x) => x.id === e.id);
   if (e.status === 'passed') return say(G, `${inv.name} already passed. Move on.`), false;
   if (e.status === 'waiting') return say(G, `You're waiting to hear back from ${inv.name}. Don't be needy.`), false;

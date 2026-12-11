@@ -381,6 +381,7 @@ const OKR = {
   exp: { l: (o) => `Win ${o.t} growth experiment${o.t > 1 ? 's' : ''}`, v: (G, o) => (G.st.expWins || 0) - o.base },
   target: { l: () => `Pick a target segment with 8+ interviews behind it`, v: (G) => { const p = primary(G); return p && p.talks >= 8 ? 1 : p ? 0.5 : 0; } },
   quality: { l: (o) => `Raise product quality to ${o.t}`, v: (G) => G.p.quality, rel: true },
+  deals: { l: (o) => `Close ${o.t} named deal${o.t > 1 ? 's' : ''}`, v: (G, o) => (G.st.deals || 0) - o.base },
 };
 function okrOptions(G) {
   const o = [];
@@ -397,6 +398,7 @@ function okrOptions(G) {
     if (!primary(G) || primary(G).talks < 8) add('target', 1, 2);
     else if (G.p.fitRead != null && sePct(G.p.fitRead) < 42) add('pmf', Math.min(45, sePct(G.p.fitRead) + 8), 3, sePct(G.p.fitRead));
     add('ship', 2 + (dept(G, 'eng').length >= 3 ? 1 : 0), 2, G.p.shipped.length);
+    add('deals', 2 + (dept(G, 'sales').length >= 2 ? 1 : 0), 3, G.st.deals || 0);
     add('exp', 1 + (G.co.stage >= 2 ? 1 : 0), 2, G.st.expWins || 0);
     if (G.co.cash > 150000 || G.team.length >= 2) add('hire', G.team.length + (G.co.stage >= 3 ? 5 : 2), 2, G.team.length);
     if (G.p.quality < 70) add('quality', Math.min(90, Math.round(G.p.quality + 12)), 2, G.p.quality);
