@@ -190,7 +190,8 @@ export function showRaise(G) {
       const t = traction(G, k);
       const short = R.mrrT ? tractionMrr(G) / R.mrrT : 1;
       const read = t >= 63 && short >= 0.6 ? 'investors should be receptive' : t >= 52 && short >= 0.25 ? 'possible, expect a grind' : 'too early — expect a lot of passes';
-      say(G, `  raise ${k.padEnd(8)} ${R.name}: typically ${money(R.typ)} at ~${money(fair)} post${R.safe ? ' (SAFEs)' : ''} — ${read}${R.mrrT ? ` (they want ~${money(R.mrrT)} MRR)` : ''}`);
+      const why = !R.mrrT ? '' : short < 1 ? ` (they want ~${money(R.mrrT)} MRR; you have ${money(tractionMrr(G))})` : t < 63 ? ` (you clear their ~${money(R.mrrT)} MRR bar, but growth is ${Math.round(growthMo(G))}%/mo — investors buy momentum)` : ` (you clear their ~${money(R.mrrT)} MRR bar)`;
+      say(G, `  raise ${k.padEnd(8)} ${R.name}: typically ${money(R.typ)} at ~${money(fair)} post${R.safe ? ' (SAFEs)' : ''} — ${read}${why}`);
     }
     say(G, `  Usage: raise <round> [amount] [post-money]   e.g. 'raise ${av[0] || 'seed'} ${money(ROUNDS[av[0] || 'seed'].typ).slice(1)}'`);
     return;

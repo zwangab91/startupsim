@@ -120,6 +120,10 @@ export function dash(G, world) {
   const m = avgMorale(G);
   const en = Math.round(f.energy);
   out.push(`⚡ energy ${en}${en < 25 ? '⚠' : ''} · focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, 4 - G.focus.left))} · ${G.team.length ? `team ${G.team.length} (morale ${Math.round(m)}${m < 45 ? '⚠' : ''})` : 'no staff'}${G.cof ? ' + ' + G.cof.name.split(' ')[0] + (G.cof.conviction < 40 ? '⚠' : '') : ''} · you own ${G.cap.founder.toFixed(1)}% of ~${money(valuation(G))}`);
+  if (!selfFund && personalBurnW(G) > 0) {
+    const mo = f.savings / (personalBurnW(G) * 4.33);
+    if (mo < 18) out.push(`🏠 your own savings: ${money(f.savings)} — ${mo < 1 ? 'under a month' : Math.round(mo) + ' mo'} of rent at your current salary (${money(f.salary)}/yr). 'salary <$/yr>' pays you from the company.`);
+  }
   const goals = [];
   const ok = okrLine(G);
   if (ok) goals.push(ok);

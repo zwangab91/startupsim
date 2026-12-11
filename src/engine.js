@@ -843,6 +843,7 @@ function endWeek(G, world) {
   }
   if (G.p.launched && W.build && W.build.total > 0.5 && W.build.mult < 0.8) say(G, ` build: ${Math.round(W.build.you + W.build.team)} pts × ${W.build.mult.toFixed(2)} (tech debt ${Math.round(G.p.debt)}%${G.p.mode !== 'balanced' ? ', ' + G.p.mode + ' mode' : ''}) = ${Math.round(W.build.total)}`);
   if (G.lastW.idle && G.p.launched) say(G, ` • Engineering has nothing assigned — cleanup only. ('build <#>')`);
+  else if (G.p.launched && G.p.cur && W.build && W.build.total < 0.5) say(G, ` build: stalled — nobody wrote code this week ('code', 'recruit eng', or 'contract on')`);
   if (G.p.launched && chance(G, 0.18) && !G.over) say(G, ` 💬 Customer email: ${quote(G)}`);
   if (max === 0 && !G.over) say(G, ` 🏖  You're away this week. The company runs without you. ('end' to continue)`);
 }

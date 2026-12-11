@@ -15,7 +15,7 @@ const ev = (id, def) => (EVENTS[id] = { id, w: 1, cd: 40, ...def });
 const emp = (G, id) => G.team.find((e) => e.id === id);
 const first = (n) => n.split(' ')[0];
 const bestEng = (G) => G.team.filter((e) => e.role === 'eng').sort((a, b) => b.skill - a.skill)[0];
-const custName = (G) => pick(G, G.co.sector === 'enterprise' ? ENT_NAMES : SMB_NAMES);
+const custName = (G) => pick(G, G.co.sector === 'enterprise' || (G.mk && G.mk.wtp > 1.6) ? ENT_NAMES : SMB_NAMES);
 const bigco = (G) => pick(G, BIGCOS);
 const liveRival = (G) => G.rivals.filter((r) => r.alive).sort((a, b) => b.str - a.str)[0];
 const focusPenalty = (G, n) => (G.flags.focusPenalty = (G.flags.focusPenalty || 0) + n);
