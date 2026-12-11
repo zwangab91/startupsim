@@ -19,6 +19,7 @@ import { actsWeekly, setMotion, ladderView } from './acts.js';
 import { arcsWeekly } from './arcs.js';
 import { mechInit, mechWeekly, mechCmd, mechIntro } from './mech.js';
 import { leakWeekly, leakCmd } from './leak.js';
+import { pickCeo as pickCeoSafe, career, carryFounder, careerOnEnd, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth } from './career.js';
 
 export const VERSION = 2;
 
@@ -1732,12 +1733,13 @@ function finalize(P) {
   for (const k of Object.keys(G.ach)) if (!pr.ach[k]) (pr.ach[k] = true), newAch.push(k);
   G.outbox.push({ kind: 'hall', entry: { player: pr.name, co: G.co.name, sector: G.co.sector, outcome: o.outcome, title: o.title, week: o.week, netWorth: o.netWorth, peakVal: o.peakVal, peakMrr: o.peakMrr } });
   const out = obituary(G);
+  const pay = careerOnEnd(P, G);
   if (newAch.length) out.push(`  🏅 Achievements unlocked: ${newAch.map((a) => ACHIEVEMENTS[a].n).join(', ')}`);
   out.push(`  You now have ${pr.lp} LP. Lifetime: ${pr.runs.length} compan${pr.runs.length === 1 ? 'y' : 'ies'}, best net worth ${money(pr.best)}.`);
   const afford = Object.entries(PERKS).filter(([k, p]) => !pr.perks.includes(k) && p.cost <= pr.lp);
   if (afford.length) out.push(`  You can afford: ${afford.slice(0, 5).map(([k, p]) => `${p.n} (${p.cost})`).join(' · ')} → 'legacy'`);
   out.push('');
-  out.push(`  Every founder you admire has a graveyard behind them. → 'new' to start the next one.`);
+  out.push(`  ${G.co.name} is over. You are not: ${pay > 0 ? `${money(pay)} lands in your own account, and ` : ''}the same world goes on with the same you in it — your skills, your name${(P.side || []).some((x) => !x.over && x !== G) ? ', the companies a CEO runs for you' : ''}. 'companies' shows where you stand, 'ambitions' what a career can be about, and 'new' starts the next thing.`);
   out.push(`  The next company is a different game: you pick a THESIS that rewrites its rules (bootstrapped, blitzscale, contrarian, hot market, open core), the MVP takes 25% less work${o.netWorth >= 1e6 ? ', you can put some of this money in' : ''}, and you race ${pr.ghost ? pr.ghost.co : 'this one'}'s numbers week by week.`);
   return out;
 }
@@ -1808,6 +1810,74 @@ export function deliver(P, items) {
   return out;
 }
 
+// every company a CEO runs for the founder lives one week whenever the founder does
+function sideWeeks(P, world) {
+  const c = career(P);
+  c.week++;
+  const lines = [];
+  const mine = P.G;
+  for (const g of (P.side || []).slice()) {
+    if (g.over) continue;
+    P.G = g;
+    g.out = [];
+    g.auto.now = c.week;
+    const m0 = g.b.mrr;
+    ceoDecide(g, c.week);
+    for (const a of ceoActs(g)) if (g.focus.left > 0 && !g.evq.length && !g.over) runCmd0(P, a, world);
+    if (!g.over) endWeek(g, world);
+    if (!g.over && ceoDecide(g, c.week) === 'lapsed') lines.push(`🏛 ${g.co.name}: an offer lapsed while it waited for its chairman.`);
+    bankLP(P);
+    g.out = [];
+    g.outbox = (g.outbox || []).filter((x) => x.kind === 'hall');
+    if (g.over && !g.over.recorded) {
+      const fin = finalize(P);
+      lines.push(`🏛 ${g.co.name}, under CEO ${g.auto.ceo}: ${g.over.title}${g.over.payout > 0 ? ` — ${money(g.over.payout)} to you` : ''}.`, ...fin.slice(0, 6));
+      P.side = P.side.filter((x) => x !== g);
+      continue;
+    }
+    lines.push(sideLine(g, m0));
+  }
+  P.G = mine;
+  lines.push(...checkAmbitions(P));
+  return lines;
+}
+function careerCmd(P, cmd, args) {
+  const G = P.G && !P.G.over ? P.G : null;
+  if (cmd === 'ambitions' || cmd === 'ambition') return [...checkAmbitions(P), ...ambitionsView(P)];
+  if (cmd === 'fund') return fund(P, args);
+  if (cmd === 'handover') {
+    const why = handoverCheck(G);
+    if (why) return [why];
+    if ((args[0] || '').toLowerCase() !== 'confirm') {
+      const nb = netBurnW(G) * 4.33;
+      return [
+        `HAND ${G.co.name.toUpperCase()} TO A CEO — it keeps running without you: the team builds and sells, the CEO makes the weekly calls, and you stay chairman with your shares. You are then free to found another company in this same world, and can take the chair back whenever you like.`,
+        `   Who: ${(() => { const c = pickCeoSafe(G); return `${c.name} (${c.kind}, skill ${c.skill}/10)`; })()} · cost: a 2% equity grant · ${nb > 0 ? `the company burns ${money(nb)}/mo with ${runwayWeeks(G) === Infinity ? 'plenty of' : Math.round(runwayWeeks(G) / 4.33) + ' months of'} runway — a CEO does not fundraise for you` : `the company is profitable (${money(-nb)}/mo)`}.`,
+        `   → 'handover confirm'`,
+      ];
+    }
+    return doHandover(P);
+  }
+  if (cmd === 'switch') {
+    const t = findCo(P, args[0]);
+    if (!t) return [`Which company? 'switch <#>' or 'switch <name>'.`, ...careerView(P)];
+    if (t === G) return [`You already run ${t.co.name}.`];
+    const out = [];
+    let focus = null;
+    if (G) {
+      const why = handoverCheck(G);
+      if (why) return [`You can only sit in one chair. ${why}`];
+      focus = { ...G.focus };
+      out.push(...doHandover(P).slice(0, 1));
+    }
+    out.push(...switchIn(P, t));
+    if (focus) P.G.focus = focus;
+    P.G.out = [];
+    out.push(...status(P.G, null), ...eventBlock(P.G));
+    return out;
+  }
+  return [...checkAmbitions(P), ...careerView(P)];
+}
 export function exec(P, input, world) {
   const out = [];
   P.halt = false;
@@ -1826,6 +1896,22 @@ export function exec(P, input, world) {
     let [cmd, ...args] = line.split(/\s+/);
     cmd = cmd.toLowerCase();
     const G = P.G;
+    career(P);
+    // the career: commands that are about the founder, not about one company
+    if (['companies', 'career', 'empire', 'portfolio', 'switch', 'handover', 'fund', 'ambitions', 'ambition', 'networth'].includes(cmd)) {
+      out.push(...careerCmd(P, cmd, args));
+      continue;
+    }
+    if ((!G || G.over) && (P.side || []).some((x) => !x.over)) {
+      if (/^(end|e|next|n)$/.test(cmd)) {
+        out.push(`━━ A week as chairman ━━`, ...sideWeeks(P, world), ...careerView(P));
+        continue;
+      }
+      if (/^(status|s|st|dashboard)$/.test(cmd)) {
+        out.push(...careerView(P));
+        continue;
+      }
+    }
     // meta commands (no active run needed)
     if (cmd === 'new' || (!G && !['start', 'legacy', 'buy', 'help', 'hall', 'rank', 'feed', 'say'].includes(cmd))) {
       if (G && !G.over && args[0] !== 'confirm' && cmd === 'new') {
@@ -1838,7 +1924,7 @@ export function exec(P, input, world) {
     }
     if (cmd === 'start') {
       if (G && !G.over) {
-        out.push(`You already run ${G.co.name}.`);
+        out.push(`You already run ${G.co.name}. To found another, give this one to a CEO first: 'handover' (it keeps running, and you keep your shares).`);
         break;
       }
       const [sec, bg, mode, ...nm] = args;
@@ -1873,6 +1959,7 @@ export function exec(P, input, world) {
       P.G.seenMiles = pf.milesSeen.slice();
       P.G.pb = { ...pf.pb };
       const G2 = P.G;
+      const carried = carryFounder(P, G2, true);
       out.push(`╔══════════════════════════════════════════════════════════╗`);
       out.push(`  DAY ONE — ${name}`);
       out.push(`╚══════════════════════════════════════════════════════════╝`);
@@ -1884,6 +1971,8 @@ export function exec(P, input, world) {
         out.push(`  · Investors and candidates know your name (reputation ${Math.round(G2.f.rep)}).`);
         if (G2.ghost) out.push(`  · 👻 You are racing ${G2.ghost.co}: it had ${money(G2.ghost.mrr[25] || 0)} MRR at week 26 and ${money(G2.ghost.mrr[51] || G2.ghost.mrr[G2.ghost.mrr.length - 1] || 0)} at week ${G2.ghost.mrr.length > 51 ? 52 : G2.ghost.mrr.length}. Beat it.`);
         out.push(`  · And you get to pick a thesis that changes the rules (below).`);
+        if (carried) out.push(`  · This is the same world and the same you: your skills came with you${career(P).wealth >= 1000 ? `, and ${money(career(P).wealth)} of your own money sits outside the company ('fund <$>' puts it in, no dilution)` : ''}.`);
+        if ((P.side || []).some((x) => !x.over)) out.push(`  · ${P.side.filter((x) => !x.over).map((x) => x.co.name).join(' and ')} keep${P.side.filter((x) => !x.over).length === 1 ? 's' : ''} running under ${P.side.filter((x) => !x.over).length === 1 ? 'its CEO' : 'their CEOs'} while you build this ('companies').`);
       } else out.push(`You quit your job on a Friday. On Monday it's you, a laptop, ${money(G2.f.savings)} in savings${G2.cof ? ', and ' + G2.cof.name + ' — your cofounder' : ''}.`);
       out.push(`The idea: a ${s.name.toLowerCase()} startup. You think it's brilliant. The market has not been consulted.`);
       out.push(`Three rivals are already out there: ${G2.rivals.map((r) => r.name).join(', ')}.`);
@@ -1932,10 +2021,13 @@ export function exec(P, input, world) {
     }
     G.out = [];
     if (!G.dl) initDeals(G);
+    G.empire = empireLine(P);
+    const wk0 = G.week;
     const r = runCmd(P, line, world);
     out.push(...G.out);
     G.out = [];
     bankLP(P);
+    if (G.week > wk0 || (G.over && !G.over.recorded && /^(end|e|next|n)$/.test(cmd))) out.push(...sideWeeks(P, world));
     if (G.over && !G.over.recorded) {
       out.push(...finalize(P));
       break;
@@ -1956,7 +2048,8 @@ export function exec(P, input, world) {
 
 // summary for leaderboards
 export function summary(P) {
-  const G = P.G;
+  // the company you run, or the biggest one a CEO runs for you
+  const G = P.G && !P.G.over ? P.G : (P.side || []).filter((x) => !x.over).sort((a, b) => b.b.mrr - a.b.mrr)[0] || P.G;
   if (!G) return { player: P.profile.name, co: null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0 };
   return {
     player: P.profile.name, co: G.co.name, sector: G.co.sector, stage: STAGES[G.co.stage], week: G.week, mrr: G.b.mrr, val: G.over ? 0 : valuation(G),

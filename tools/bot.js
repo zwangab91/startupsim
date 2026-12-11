@@ -265,7 +265,7 @@ if (!isMain) {
   // imported as a library
 } else if (args[0] === 'fuzz') {
   const N = parseInt(args[1] || '30', 10);
-  const CMDS = ['code', 'talk', 'sell', 'market', 'support', 'network', 'rest', 'launch', 'apply', 'recruit eng', 'recruit sales', 'recruit marketing', 'recruit cto', 'recruit cfo', 'interview 1', 'interview 3', 'offer 1', 'offer 2', 'offer 3 100 1', 'offer 5', '1on1 1', '1on1 4', 'allhands', 'pitch 1', 'pitch 3', 'pitch 13', 'pitch 22', 'pitch 25', 'deck', 'build 1', 'build 2 3', 'build refactor', 'build polish', 'mode ship', 'mode craft', 'price 99', 'price 300', 'price 40 confirm', 'price 500 confirm', 'ads 2000', 'ads 0', 'salary 90', 'fire 1', 'layoff 2', 'hire 3 eng', 'hire 2 sales', 'raise', 'raise angel', 'raise preseed', 'raise seed', 'raise a', 'raise b 30m', 'raise c', 'raise d', 'raise cancel', 'accept', 'accept 13', 'negotiate 13 valuation', 'contract on', 'contract off', 'crunch on', 'office on', 'pivot confirm', 'expand', 'ipo', 'status', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'actions', 'legacy', 'choose 1', 'choose 2', 'choose 3', 'end', 'end', 'end', 'end', 'end', 'end', 'help', 'rank', 'feed', 'say hi', 'buy nestegg', 'code x3', 'xyzzy', 'segments', 'target 1', 'target 3', 'target add 2', 'target add 4', 'target all', 'talk 2', 'talk 5', 'talk 9', 'exp', 'exp 1', 'exp 2', 'exp 3', 'inbox', 'do 1', 'do 2', 'do 3', 'do', 'do 5', 'skip 1', 'why', 'why', 'banker', 'banker confirm', 'acquire', 'acquire 1 confirm', 'partner bob', 'dm bob hi', 'look bob', 'say hi, there', 'buy headstart', 'motion sales', 'motion product', 'motion community', 'motion', 'unlocks', 'target drop 2', 'target drop 1', 'target drop', 'deals', 'deals', 'work 1', 'work 2', 'work 3', 'work 9', 'work', 'deal 1 discount', 'deal 2 promise', 'deal 1 promise', 'deal 3 drop', 'deal 2 refer bob', 'deal 1 refer', 'deal 1', 'deal', 'discount 2', 'promise 3', 'drop 4', 'refer 1 bob', 'demo 1', 'pipeline', 'again', 'produce', 'produce 50', 'produce 500', 'produce 2000 rush', 'produce 10', 'produce abc', 'stock', 'preorder', 'compute', 'compute reserve 2000', 'compute reserve 0', 'compute reserve', 'compute optimize', 'compute bogus', 'supply', 'supply 5000', 'supply -3', 'take 20%', 'take rate 8', 'take 1', 'take', 'take 45', 'comply', 'comply 20000', 'comply x', 'risk', 'help sector', 'leavers', 'leavers', 'leaks', 'plug 1', 'plug 2', 'plug 9', 'plug x', 'fix 1', 'retention'];
+  const CMDS = ['code', 'talk', 'sell', 'market', 'support', 'network', 'rest', 'launch', 'apply', 'recruit eng', 'recruit sales', 'recruit marketing', 'recruit cto', 'recruit cfo', 'interview 1', 'interview 3', 'offer 1', 'offer 2', 'offer 3 100 1', 'offer 5', '1on1 1', '1on1 4', 'allhands', 'pitch 1', 'pitch 3', 'pitch 13', 'pitch 22', 'pitch 25', 'deck', 'build 1', 'build 2 3', 'build refactor', 'build polish', 'mode ship', 'mode craft', 'price 99', 'price 300', 'price 40 confirm', 'price 500 confirm', 'ads 2000', 'ads 0', 'salary 90', 'fire 1', 'layoff 2', 'hire 3 eng', 'hire 2 sales', 'raise', 'raise angel', 'raise preseed', 'raise seed', 'raise a', 'raise b 30m', 'raise c', 'raise d', 'raise cancel', 'accept', 'accept 13', 'negotiate 13 valuation', 'contract on', 'contract off', 'crunch on', 'office on', 'pivot confirm', 'expand', 'ipo', 'status', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'actions', 'legacy', 'choose 1', 'choose 2', 'choose 3', 'end', 'end', 'end', 'end', 'end', 'end', 'help', 'rank', 'feed', 'say hi', 'buy nestegg', 'code x3', 'xyzzy', 'segments', 'target 1', 'target 3', 'target add 2', 'target add 4', 'target all', 'talk 2', 'talk 5', 'talk 9', 'exp', 'exp 1', 'exp 2', 'exp 3', 'inbox', 'do 1', 'do 2', 'do 3', 'do', 'do 5', 'skip 1', 'why', 'why', 'banker', 'banker confirm', 'acquire', 'acquire 1 confirm', 'partner bob', 'dm bob hi', 'look bob', 'say hi, there', 'buy headstart', 'motion sales', 'motion product', 'motion community', 'motion', 'unlocks', 'target drop 2', 'target drop 1', 'target drop', 'deals', 'deals', 'work 1', 'work 2', 'work 3', 'work 9', 'work', 'deal 1 discount', 'deal 2 promise', 'deal 1 promise', 'deal 3 drop', 'deal 2 refer bob', 'deal 1 refer', 'deal 1', 'deal', 'discount 2', 'promise 3', 'drop 4', 'refer 1 bob', 'demo 1', 'pipeline', 'again', 'produce', 'produce 50', 'produce 500', 'produce 2000 rush', 'produce 10', 'produce abc', 'stock', 'preorder', 'compute', 'compute reserve 2000', 'compute reserve 0', 'compute reserve', 'compute optimize', 'compute bogus', 'supply', 'supply 5000', 'supply -3', 'take 20%', 'take rate 8', 'take 1', 'take', 'take 45', 'comply', 'comply 20000', 'comply x', 'risk', 'help sector', 'leavers', 'leavers', 'leaks', 'plug 1', 'plug 2', 'plug 9', 'plug x', 'fix 1', 'retention', 'handover', 'handover confirm', 'companies', 'career', 'switch 1', 'switch 2', 'switch fuzz', 'switch', 'fund 10000', 'fund 2 5k', 'fund', 'fund x y', 'ambitions', 'networth'];
   let crashes = 0, steps = 0;
   for (let i = 0; i < N; i++) {
     const P = { profile: newProfile('fuzz'), G: null };
@@ -276,7 +276,7 @@ if (!isMain) {
     exec(P, `start ${secs[R(secs.length)]} ${bgs[R(bgs.length)]} ${R(2) ? 'solo' : 'cofounder'} Fuzz Co`, world);
     for (let s = 0; s < 1500; s++) {
       let c = CMDS[R(CMDS.length)];
-      if (P.G && P.G.over) {
+      if ((P.G && P.G.over) || (!P.G && Math.random() < 0.3)) {
         exec(P, `start ${secs[R(secs.length)]} ${bgs[R(bgs.length)]} solo Fuzz ${s}`, world);
         continue;
       }
@@ -307,6 +307,44 @@ if (!isMain) {
     }
   }
   console.log(`fuzz done: ${steps} steps, ${crashes} problems`);
+} else if (args[0] === 'career') {
+  // the bot builds real companies; in between, random career moves (handover, switch, fund, found again, chairman weeks)
+  const N = parseInt(args[1] || '6', 10);
+  const CC = ['handover confirm', 'handover', 'companies', 'switch 1', 'switch 2', 'switch 3', 'fund 50000', 'fund 2 1m', 'ambitions', 'end', 'end', 'status', 'raise cancel', 'choose 1', 'choose 2'];
+  let problems = 0, steps = 0, handed = 0, founded = 0, maxSide = 0;
+  const quiet = console.log;
+  for (let i = 0; i < N; i++) {
+    const P = { profile: newProfile('career'), G: null };
+    P.profile.perks.push('fintech', 'hardware');
+    const world = mkWorld();
+    const secs = Object.keys(SECTORS);
+    const bgs = Object.keys(BACKGROUNDS).filter((k) => !BACKGROUNDS[k].locked);
+    const found = () => (founded++, exec(P, `start ${secs[R(secs.length)]} ${bgs[R(bgs.length)]} ${R(2) ? 'solo' : 'cofounder'} Co${founded}`, world));
+    found();
+    for (let s = 0; s < 420; s++) {
+      try {
+        let o = '';
+        const live = P.G && !P.G.over;
+        if (!live && Math.random() < 0.25) o = found();
+        else if (live && Math.random() < 0.78) { console.log = () => {}; botWeek(P, world, false); console.log = quiet; }
+        else o = exec(P, CC[R(CC.length)], world);
+        steps++;
+        if (/undefined|NaN|\[object/.test(o)) { problems++; console.log(`BAD OUTPUT run ${i} step ${s}:\n${o.split('\n').filter((l) => /undefined|NaN|\[object/.test(l)).slice(0, 3).join('\n')}`); }
+        for (const g of [P.G, ...(P.side || [])].filter(Boolean)) if (isNaN(g.co.cash) || isNaN(g.b.mrr) || isNaN(g.cap.founder) || isNaN(g.f.energy) || isNaN(g.f.savings)) { problems++; console.log(`NaN STATE run ${i} step ${s} ${g.co.name}`); }
+        if (isNaN(P.profile.career.wealth) || P.profile.career.wealth < 0) { problems++; console.log(`BAD WEALTH run ${i} step ${s}: ${P.profile.career.wealth}`); }
+        maxSide = Math.max(maxSide, (P.side || []).filter((x) => !x.over).length);
+        if (problems > 12) process.exit(1);
+      } catch (err) {
+        console.log = quiet;
+        problems++;
+        console.log(`CRASH run ${i} step ${s}: ${err.stack.split('\n').slice(0, 5).join('\n')}`);
+        if (problems > 12) process.exit(1);
+      }
+    }
+    handed += P.profile.career.handed || 0;
+    console.log(`  career ${i}: year ${Math.floor(P.profile.career.week / 52) + 1}, founded ${(P.profile.runs || []).length + [P.G, ...(P.side || [])].filter((g) => g && !g.over).length}, handed over ${P.profile.career.handed || 0}, alive ${[P.G, ...(P.side || [])].filter((g) => g && !g.over).map((g) => `${g.co.name} $${Math.round(g.b.mrr / 1000)}k${g.auto ? ' (CEO)' : ''}`).join(', ') || 'none'}, own money $${Math.round(P.profile.career.wealth / 1000)}k, ambitions ${Object.values(P.profile.career.amb).reduce((a, b) => a + b, 0)}`);
+  }
+  console.log(`career fuzz done: ${steps} steps, ${handed} handovers, up to ${maxSide} CEO-run at once, ${problems} problems`);
 } else if (args[0] === 'watch') {
   const P = playRun(args[1] || 'saas', args[2] || 'engineer', true, true, parseInt(args[3] || '60', 10));
 } else {

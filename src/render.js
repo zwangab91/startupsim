@@ -148,6 +148,7 @@ export function status(G, world) {
   out.push(`🛠  Product: quality ${Math.round(G.p.quality)} · tech debt ${Math.round(G.p.debt)}% · PMF: ${fitLabel(G)} · ${build}`);
   if (mechLine(G)) out.push(mechLine(G));
   if (leakLine(G)) out.push(leakLine(G));
+  if (G.empire) out.push(G.empire);
   const m = avgMorale(G);
   const teamStr = G.team.length ? `${G.team.length} staff (morale ${Math.round(m)}${m < 45 ? ' ⚠' : ''})` : 'no employees';
   const cof = G.cof ? ` + cofounder ${G.cof.name.split(' ')[0]}${G.cof.conviction < 40 ? ' ⚠' : ''}` : ' · solo founder';
@@ -197,6 +198,7 @@ export function dash(G, world, profile) {
   else out.push(`📈 MVP ${bar(G.p.built / G.p.need, 8)} ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}%${build ? ' ' + build : ''} · ${pmf} · ${G.p.interviews} interviews · ${G.b.lois} LOIs · waitlist ${fmtCust(G, G.b.leads)}`);
   if (mechLine(G)) out.push(mechLine(G));
   if (leakLine(G)) out.push(leakLine(G));
+  if (G.empire) out.push(G.empire);
   const m = avgMorale(G);
   const en = Math.round(f.energy);
   out.push(`⚡ energy ${en}${en < 25 ? '⚠' : ''} · focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, 4 - G.focus.left))} · ${G.team.length ? `team ${G.team.length} (morale ${Math.round(m)}${m < 45 ? '⚠' : ''})` : 'no staff'}${G.cof ? ' + ' + G.cof.name.split(' ')[0] + (G.cof.conviction < 40 ? '⚠' : '') : ''} · you own ${G.cap.founder.toFixed(1)}% of ~${money(valuation(G))}`);
@@ -342,6 +344,7 @@ export function tip(G) {
   if (!G.p.launched && G.f.skills.tech <= 3 && !G.cof && !G.team.some((e) => e.role === 'eng') && !G.flags.contractWeeks && G.week >= 2) return `Tip: you're not technical. Find an engineer ('recruit eng'), a cofounder ('network'), or pay a dev shop ('contract on').`;
   if (G.p.launched && G.p.cur == null && G.p.backlog.length) return `Tip: nobody is building anything. 'roadmap' to see feature ideas, 'build <#>' to pick one. Talk to users first to learn which ones matter.`;
   const rw = runwayWeeks(G);
+  if (!G.flags.handTip && G.p.launched && (G.act || 1) >= 3 && (G.cof || G.team.length >= 3) && G.co.stage >= 1 && !G.raise) return (G.flags.handTip = 1), `Tip: ${G.co.name} is big enough to run without you. 'handover' gives it to a CEO — it keeps growing, you keep your shares — and frees you to found the next company in this same world. Nothing has to end for something new to start ('companies', 'ambitions').`;
   if ((G.sameW || 0) >= 1 && !(G.flags.runTip >= 2) && G.p.launched) return `Tip: same moves as last week? 'run' plays that week again up to 4 times in a row (or 'run 2'), and stops the moment a decision needs you. 'again' redoes it once.`;
   if (rw < 10 && !G.raise && G.co.stage > 0) return `Tip: ${Math.round(rw)} weeks of runway. Raise ('raise'), cut ('layoff', 'ads 0'), or grow revenue. Fundraising takes 6–12 weeks.`;
   if (G.co.stage === 0 && G.f.savings < 20000 && !G.raise && G.week > 8) return `Tip: your savings are draining. An angel round ('raise angel') or the accelerator ('apply') buys time.`;
@@ -507,6 +510,7 @@ export function helpText(topic) {
       'THE GOAL: find who needs it (segments) → product-market fit → revenue → funding → scale → exit (sale or IPO). Every run ends; your LEGACY carries on.',
       '  Repeat yourself less:  `again` redoes last week\'s focus actions · `run` plays that same week up to 4 times in a row (`run 2` for two) and stops when a decision needs you.',
       'If a decision pops up mid-chain, the rest of the line is paused — `choose <n>` answers it and picks the line back up; `go` runs anything still waiting.',
+      'THE CAREER: no company is the end of the game. Sell one, lose one, or `handover` one to a CEO and it keeps running while you found the next — same world, same you, same money. `companies` shows everything you own; `ambitions` is what you are playing for.',
       'THE STORY: a company grows through four ACTS, each opening with its own decision and new things to do. The `📅 Coming up` line in `status` is your calendar: everything already scheduled that will need you.',
       '',
       'Topics: help product · help growth · help team · help money · help founder · help world · help sector',

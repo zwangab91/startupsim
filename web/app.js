@@ -15,6 +15,7 @@ import {
 } from '../src/view.js';
 // newer view models are read through the namespace so an older src/view.js still loads
 import * as view$ from '../src/view.js';
+import * as career$ from '../src/career.js';
 
 // ───────────────────────── storage ─────────────────────────
 const KEY = { save: 'default-alive:v1:save', world: 'default-alive:v1:world', ui: 'default-alive:v1:ui' };
@@ -377,6 +378,7 @@ function run(input, o = {}) {
   flushOutbox();
   const started = !failed && live() && P.G !== prevG;
   if (started) {
+    careerOut = '';
     ui.log = [];
     ui.desk = null;
     ui.obit = '';
@@ -1346,9 +1348,35 @@ function renderDesk(sc) {
   } else {
     kids.push(h('main', { class: 'sheet-wrap' }, startSheet(), pr.lp > 0 || pr.runs.length || pr.perks.length ? h('section', { class: 'desk-sec' }, h('h2', null, 'Legacy'), h('p', { class: 'note' }, `${pr.lp} LP to spend. Perks are permanent and apply to every future company.`), deskNote ? h('p', { class: 'empty good' }, deskNote) : null, perkShop('desk'), legacyRecord()) : null));
   }
+  const cs = careerSec();
+  if (cs) {
+    const main = kids[kids.length - 1];
+    if (main && main.children && main.children.length) main.insertBefore(cs, main.children[1] || null);
+  }
   const scroll = $desk.scrollTop;
   $desk.replaceChildren(...kids);
   $desk.scrollTop = scroll;
+}
+// the founder outlives every company: what a CEO runs for you, what you own, and the week you can still live as chairman
+let careerOut = '';
+function careerSec() {
+  const sides = (P.side || []).filter((g) => !g.over);
+  const c = P.profile.career;
+  if (!sides.length && !(c && (c.wealth >= 1000 || P.profile.runs.length))) return null;
+  const btn = (label, cmd, ink) => h('button', { type: 'button', class: 'btn ' + (ink ? 'btn-ink' : 'btn-paperline'), data: { cmd, src: 'career' } }, label);
+  let text = careerOut;
+  if (!text) {
+    try {
+      text = career$.careerView(P).join('\n');
+    } catch {
+      text = '';
+    }
+  }
+  const row = [];
+  if (sides.length) row.push(btn('Live a week as chairman', 'end', true));
+  sides.forEach((g) => row.push(btn(`Take the chair back at ${g.co.name}`, `switch ${g.co.name.split(' ')[0]}`)));
+  row.push(btn('Ambitions', 'ambitions'), btn('Everything you own', 'companies'));
+  return h('section', { class: 'desk-sec' }, h('h2', null, 'Your career'), h('p', { class: 'note' }, sides.length ? 'A company ending does not end you. The ones a CEO runs for you keep living while you decide what is next.' : 'A company ending does not end you: the same world, the same you, the same money.'), term(text, 'term-paper'), h('div', { class: 'paper-row' }, row));
 }
 function endTitle(o) {
   const t = { ipo: 'You rang the bell.', acquired: 'You sold the company.', acquihire: 'They bought the team.', bankrupt: 'The money ran out.', fired: 'The board replaced you.', burnout: 'You burned out.', quit: 'You walked away.', shutdown: 'You wound it down.' };
@@ -1457,6 +1485,12 @@ document.addEventListener('click', (ev) => {
       return;
     }
     const src = t.dataset.src;
+    if (src === 'career') {
+      const out = run(t.dataset.cmd, { quiet: true });
+      careerOut = live() ? '' : out;
+      render();
+      return;
+    }
     if (src === 'desk') {
       const out = run(t.dataset.cmd, { quiet: true });
       deskNote = out;
