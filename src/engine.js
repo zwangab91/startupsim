@@ -9,6 +9,7 @@ import {
 import { recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName } from './team.js';
 import { genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView } from './raise.js';
 import { EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent } from './events.js';
+import { sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord } from './sectors.js';
 import { endRun, obituary } from './endgame.js';
 import { initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax } from './deals.js';
 import { status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView } from './render.js';
@@ -28,13 +29,13 @@ function mkFeature(G, t) {
 }
 function featurePool(G) {
   const have = new Set([...G.p.backlog.map((f) => f.n), ...G.p.shipped]);
-  return [...FEATURES, ...(SECTOR_FEATURES[G.co.sector] || [])].filter((t) => !have.has(t.n));
+  return sectorCatalog(G.co.sector).filter((t) => !have.has(t.n));
 }
 function addIdea(G) {
   let pool = featurePool(G);
   if (!pool.length) {
     // late game: sequels
-    const base = pick(G, FEATURES);
+    const base = pick(G, sectorGeneric(G.co.sector));
     const vers = (G.p.vers = G.p.vers || {});
     let gen = (vers[base.n] || 1) + 1;
     while (G.p.backlog.some((x) => x.n === `${base.n} v${gen}`) || G.p.shipped.includes(`${base.n} v${gen}`)) gen++;
@@ -155,7 +156,7 @@ const QUOTES = {
   mid: ['“I like it. I\'d be a little annoyed if it disappeared.”', '“It saves me maybe an hour a week.”', '“Pretty good. Missing a couple of things we need.”', '“We use it. Not everyone on the team does.”'],
   high: ['“If you shut this down I will personally riot.”', '“I\'ve told six people about it this month.”', '“Take my money. Seriously, can I pay annually?”', '“This is the first thing I open every morning.”'],
 };
-const quoteFor = (G, fit) => pick(G, QUOTES[fit >= 70 ? 'high' : fit >= 45 ? 'mid' : 'low']);
+const quoteFor = (G, fit) => sectorQuote(G, fit) || pick(G, QUOTES[fit >= 70 ? 'high' : fit >= 45 ? 'mid' : 'low']);
 const quote = (G) => quoteFor(G, effFit(G));
 const lever = (G, d, k) => 1 + Math.min(2, deptOutput(G, d) / k);
 
@@ -179,7 +180,7 @@ function ensureIdea(G, name, seg) {
   if (G.p.shipped.includes(name)) return null;
   let f = G.p.backlog.find((x) => x.n === name);
   if (!f) {
-    const t = [...FEATURES, ...(SECTOR_FEATURES[G.co.sector] || [])].find((x) => x.n === name);
+    const t = featureByName(G.co.sector, name);
     if (!t) return null;
     f = mkFeature(G, t);
     G.p.backlog.push(f);
@@ -412,12 +413,13 @@ function doLaunch(G) {
   G.flags.lastLaunch = G.week;
   addLeads(G, size);
   brand(G, 20 * luck);
-  const rank = luck > 1.7 ? '#1 Product of the Day' : luck > 1.2 ? '#3 Product of the Day' : luck > 0.8 ? 'a respectable #9' : 'page two. Crickets';
-  say(G, `🚀 ${re ? 'RELAUNCH' : 'LAUNCH DAY'}. You post ${G.co.name} on ${MEDIA.launch} and refresh the page 400 times. Result: ${rank}.`);
+  const lc = launchCopy(G, luck, re) || {};
+  const rank = lc.rank || (luck > 1.7 ? '#1 Product of the Day' : luck > 1.2 ? '#3 Product of the Day' : luck > 0.8 ? 'a respectable #9' : 'page two. Crickets');
+  say(G, lc.line || `🚀 ${re ? 'RELAUNCH' : 'LAUNCH DAY'}. You post ${G.co.name} on ${MEDIA.launch} and refresh the page 400 times. Result: ${rank}.`);
   say(G, `   +${fmtCust(G, size)} leads flooding in${!re && G.b.cust ? `, and ${fmtCust(G, G.b.cust)} ${s.unit} from your waitlist & LOIs signed up on day one (MRR ${money(G.b.mrr)})` : ''}.`);
   if (!re) {
     say(G, `   The product is live. New actions unlocked: sell, market, support, price, ads, roadmap/build.`);
-    news(G, `🚀 ${G.co.name} launches (${s.name}) — ${rank} on ${MEDIA.launch}`, 'launch');
+    news(G, lc.news || `🚀 ${G.co.name} launches (${s.name}) — ${rank} on ${MEDIA.launch}`, 'launch');
   }
   energy(G, 8);
   morale(G, 6);
@@ -902,7 +904,7 @@ function endWeek(G, world) {
     W.loss = lr.list;
     if (lr.reveal && primary(G)) {
       ensureIdea(G, lr.reveal, primary(G));
-      story(G, `💡 Lost-deal notes keep saying it: ${primary(G).n} need “${lr.reveal}”. (It's on the roadmap now.)`);
+      story(G, `💡 ${sectorWord(G, 'lostNotes', 'Lost-deal notes')} keep saying it: ${primary(G).n} need “${lr.reveal}”. (It's on the roadmap now.)`);
     }
     // stagnation tracking
     if (G.b.mrr > (G.flags.flatPeak || 0) * 1.1) (G.flags.flatPeak = G.b.mrr), (G.flags.flatSince = G.week);

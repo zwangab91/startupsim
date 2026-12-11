@@ -4,6 +4,7 @@ import { FIRST, FEATURES, SECTOR_FEATURES } from './data.js';
 import { ri, rf, pick, chance, clamp, money, weighted } from './util.js';
 import { S, say, story, xp, rep, brand, addCust, loseCust, recalcMrr, fmtCust, rivalPressure, dept, hasExec, refPrice, gtm, adoptF } from './core.js';
 import { primary, servedSegs, segBonus } from './market.js';
+import { sectorCatalog } from './sectors.js';
 
 const STAGE = ['new lead', 'demo done', 'proposal out'];
 const unit = (G, n) => `${fmtCust(G, n)} ${n === 1 ? S(G).unit.replace(/s$/, '').replace(/s\/mo$/, '/mo') : S(G).unit}`;
@@ -48,7 +49,7 @@ function blockerFor(G, seg) {
   if (r) opts.push(['rival', rp > G.p.quality ? 2.2 : 0.8]);
   if (chance(G, 0.22)) {
     // wants something off the general roadmap
-    const pool = [...FEATURES, ...(SECTOR_FEATURES[G.co.sector] || [])].map((t) => t.n).filter((n) => !G.p.shipped.includes(n));
+    const pool = sectorCatalog(G.co.sector).map((t) => t.n).filter((n) => !G.p.shipped.includes(n));
     if (pool.length) return { t: 'feat', f: pick(G, pool) };
   }
   const t = weighted(G, opts, (o) => o[1])[0];
