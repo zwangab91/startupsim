@@ -191,7 +191,8 @@ function finish(G, arc, epi) {
   if (!G.arc || G.arc.id === arc) {
     G.arc = null;
     agendaDrop(G, 'arc');
-    G.arcNext = G.week + ri(G, 3, 6);
+    // later in a company's life the storyteller's crises carry more of the story: threads come further apart
+    G.arcNext = G.week + ri(G, 3, 6) + (G.week > 45 ? 5 : 0);
   }
   if (epi) later(G, epi[0], 'note', { text: epi[1] });
 }
@@ -1061,7 +1062,7 @@ export function arcsWeekly(G) {
     // a thread with nothing queued and nothing scheduled has lost its next card: close it
     const live = busy || G.pend.some((p) => p.k === 'ev' && p.d && EVENTS[p.d.id] && EVENTS[p.d.id].arc === G.arc.id);
     if (!live) finish(G, G.arc.id);
-  } else if (G.week >= G.arcNext) {
+  } else if (G.week >= G.arcNext && !(G.crx && G.crx.on)) {
     const id = G.arcOrder.find((k) => ARCS[k] && !G.arcsDone.includes(k) && ARCS[k].ok(G));
     if (id) {
       const d = ARCS[id].mk(G);
@@ -1080,7 +1081,7 @@ function staffWeekly(G, busy) {
     return;
   }
   if (G.week < G.propNext) return;
-  if (busy) {
+  if (busy || (G.crx && G.crx.on)) {
     G.propNext = G.week + 1;
     return;
   }
@@ -1092,5 +1093,5 @@ function staffWeekly(G, busy) {
   const id = pick(G, pool);
   G.propsDone.push(id);
   fireEvent(G, id);
-  G.propNext = G.week + ri(G, 6, 9);
+  G.propNext = G.week + ri(G, 6, 9) + (G.week > 45 ? 4 : 0);
 }

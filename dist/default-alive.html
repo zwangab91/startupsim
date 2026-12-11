@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Default Alive: one self-contained file (build f3d2020042). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build 113ed2b2ab). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -519,7 +519,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build f3d2020042: 21 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build 113ed2b2ab: 21 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -1513,6 +1513,12 @@ function addEmployee(G, c, salary, eq) {
 }
 
 function offer(G, c, salary, eq) {
+  // one chair per executive role
+  if (ROLES[c.role].exec && G.team.some((e) => e.role === c.role)) {
+    const cur = G.team.find((e) => e.role === c.role);
+    say(G, `You already have a ${ROLES[c.role].name} (${cur.name}). Two people cannot hold one chair — 'fire ${cur.id}' first if ${c.name} is the one you want.`);
+    return false;
+  }
   const mkt = marketSalary(G, c.role, c.skill);
   if (salary == null || isNaN(salary)) salary = c.ask;
   if (eq == null || isNaN(eq)) eq = c.askEq;
@@ -2542,7 +2548,8 @@ ev('advisor', {
 // ───────────────────────── product & customers ─────────────────────────
 ev('outage', {
   w: 3, cd: 18,
-  when: (G) => G.p.launched && G.b.cust > 5 && chance(G, G.p.debt / 90),
+  // the one-card version belongs to the first months; later the storyteller runs outages as a crisis (src/crisis.js)
+  when: (G) => G.week < 30 && G.p.launched && G.b.cust > 5 && chance(G, G.p.debt / 90),
   title: 'Production Is Down',
   text: (G) => `3:12 AM. Your phone is a strobe light. The database fell over and every ${S(G).unit === 'users' ? 'user' : 'customer'} is staring at an error page. ${G.team.some((e) => e.role === 'eng') ? first(bestEng(G).name) + ' is already online: “It\'s the thing we said we\'d fix later.”' : 'You are the entire on-call rotation.'}\nTech debt: ${Math.round(G.p.debt)}%.`,
   choices: [
@@ -2589,7 +2596,7 @@ ev('badreview', {
 });
 ev('pricewar', {
   w: 2, cd: 40,
-  when: (G) => G.p.launched && G.b.cust > 15 && G.rivals.some((r) => r.alive && r.str > 35),
+  when: (G) => G.week < 30 && G.p.launched && G.b.cust > 15 && G.rivals.some((r) => r.alive && r.str > 35),
   setup: (G) => ({ r: liveRival(G).name }),
   title: 'Price War',
   text: (G, d) => `${d.r} just cut prices 40% and bought billboards that say “Why pay more?” with an arrow pointing, effectively, at you. Two customers have already forwarded you the ad.`,
@@ -2709,7 +2716,7 @@ ev('pivotSignal', {
 // ───────────────────────── team ─────────────────────────
 ev('poach', {
   w: 3, cd: 22,
-  when: (G) => G.team.some((e) => e.role === 'eng' && e.skill >= 6),
+  when: (G) => G.week < 34 && G.team.some((e) => e.role === 'eng' && e.skill >= 6),
   setup: (G) => ({ id: bestEng(G).id, co: bigco(G) }),
   title: 'The Counter-Offer',
   text: (G, d) => { const e = emp(G, d.id); return e ? `${e.name} asks for a quick chat and closes the door. “${d.co} offered me ${money(e.salary * 1.7 + 60000)}. I don't want to leave, but... I have to think about it.”\nThey're your best engineer. Current pay: ${money(e.salary)} + ${e.equity.toFixed(2)}%.` : 'Your engineer already left.'; },
@@ -3227,7 +3234,8 @@ ev('megarival', {
 });
 ev('reorg', {
   w: 2, cd: 70,
-  when: (G) => G.team.length >= 15,
+  // past twenty people the scaling wall takes over ('reorg' as a command)
+  when: (G) => G.team.length >= 12 && G.team.length < 20,
   title: 'Growing Pains',
   text: (G) => `Three different people asked this week who their manager is. Two teams built the same thing. The all-hands ran 40 minutes over and decided nothing. ${G.team.length} people is not a bigger startup — it is a different company.`,
   choices: [
@@ -3273,7 +3281,7 @@ ev('execquit', {
 });
 ev('austerity', {
   w: 3, cd: 50,
-  when: (G) => G.clim.v < -0.35 && G.team.length >= 8 && runwayWeeks(G) < 48 && G.st.raised,
+  when: (G) => G.clim.v < -0.35 && G.team.length >= 8 && runwayWeeks(G) < 48 && G.st.raised && !(G.crx && G.crx.on && G.crx.on.k === 'downturn'),
   title: 'The Spreadsheet',
   text: (G) => `The funding market is frozen and your runway is ${Math.round(runwayWeeks(G) / 4.33)} months. Your ${hasExec(G, 'cfo') ? 'CFO' : 'spreadsheet'} shows three scenarios. In two of them, you are writing a very different email in the spring.`,
   choices: [
@@ -8252,10 +8260,12 @@ function helpText(topic) {
       '',
       'THE LOOP: each week you have a few FOCUS points. Spend them on actions, make free decisions, then `end` the week.',
       '  Chain commands with commas:  talk, code x2, end      (`say` and `dm` take the rest of the line, commas included)',
-      'THE GOAL: find who needs it (segments) → product-market fit → revenue → funding → scale → exit (sale or IPO). Every run ends; your LEGACY carries on.',
+      'THE GOAL is yours to set. The usual road: find who needs it (segments) → product-market fit → revenue → funding → scale → then sell it, take it public, or hand it to a CEO and keep it. A company can end; you do not.',
       '  Repeat yourself less:  `again` redoes last week\'s focus actions · `run` plays that same week up to 4 times in a row (`run 2` for two) and stops when a decision needs you.',
       'If a decision pops up mid-chain, the rest of the line is paused — `choose <n>` answers it and picks the line back up; `go` runs anything still waiting.',
       'THE CAREER: no company is the end of the game. Sell one, lose one, or `handover` one to a CEO and it keeps running while you found the next — same world, same you, same money. `companies` shows everything you own; `fund <$>` puts your own money into a company and `angel` backs other founders with it; `ambitions` is what you are playing for.',
+      'TROUBLE: once a company is comfortable, the world comes back for it — a price war, an outage, a funding winter, a raid on your best people, a customer too big to lose. A crisis shows what it costs each week and what ends it (`crisis`); every answer has a price. Past 20, 50 and 120 people the org itself becomes the problem until it has executives and a `reorg`.',
+      'EXECUTIVES run things so you do not have to: `execs` shows what each one did, `order <role> <what>` changes what they do.',
       'THE STORY: a company grows through four ACTS, each opening with its own decision and new things to do. The `📅 Coming up` line in `status` is your calendar: everything already scheduled that will need you.',
       '',
       'Topics: help product · help growth · help team · help money · help founder · help world · help sector',
@@ -8555,7 +8565,8 @@ function finish(G, arc, epi) {
   if (!G.arc || G.arc.id === arc) {
     G.arc = null;
     agendaDrop(G, 'arc');
-    G.arcNext = G.week + ri(G, 3, 6);
+    // later in a company's life the storyteller's crises carry more of the story: threads come further apart
+    G.arcNext = G.week + ri(G, 3, 6) + (G.week > 45 ? 5 : 0);
   }
   if (epi) later(G, epi[0], 'note', { text: epi[1] });
 }
@@ -9425,7 +9436,7 @@ function arcsWeekly(G) {
     // a thread with nothing queued and nothing scheduled has lost its next card: close it
     const live = busy || G.pend.some((p) => p.k === 'ev' && p.d && EVENTS[p.d.id] && EVENTS[p.d.id].arc === G.arc.id);
     if (!live) finish(G, G.arc.id);
-  } else if (G.week >= G.arcNext) {
+  } else if (G.week >= G.arcNext && !(G.crx && G.crx.on)) {
     const id = G.arcOrder.find((k) => ARCS[k] && !G.arcsDone.includes(k) && ARCS[k].ok(G));
     if (id) {
       const d = ARCS[id].mk(G);
@@ -9444,7 +9455,7 @@ function staffWeekly(G, busy) {
     return;
   }
   if (G.week < G.propNext) return;
-  if (busy) {
+  if (busy || (G.crx && G.crx.on)) {
     G.propNext = G.week + 1;
     return;
   }
@@ -9456,7 +9467,7 @@ function staffWeekly(G, busy) {
   const id = pick(G, pool);
   G.propsDone.push(id);
   fireEvent(G, id);
-  G.propNext = G.week + ri(G, 6, 9);
+  G.propNext = G.week + ri(G, 6, 9) + (G.week > 45 ? 4 : 0);
 }
 
 });
@@ -10550,7 +10561,8 @@ function applyBuild(G, pts) {
     return;
   }
   if (p.cur === 'refactor') {
-    debt(G, -pts / 4.5);
+    // a bigger team has a bigger codebase to clean: the weekly pay-down grows with the square root of the effort, not with headcount
+    debt(G, -Math.min(pts / 4.5, 3 + 0.5 * Math.sqrt(pts)));
     if (p.debt <= 1) {
       story(G, 'The codebase is clean. Refactor complete.');
       p.cur = p.queue.shift() ?? null;
@@ -10558,7 +10570,7 @@ function applyBuild(G, pts) {
     return;
   }
   if (p.cur === 'polish') {
-    qual(G, pts / 7);
+    qual(G, Math.min(pts / 7, 2 + 0.35 * Math.sqrt(pts)));
     if (p.quality >= 96) {
       story(G, 'The product is polished to a mirror shine.');
       p.cur = p.queue.shift() ?? null;
