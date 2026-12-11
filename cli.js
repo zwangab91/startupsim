@@ -369,7 +369,7 @@ function flush() {
     P.G.outbox = [];
   }
 }
-// first founder in this world to reach a milestone gets bragging rights (+2 LP)
+// first founder in this world to reach a milestone gets bragging rights (+1 LP)
 const FIRSTS = ['launch', 'mrr1k', 'pmf', 'mrr10k', 'mrr50k', 'arr1m', 'arr10m', 'arr100m', 'funded', 'seed', 'seriesa', 'seriesb', 'seriesc', 'team10', 'profit', 'unicorn', 'exp3'];
 function worldFirsts() {
   const G = P.G;
@@ -384,9 +384,9 @@ function worldFirsts() {
     const m = [...MILESTONES, ...SIDE_MILESTONES].find((x) => x.id === k);
     firsts[k] = { p: name, co: G.co.name, t: Date.now() };
     changed = true;
-    P.profile.lp += 2;
-    P.profile.lpTotal += 2;
-    out.push(`🏁 WORLD FIRST — no founder in this world reached “${m.n}” before you. (+2 LP)`);
+    P.profile.lp += 1;
+    P.profile.lpTotal += 1;
+    out.push(`🏁 WORLD FIRST — no founder in this world reached “${m.n}” before you. (+1 LP)`);
     append(F.feed, { kind: 'news', p: name, t: Date.now(), text: `🏁 WORLD FIRST: ${G.co.name} is first to “${m.n}” (${name})` });
   }
   if (changed) writeJson(F.firsts, firsts);

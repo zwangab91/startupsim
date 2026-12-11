@@ -71,6 +71,8 @@ export function bottleneck(G) {
   }
   const hands = G.team.length + (G.cof ? 1 : 0);
   const rw = runwayWeeks(G);
+  const topR = G.rivals.filter((r) => r.alive).sort((a, b) => b.str - a.str)[0];
+  if (topR && topR.str - G.p.quality >= 8 && pmf != null && pmf >= 40) return `🧭 Bottleneck: COMPETITION — ${topR.name} now has the better product (their strength ${Math.round(topR.str)} vs your quality ${Math.round(G.p.quality)}): you win ${Math.round(clamp((topR.str - G.p.quality) / 130, 0, 0.35) * 100)}% fewer deals and it gets worse every week they out-ship you. Next: raise quality ('build polish', 'build refactor', a designer, the year of quality)${G.co.stage >= 3 ? `, or buy them ('acquire')` : ''} — or out-run them into a segment they don't serve.`;
   if (adoptF(G) < 0.85) {
     const nx = G.mk.segs.filter((x) => !G.mk.served.includes(x.i)).sort((a, b) => (b.read ?? -1) - (a.read ?? -1))[0];
     const ready = nx && nx.talks >= 3 && !nx.kw.includes(false) && nx.wants.every((w) => G.p.shipped.includes(w));
@@ -233,8 +235,8 @@ export function whyView(G) {
     out.push(` Pre-launch: PMF is a guess until real users pay. Interviews sharpen the read per segment; LOIs and a waitlist turn into day-one customers.`);
     return out;
   }
-  const conv = clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * (1 - clamp((rp - G.p.quality) / 250, 0, 0.3)), 0.002, 0.09);
-  out.push(` CONVERT  ${(conv * 100).toFixed(1)}% of leads/wk = base 2.0% · PMF ${x(fitF(G))} · quality ${x(qualF(G))} (q${Math.round(G.p.quality)}) · price ${x(priceF(G))} (you ${money(G.b.price)} vs ~${money(refPrice(G))} perceived) · playbook ${x(G.m.conv)}${gap > 0 ? ' · rivals ' + x(1 - clamp(gap / 250, 0, 0.3)) : ''}`);
+  const conv = clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * (1 - clamp((rp - G.p.quality) / 130, 0, 0.35)), 0.002, 0.09);
+  out.push(` CONVERT  ${(conv * 100).toFixed(1)}% of leads/wk = base 2.0% · PMF ${x(fitF(G))} · quality ${x(qualF(G))} (q${Math.round(G.p.quality)}) · price ${x(priceF(G))} (you ${money(G.b.price)} vs ~${money(refPrice(G))} perceived) · playbook ${x(G.m.conv)}${gap > 0 ? ' · rivals ' + x(1 - clamp(gap / 130, 0, 0.35)) : ''}`);
   const W = G.lastW || {};
   const churnMo = W.churnRate != null ? W.churnRate * 4.33 * 100 : s.churn * 100;
   out.push(` CHURN    ${churnMo.toFixed(1)}%/mo = sector ${(s.churn * 100).toFixed(1)}% · PMF ${x(clamp(1.9 - fitF(G) * 0.75, 0.3, 2.4))} · price ${x(clamp(Math.pow(priceF(G), -0.6), 0.85, 2.4))} · retention work ${x(G.m.churn)}`);
@@ -276,7 +278,7 @@ export function pendingList(G) {
   if (G.flags.accel > G.week) p.push(`Demo Day in ${G.flags.accel - G.week}w`);
   if (G.flags.applied && G.flags.applied > G.week) p.push(`${MEDIA.accel} decision in ${G.flags.applied - G.week}w`);
   if (G.flags.ipoPrep) p.push(`IPO in ${G.flags.ipoPrep - G.week}w`);
-  if (G.b.pipe.length) p.push(`${G.b.pipe.reduce((a, x) => a + x.n, 0)} deals in pipeline`);
+  if (G.b.pipe.reduce((a, x) => a + x.n, 0) >= 0.5) p.push(`${fmtCust(G, G.b.pipe.reduce((a, x) => a + x.n, 0))} deals in pipeline`);
   if (G.flags.frozen > G.week) p.push(`${money(G.flags.frozenAmt)} frozen at bank (${G.flags.frozen - G.week}w)`);
   if (G.co.stage >= 3 && G.flags.nextBoard) p.push(`board meeting in ${Math.max(0, G.flags.nextBoard - G.week)}w`);
   return p;
@@ -490,6 +492,9 @@ export function helpText(topic) {
       '  a missing feature (build it, or `deal <#> promise` and ship within 8 weeks), price (`deal <#> discount`, or hold the line), a security review, a rival bake-off, timing.',
       '  `work <#>` (1 focus) moves one forward; three good conversations close it. Sales reps each work one deal a week for you. Not your segment? `deal <#> refer <founder>`.',
       'Sales reps pay off when contracts are big (enterprise). Self-serve and marketing fit cheaper products.',
+      'THE COMPANY CHANGES SHAPE as it grows — `unlocks` shows the ladder: a go-to-market motion ($3k MRR), pricing plans ($8k), a rival race ($10k), culture (6 staff), big bets and executives (Seed), an annual strategy ($40k), a board and M&A (Series A).',
+      'THE CHASM: early adopters in a segment run out (`why` → MARKET). Past ~60% of them leads dry up until you open a second segment (`talk <#>`, build its must-haves, `target add <#>`), build brand and quality, or land a big bet.',
+      'Rivals get stronger the more revenue you prove is there. If their strength passes your quality you lose deals: polish, refactor, hire design, or (from Series A) `acquire` them.',
     ],
     team: [
       'TEAM: `recruit <role>` → `interview <#>` (reveals real skill & hidden traits) → `offer <#> [salary] [equity%]`.',

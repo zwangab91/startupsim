@@ -263,7 +263,7 @@ ev('churncall', {
 });
 ev('pivotSignal', {
   w: 2, cd: 60,
-  when: (G) => G.p.launched && G.week - G.p.launchWeek > 10 && G.p.fit > G.p.fitCap - 6 && G.p.fitCap < 68,
+  when: (G) => G.p.launched && G.week - G.p.launchWeek > 10 && G.p.fit > G.p.fitCap - 6 && G.p.fitCap < 68 && growthMo(G) < 6 && effFit(G) < 45,
   title: 'A Strange Pattern',
   text: (G) => `Looking at usage data late at night, you notice it: your three happiest customers all use ${G.co.name} for something you never designed it for. A different problem. Maybe a bigger one.\nMeanwhile your core metrics have been flat for weeks. The honest read: people think what you built is nice. Nobody needs it.`,
   choices: [

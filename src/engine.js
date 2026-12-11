@@ -434,7 +434,7 @@ function prob(G, x) {
   return f + (chance(G, x - f) ? 1 : 0);
 }
 function baseConv(G) {
-  const compF = 1 - clamp((rivalPressure(G) - G.p.quality) / 250, 0, 0.3);
+  const compF = 1 - clamp((rivalPressure(G) - G.p.quality) / 130, 0, 0.35);
   return clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * compF, 0.002, 0.09);
 }
 
@@ -604,7 +604,13 @@ function worldTick(G, world) {
   if (G.clim.v < -0.55) G.flags.sawWinter = true;
   for (const r of G.rivals) {
     if (!r.alive) continue;
-    r.str = clamp(r.str + rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5) + (G.b.mrr > 40000 ? 0.25 : 0), 5, 97);
+    // success attracts competition: the more revenue you prove is there, the harder the best-funded rivals come for it
+    const heat = G.b.mrr > 20000 ? clamp(Math.log10(G.b.mrr / 20000) * 0.75, 0, 1.4) * (r.str >= rivalPressure(G) - 12 ? 1 : 0.4) : 0;
+    r.str = clamp(r.str + rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5) + heat, 5, 97);
+    if (r.str - G.p.quality >= 8 && (G.flags.outshipAt || -99) < G.week - 20 && G.p.launched && G.b.mrr > 20000) {
+      G.flags.outshipAt = G.week;
+      story(G, `⚔ ${r.name} has caught up — and passed you. Their product (strength ${Math.round(r.str)}) now beats yours on quality (${Math.round(G.p.quality)}): prospects notice in every bake-off, and your win rate is sliding. ('rivals', 'build polish'${G.co.stage >= 3 ? `, 'acquire'` : ''})`);
+    }
     if (chance(G, 0.014 * climF(G))) {
       const amt = Math.round((r.funding * rf(G, 1.5, 4) + rf(G, 1e6, 6e6)) / 1e5) * 1e5;
       r.funding += amt;
@@ -659,6 +665,12 @@ function processPending(G) {
         G.flags.banker = 0;
         const hot = growthMo(G) > 8 ? 1.25 : 1;
         fireEvent(G, 'acqoffer', { co: pick(G, BIGCOS), price: Math.round(acqPrice(G, rf(G, 0.9, 1.5) * hot) / 1e5) * 1e5 });
+        break;
+      }
+      case 'acqchurn': {
+        const lost = loseCust(G, Math.min(G.b.cust * 0.2, p.d.n));
+        recalcMrr(G);
+        if (lost > 0) story(G, `💼 The ${p.d.name} migration is done. ${fmtCust(G, lost)} of their ${S(G).unit} didn't make the move: “we liked the old product.”`);
         break;
       }
       case 'believer': {
@@ -1258,18 +1270,25 @@ function runCmd0(P, line, world) {
       const alive = G.rivals.filter((r) => r.alive);
       if (G.co.stage < 3) return say(G, `M&A opens up at Series A. (You need a balance sheet to buy companies.)`);
       const r = alive.find((x) => x.name.toLowerCase().startsWith((args[0] || '~').toLowerCase())) || alive[parseInt(args[0], 10) - 1];
-      const price = (x) => Math.round((Math.max(2e6, x.funding * 0.5 + x.str * 120e3) * climF(G)) / 1e5) * 1e5;
+      // you pay for the revenue you are buying, not just for the logo
+      const price = (x) => Math.round((Math.max(2e6, x.funding * 0.5 + x.str * 120e3, G.b.mrr * 12 * 0.2 * (4 + x.str / 12)) * climF(G)) / 1e5) * 1e5;
       if (!r) return say(G, `acquire <rival> — buy a competitor for their customers and team. Targets: ${alive.map((x, i) => `${i + 1}) ${x.name} ~${money(price(x))}`).join(' · ') || 'none alive'}`);
       const pr = price(r);
-      if ((args[1] || '').toLowerCase() !== 'confirm') return say(G, `Acquire ${r.name} for ~${money(pr)}? You'd absorb their customers (+15–30%) and some of their engineers; integration will hurt morale and add tech debt for a while. → 'acquire ${r.name} confirm'`);
+      if ((args[1] || '').toLowerCase() !== 'confirm') return say(G, `Acquire ${r.name} for ~${money(pr)}? You'd absorb their customers (+12–24%, a good part of whom won't survive the migration) and some of their engineers; integration halves build speed for a month, hurts morale and adds tech debt. Investors don't count bought revenue as growth. → 'acquire ${r.name} confirm'`);
       if (G.co.cash < pr) return say(G, `${r.name} wants ${money(pr)}. You have ${money(G.co.cash)}.`);
       addCash(G, -pr);
       r.alive = false;
       r.fate = `acquired by ${G.co.name}, week ${G.week}`;
-      const got = addCust(G, Math.max(20 * S(G).scale, G.b.cust * rf(G, 0.15, 0.3)));
+      const m0 = G.b.mrr;
+      const got = addCust(G, Math.max(20 * S(G).scale, G.b.cust * rf(G, 0.12, 0.24)));
       recalcMrr(G);
-      debt(G, 9);
-      morale(G, -5);
+      // bought revenue is not growth: investors look through it
+      if (m0 > 0) G.h.mrr = G.h.mrr.map((x) => x * (G.b.mrr / m0));
+      G.flags.flatPeak = (G.flags.flatPeak || 0) * (m0 > 0 ? G.b.mrr / m0 : 1);
+      later(G, 6, 'acqchurn', { n: got * rf(G, 0.2, 0.4), name: r.name });
+      debt(G, 14);
+      morale(G, -7);
+      G.flags.distracted = G.week + 4;
       qual(G, 2);
       for (let i = 0; i < 3; i++) later(G, 2, 'hire', { role: 'eng' });
       G.st.acq = (G.st.acq || 0) + 1;
@@ -1428,13 +1447,17 @@ function runCmd0(P, line, world) {
     case 'price': {
       if (!G.p.launched) return say(G, `Nothing to price yet.`);
       const v = parseNum(args[0]);
-      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). Raising the price on existing customers always costs you a few of them — more if they don't love the product yet.`);
+      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). Raising the price on existing customers always costs you some of them (roughly a third of the increase, in % of customers) — more if they don't love the product yet, and almost double if you raised it within the last six months.`);
       const old = G.b.price;
       const ref = refPrice(G);
       if (v > old * 1.03 && G.b.cust > 0) {
-        const lossP = clamp(((v / old - 1) * 0.12 * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8);
+        // existing customers signed up at the old price: an increase always costs some of them, a second one in a year costs more
+        const again = (G.flags.priceUpAt || -99) > G.week - 26;
+        const lossP = clamp(((v / old - 1) * 0.3 * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8);
         const lost = losePct(G, lossP);
-        say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase.' : 'Nobody blinks.'}`);
+        G.flags.priceUpAt = G.week;
+        say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase' + (again ? ' — the second one in six months, and they say so publicly.' : '.') : 'Nobody blinks.'}`);
+        if (again) brand(G, -6);
       } else say(G, `💲 Price ${money(old)} → ${money(v)}.`);
       G.b.price = v;
       recalcMrr(G);

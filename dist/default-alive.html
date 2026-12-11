@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Default Alive: one self-contained file (build 3c19c77265). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build 6f54943ac2). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -519,7 +519,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build 3c19c77265: 14 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build 6f54943ac2: 14 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -2622,7 +2622,7 @@ ev('churncall', {
 });
 ev('pivotSignal', {
   w: 2, cd: 60,
-  when: (G) => G.p.launched && G.week - G.p.launchWeek > 10 && G.p.fit > G.p.fitCap - 6 && G.p.fitCap < 68,
+  when: (G) => G.p.launched && G.week - G.p.launchWeek > 10 && G.p.fit > G.p.fitCap - 6 && G.p.fitCap < 68 && growthMo(G) < 6 && effFit(G) < 45,
   title: 'A Strange Pattern',
   text: (G) => `Looking at usage data late at night, you notice it: your three happiest customers all use ${G.co.name} for something you never designed it for. A different problem. Maybe a bigger one.\nMeanwhile your core metrics have been flat for weeks. The honest read: people think what you built is nice. Nobody needs it.`,
   choices: [
@@ -3553,7 +3553,7 @@ const OPPS = {
   gig: { w: 2, when: (G) => G.co.stage <= 1 && G.f.savings < 60000, s: (G) => ({ amt: ri(G, 5, 9) * 1000 }), t: (G, d) => `A former colleague needs a week of consulting: ${money(d.amt)}`, c: { f: 2 }, r: (G, d) => ((G.f.savings += d.amt), energy(G, -6), `Easy money, boring work. ${money(d.amt)} into your personal account.`) },
   feedback: { w: 3, when: (G) => G.p.launched && G.p.backlog.some((f) => f.known < 2), t: () => `A power user sent a 3-page feedback doc`, c: { f: 1 }, r: (G) => { const fs = G.p.backlog.filter((f) => f.known < 2).slice(0, 3); for (const f of fs) (f.known = 2), (f.est = f.need); fitChange(G, 0.4); G.p.insight += 1; return `Gold. Now you know the real demand for: ${fs.map((f) => `“${f.n}” ${'★'.repeat(Math.round(f.need / 2))}${'☆'.repeat(5 - Math.round(f.need / 2))}${f.need < 4 ? ' (skip it)' : f.need >= 7 ? ' (build it)' : ''}`).join(', ')}.`; } },
   award: { w: 2, when: (G) => G.p.launched, t: () => `Applications close Friday for the “${S({ co: { sector: 'saas' } }) ? 'Startups to Watch' : ''}” list`, c: { f: 1 }, r: (G) => (chance(G, 0.3 + G.f.rep / 200 + Math.min(0.3, G.b.mrr / 200000)) ? (brand(G, 45), rep(G, 3), morale(G, 5), `You made the list. The badge goes on the website within the hour.`) : `“The standard of entries was exceptionally high this year.”`) },
-  security: { w: 2, when: (G) => G.p.launched && S(G).scale <= 3, s: (G) => ({ co: pick(G, ENT_NAMES) }), t: (G, d) => `${d.co} sent a 212-question security questionnaire`, c: { f: 1 }, r: (G, d) => { if (chance(G, 0.35 + G.p.quality / 180)) { const n = scaleN(G, 3); addCust(G, n); recalcMrr(G); G.st.bigLogo = (G.st.bigLogo || 0) + 1; return `You answer all 212. ${d.co} signs a pilot (+${n} ${unitN(G, n)}) — a logo you can put on the homepage.`; } return `You answer all 212. Question 147 (“SOC 2 report?”) sinks you.`; } },
+  security: { w: 2, when: (G) => G.p.launched && S(G).scale <= 3, s: (G) => ({ co: pick(G, ENT_NAMES) }), t: (G, d) => `${d.co} sent a 212-question security questionnaire`, c: { f: 1 }, r: (G, d) => { const soc = G.p.shipped.some((n) => /SOC 2|SSO|security pack/i.test(n)); if (chance(G, (soc ? 0.6 : 0.35) + G.p.quality / 180)) { const n = scaleN(G, 3); addCust(G, n); recalcMrr(G); G.st.bigLogo = (G.st.bigLogo || 0) + 1; return `You answer all 212. ${d.co} signs a pilot (+${n} ${unitN(G, n)}) — a logo you can put on the homepage.`; } return soc ? `You answer all 212 and attach the SOC 2 report. Procurement goes quiet anyway: “reprioritised for next fiscal year.”` : `You answer all 212. Question 147 (“SOC 2 report?”) sinks you.`; } },
   discount: { w: 2, when: (G) => G.p.launched && G.b.cust >= 4 * S(G).scale, s: (G) => ({ co: pick(G, SMB_NAMES) }), t: (G, d) => `${d.co}: “Match our budget (−30%) or we have to cancel.”`, c: {}, r: () => `You match it. They stay, and promise not to tell anyone. (They will tell everyone.)`, x: (G, d) => (loseCust(G, scaleN(G, 1)), recalcMrr(G), `${d.co} cancelled after you ignored their discount request.`) },
   offsite: { w: 2, when: (G) => G.team.length >= 4, s: (G) => ({ c: G.team.length * 900 }), t: (G, d) => `The team is asking about an offsite (${money(d.c)})`, c: { $: (G, d) => d.c }, r: (G) => (morale(G, 11), `Two days in a rented house. Someone cries (good crying). Morale up.`), x: (G) => (morale(G, -3), `The offsite quietly doesn't happen. People notice.`) },
   grant: { w: 2, when: (G) => G.co.stage <= 2, s: (G) => ({ amt: ri(G, 20, 50) * 1000 }), t: (G, d) => `Innovation grant: up to ${money(d.amt)}, non-dilutive, 15 pages of forms`, c: { f: 1 }, r: (G, d) => (chance(G, 0.4) ? (later(G, 5, 'cash', { amt: d.amt, why: '🏛 Grant approved' }), `Submitted. (Decision in ~5 weeks.)`) : (later(G, 5, 'note', { text: '🏛 The grant committee “regrets to inform you.”' }), `Submitted. (Decision in ~5 weeks.)`)) },
@@ -3742,7 +3742,7 @@ function okrLine(G) {
 });
 
 // ── src/deals.js ──
-__def("src/deals.js", function (__m) { __exports(__m, {"initDeals": () => initDeals, "dealMax": () => dealMax, "newDeal": () => newDeal, "dealsView": () => dealsView, "dealsLine": () => dealsLine, "findDeal": () => findDeal, "dealOdds": () => dealOdds, "workDeal": () => workDeal, "dealCmd": () => dealCmd, "receiveDeal": () => receiveDeal, "dealsWeekly": () => dealsWeekly}); let SMB_NAMES, ENT_NAMES, FIRST, FEATURES, SECTOR_FEATURES, ri, rf, pick, chance, clamp, money, weighted, S, say, story, xp, rep, brand, addCust, loseCust, recalcMrr, fmtCust, rivalPressure, dept, hasExec, refPrice, gtm, adoptF, primary, servedSegs, segBonus; __link("src/data.js", __m, [(n) => (SMB_NAMES = n.SMB_NAMES), (n) => (ENT_NAMES = n.ENT_NAMES), (n) => (FIRST = n.FIRST), (n) => (FEATURES = n.FEATURES), (n) => (SECTOR_FEATURES = n.SECTOR_FEATURES)]); __link("src/util.js", __m, [(n) => (ri = n.ri), (n) => (rf = n.rf), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (weighted = n.weighted)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (xp = n.xp), (n) => (rep = n.rep), (n) => (brand = n.brand), (n) => (addCust = n.addCust), (n) => (loseCust = n.loseCust), (n) => (recalcMrr = n.recalcMrr), (n) => (fmtCust = n.fmtCust), (n) => (rivalPressure = n.rivalPressure), (n) => (dept = n.dept), (n) => (hasExec = n.hasExec), (n) => (refPrice = n.refPrice), (n) => (gtm = n.gtm), (n) => (adoptF = n.adoptF)]); __link("src/market.js", __m, [(n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segBonus = n.segBonus)]); // Named deals: the handful of big opportunities a founder actually loses sleep over.
+__def("src/deals.js", function (__m) { __exports(__m, {"initDeals": () => initDeals, "dealMax": () => dealMax, "newDeal": () => newDeal, "dealsView": () => dealsView, "dealsLine": () => dealsLine, "findDeal": () => findDeal, "dealOdds": () => dealOdds, "workDeal": () => workDeal, "dealCmd": () => dealCmd, "receiveDeal": () => receiveDeal, "dealsWeekly": () => dealsWeekly}); let FIRST, FEATURES, SECTOR_FEATURES, ri, rf, pick, chance, clamp, money, weighted, S, say, story, xp, rep, brand, addCust, loseCust, recalcMrr, fmtCust, rivalPressure, dept, hasExec, refPrice, gtm, adoptF, primary, servedSegs, segBonus; __link("src/data.js", __m, [(n) => (FIRST = n.FIRST), (n) => (FEATURES = n.FEATURES), (n) => (SECTOR_FEATURES = n.SECTOR_FEATURES)]); __link("src/util.js", __m, [(n) => (ri = n.ri), (n) => (rf = n.rf), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (weighted = n.weighted)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (xp = n.xp), (n) => (rep = n.rep), (n) => (brand = n.brand), (n) => (addCust = n.addCust), (n) => (loseCust = n.loseCust), (n) => (recalcMrr = n.recalcMrr), (n) => (fmtCust = n.fmtCust), (n) => (rivalPressure = n.rivalPressure), (n) => (dept = n.dept), (n) => (hasExec = n.hasExec), (n) => (refPrice = n.refPrice), (n) => (gtm = n.gtm), (n) => (adoptF = n.adoptF)]); __link("src/market.js", __m, [(n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segBonus = n.segBonus)]); // Named deals: the handful of big opportunities a founder actually loses sleep over.
 // Each has a size, a stage, a deadline and usually one concrete thing standing in the way.
 
 
@@ -3758,17 +3758,28 @@ const segFit = (G, seg) => clamp(G.p.fit + segBonus(G, seg) - Math.max(0, rivalP
 const secOk = (G) => G.p.shipped.some((n) => /SSO|SOC 2|security pack/i.test(n));
 const dealMrr = (G, d) => Math.max(1, Math.round(d.size * (1 - (d.disc || 0)))) * G.b.price;
 
+// Deal names say who the buyer is without contradicting the segment they belong to, and never repeat within a company.
+const DN_A = ['Northwind', 'Halcyon', 'Bluepeak', 'Ironbridge', 'Larkspur', 'Stonegate', 'Wexford', 'Calloway', 'Oakline', 'Redfern', 'Solstice', 'Kingsley', 'Marlowe', 'Thistle', 'Juniper', 'Cobalt', 'Driftwood', 'Foxglove', 'Hollis', 'Jasper', 'Keystone', 'Lumen', 'Monarch', 'Paragon', 'Riverstone', 'Tamarack', 'Vantage', 'Yarrow', 'Zephyr', 'Ashgrove', 'Brindle', 'Corbel', 'Dovetail', 'Everhart', 'Fenwick', 'Glasswing'];
+const DN_B = ['Group', '& Co', 'Partners', 'Works', 'Collective', 'Associates', 'Holdings', 'Union'];
 function dealName(G, seg) {
   const sec = G.co.sector;
-  const taken = new Set(D(G).list.map((d) => d.n));
-  for (let k = 0; k < 12; k++) {
+  const dl = D(G);
+  const used = dl.used || (dl.used = []);
+  const taken = new Set([...dl.list.map((d) => d.n), ...used]);
+  const team = /teams?$/i.test(seg.n) ? seg.n.replace(/ teams?$/i, '') : null;
+  for (let k = 0; k < 30; k++) {
     let n;
     if (sec === 'consumer') n = chance(G, 0.6) ? `@${pick(G, FIRST).toLowerCase()}${pick(G, ['fit', 'codes', 'eats', 'daily', 'plays', 'makes', 'reads', 'runs'])}` : `the “${pick(G, ['Morning', 'Sunday', 'Weekly', 'Tiny'])} ${pick(G, ['Scroll', 'Habit', 'Brew', 'Loop'])}” newsletter`;
-    else if (sec === 'marketplace') n = `${pick(G, SMB_NAMES)} (${ri(G, 4, 60)} locations)`;
-    else n = pick(G, sec === 'enterprise' || seg.wtp >= 1.5 ? ENT_NAMES : SMB_NAMES);
-    if (!taken.has(n)) return n;
+    else if (sec === 'marketplace') n = `${pick(G, DN_A)} ${pick(G, DN_B)} (${ri(G, 4, 60)} locations)`;
+    else if (team) n = `${pick(G, DN_A)} ${pick(G, DN_B)} — ${team.toLowerCase()}`;
+    else n = `${pick(G, DN_A)} ${pick(G, DN_B)}`;
+    if (!taken.has(n)) {
+      used.push(n);
+      if (used.length > 120) used.shift();
+      return n;
+    }
   }
-  return `${pick(G, SMB_NAMES)} #${D(G).nid}`;
+  return `${pick(G, DN_A)} ${pick(G, DN_B)} #${dl.nid}`;
 }
 
 function blockerFor(G, seg) {
@@ -4363,6 +4374,8 @@ function bottleneck(G) {
   }
   const hands = G.team.length + (G.cof ? 1 : 0);
   const rw = runwayWeeks(G);
+  const topR = G.rivals.filter((r) => r.alive).sort((a, b) => b.str - a.str)[0];
+  if (topR && topR.str - G.p.quality >= 8 && pmf != null && pmf >= 40) return `🧭 Bottleneck: COMPETITION — ${topR.name} now has the better product (their strength ${Math.round(topR.str)} vs your quality ${Math.round(G.p.quality)}): you win ${Math.round(clamp((topR.str - G.p.quality) / 130, 0, 0.35) * 100)}% fewer deals and it gets worse every week they out-ship you. Next: raise quality ('build polish', 'build refactor', a designer, the year of quality)${G.co.stage >= 3 ? `, or buy them ('acquire')` : ''} — or out-run them into a segment they don't serve.`;
   if (adoptF(G) < 0.85) {
     const nx = G.mk.segs.filter((x) => !G.mk.served.includes(x.i)).sort((a, b) => (b.read ?? -1) - (a.read ?? -1))[0];
     const ready = nx && nx.talks >= 3 && !nx.kw.includes(false) && nx.wants.every((w) => G.p.shipped.includes(w));
@@ -4525,8 +4538,8 @@ function whyView(G) {
     out.push(` Pre-launch: PMF is a guess until real users pay. Interviews sharpen the read per segment; LOIs and a waitlist turn into day-one customers.`);
     return out;
   }
-  const conv = clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * (1 - clamp((rp - G.p.quality) / 250, 0, 0.3)), 0.002, 0.09);
-  out.push(` CONVERT  ${(conv * 100).toFixed(1)}% of leads/wk = base 2.0% · PMF ${x(fitF(G))} · quality ${x(qualF(G))} (q${Math.round(G.p.quality)}) · price ${x(priceF(G))} (you ${money(G.b.price)} vs ~${money(refPrice(G))} perceived) · playbook ${x(G.m.conv)}${gap > 0 ? ' · rivals ' + x(1 - clamp(gap / 250, 0, 0.3)) : ''}`);
+  const conv = clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * (1 - clamp((rp - G.p.quality) / 130, 0, 0.35)), 0.002, 0.09);
+  out.push(` CONVERT  ${(conv * 100).toFixed(1)}% of leads/wk = base 2.0% · PMF ${x(fitF(G))} · quality ${x(qualF(G))} (q${Math.round(G.p.quality)}) · price ${x(priceF(G))} (you ${money(G.b.price)} vs ~${money(refPrice(G))} perceived) · playbook ${x(G.m.conv)}${gap > 0 ? ' · rivals ' + x(1 - clamp(gap / 130, 0, 0.35)) : ''}`);
   const W = G.lastW || {};
   const churnMo = W.churnRate != null ? W.churnRate * 4.33 * 100 : s.churn * 100;
   out.push(` CHURN    ${churnMo.toFixed(1)}%/mo = sector ${(s.churn * 100).toFixed(1)}% · PMF ${x(clamp(1.9 - fitF(G) * 0.75, 0.3, 2.4))} · price ${x(clamp(Math.pow(priceF(G), -0.6), 0.85, 2.4))} · retention work ${x(G.m.churn)}`);
@@ -4568,7 +4581,7 @@ function pendingList(G) {
   if (G.flags.accel > G.week) p.push(`Demo Day in ${G.flags.accel - G.week}w`);
   if (G.flags.applied && G.flags.applied > G.week) p.push(`${MEDIA.accel} decision in ${G.flags.applied - G.week}w`);
   if (G.flags.ipoPrep) p.push(`IPO in ${G.flags.ipoPrep - G.week}w`);
-  if (G.b.pipe.length) p.push(`${G.b.pipe.reduce((a, x) => a + x.n, 0)} deals in pipeline`);
+  if (G.b.pipe.reduce((a, x) => a + x.n, 0) >= 0.5) p.push(`${fmtCust(G, G.b.pipe.reduce((a, x) => a + x.n, 0))} deals in pipeline`);
   if (G.flags.frozen > G.week) p.push(`${money(G.flags.frozenAmt)} frozen at bank (${G.flags.frozen - G.week}w)`);
   if (G.co.stage >= 3 && G.flags.nextBoard) p.push(`board meeting in ${Math.max(0, G.flags.nextBoard - G.week)}w`);
   return p;
@@ -4782,6 +4795,9 @@ function helpText(topic) {
       '  a missing feature (build it, or `deal <#> promise` and ship within 8 weeks), price (`deal <#> discount`, or hold the line), a security review, a rival bake-off, timing.',
       '  `work <#>` (1 focus) moves one forward; three good conversations close it. Sales reps each work one deal a week for you. Not your segment? `deal <#> refer <founder>`.',
       'Sales reps pay off when contracts are big (enterprise). Self-serve and marketing fit cheaper products.',
+      'THE COMPANY CHANGES SHAPE as it grows — `unlocks` shows the ladder: a go-to-market motion ($3k MRR), pricing plans ($8k), a rival race ($10k), culture (6 staff), big bets and executives (Seed), an annual strategy ($40k), a board and M&A (Series A).',
+      'THE CHASM: early adopters in a segment run out (`why` → MARKET). Past ~60% of them leads dry up until you open a second segment (`talk <#>`, build its must-haves, `target add <#>`), build brand and quality, or land a big bet.',
+      'Rivals get stronger the more revenue you prove is there. If their strength passes your quality you lose deals: polish, refactor, hire design, or (from Series A) `acquire` them.',
     ],
     team: [
       'TEAM: `recruit <role>` → `interview <#>` (reveals real skill & hidden traits) → `offer <#> [salary] [equity%]`.',
@@ -5293,7 +5309,7 @@ function prob(G, x) {
   return f + (chance(G, x - f) ? 1 : 0);
 }
 function baseConv(G) {
-  const compF = 1 - clamp((rivalPressure(G) - G.p.quality) / 250, 0, 0.3);
+  const compF = 1 - clamp((rivalPressure(G) - G.p.quality) / 130, 0, 0.35);
   return clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * compF, 0.002, 0.09);
 }
 
@@ -5463,7 +5479,13 @@ function worldTick(G, world) {
   if (G.clim.v < -0.55) G.flags.sawWinter = true;
   for (const r of G.rivals) {
     if (!r.alive) continue;
-    r.str = clamp(r.str + rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5) + (G.b.mrr > 40000 ? 0.25 : 0), 5, 97);
+    // success attracts competition: the more revenue you prove is there, the harder the best-funded rivals come for it
+    const heat = G.b.mrr > 20000 ? clamp(Math.log10(G.b.mrr / 20000) * 0.75, 0, 1.4) * (r.str >= rivalPressure(G) - 12 ? 1 : 0.4) : 0;
+    r.str = clamp(r.str + rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5) + heat, 5, 97);
+    if (r.str - G.p.quality >= 8 && (G.flags.outshipAt || -99) < G.week - 20 && G.p.launched && G.b.mrr > 20000) {
+      G.flags.outshipAt = G.week;
+      story(G, `⚔ ${r.name} has caught up — and passed you. Their product (strength ${Math.round(r.str)}) now beats yours on quality (${Math.round(G.p.quality)}): prospects notice in every bake-off, and your win rate is sliding. ('rivals', 'build polish'${G.co.stage >= 3 ? `, 'acquire'` : ''})`);
+    }
     if (chance(G, 0.014 * climF(G))) {
       const amt = Math.round((r.funding * rf(G, 1.5, 4) + rf(G, 1e6, 6e6)) / 1e5) * 1e5;
       r.funding += amt;
@@ -5518,6 +5540,12 @@ function processPending(G) {
         G.flags.banker = 0;
         const hot = growthMo(G) > 8 ? 1.25 : 1;
         fireEvent(G, 'acqoffer', { co: pick(G, BIGCOS), price: Math.round(acqPrice(G, rf(G, 0.9, 1.5) * hot) / 1e5) * 1e5 });
+        break;
+      }
+      case 'acqchurn': {
+        const lost = loseCust(G, Math.min(G.b.cust * 0.2, p.d.n));
+        recalcMrr(G);
+        if (lost > 0) story(G, `💼 The ${p.d.name} migration is done. ${fmtCust(G, lost)} of their ${S(G).unit} didn't make the move: “we liked the old product.”`);
         break;
       }
       case 'believer': {
@@ -5650,10 +5678,15 @@ function endWeek(G, world) {
     const ad = adoptF(G);
     const sat = clamp(1 - Math.pow(G.b.cust / (tam(G) * 0.5), 0.6), 0.03, 1) * ad; // early adopters run out long before the market does
     W.adopt = ad;
+    if (!G.flags.chasmWarn && !G.flags.chasm && G.b.cust / earlyPool(G) >= 0.42) {
+      G.flags.chasmWarn = G.week;
+      const sv = servedSegs(G);
+      story(G, `🧗 Heads-up: you've already reached about ${Math.round((G.b.cust / earlyPool(G)) * 100)}% of the early adopters among ${sv.length ? sv.map((x) => x.n).join(' + ') : 'your market'}. Past ~60% new leads start to dry up. The founders who cross that gap start learning their SECOND segment before they need it ('segments', 'talk <#>').`);
+    }
     if (ad < 0.97 && !G.flags.chasm) {
       G.flags.chasm = G.week;
       const sv = servedSegs(G);
-      story(G, `🧗 THE CHASM — you have sold to most of the early adopters among ${sv.length ? sv.map((x) => x.n).join(' + ') : 'your market'} (${fmtCust(G, G.b.cust)} of roughly ${fmtCust(G, earlyPool(G))}). They bought on a demo and a promise; the mainstream won't. New-lead flow now fades as you run out of them. Ways across: open a SECOND SEGMENT (learn its must-haves with 'talk <#>', build them, then 'target add <#>'), or widen this one — brand (marketers, 'market'), quality 80+, a 🎲 big bet that lands. 'why' tracks it.`);
+      story(G, `🧗 THE CHASM — you have sold to most of the early adopters among ${sv.length ? sv.map((x) => x.n).join(' + ') : 'your market'} (you have ${fmtCust(G, G.b.cust)} ${S(G).unit}; there were only ever about ${fmtCust(G, earlyPool(G))} people like that). They bought on a demo and a promise; the mainstream won't. New-lead flow now fades as you run out of them. Ways across: open a SECOND SEGMENT (learn its must-haves with 'talk <#>', build them, then 'target add <#>'), or widen this one — brand (marketers, 'market'), quality 80+, a 🎲 big bet that lands. 'why' tracks it.`);
     }
     if (ad >= 0.97 && G.flags.chasm && G.flags.chasmLow && !G.flags.chasmWon) {
       G.flags.chasmWon = G.week;
@@ -6112,18 +6145,25 @@ function runCmd0(P, line, world) {
       const alive = G.rivals.filter((r) => r.alive);
       if (G.co.stage < 3) return say(G, `M&A opens up at Series A. (You need a balance sheet to buy companies.)`);
       const r = alive.find((x) => x.name.toLowerCase().startsWith((args[0] || '~').toLowerCase())) || alive[parseInt(args[0], 10) - 1];
-      const price = (x) => Math.round((Math.max(2e6, x.funding * 0.5 + x.str * 120e3) * climF(G)) / 1e5) * 1e5;
+      // you pay for the revenue you are buying, not just for the logo
+      const price = (x) => Math.round((Math.max(2e6, x.funding * 0.5 + x.str * 120e3, G.b.mrr * 12 * 0.2 * (4 + x.str / 12)) * climF(G)) / 1e5) * 1e5;
       if (!r) return say(G, `acquire <rival> — buy a competitor for their customers and team. Targets: ${alive.map((x, i) => `${i + 1}) ${x.name} ~${money(price(x))}`).join(' · ') || 'none alive'}`);
       const pr = price(r);
-      if ((args[1] || '').toLowerCase() !== 'confirm') return say(G, `Acquire ${r.name} for ~${money(pr)}? You'd absorb their customers (+15–30%) and some of their engineers; integration will hurt morale and add tech debt for a while. → 'acquire ${r.name} confirm'`);
+      if ((args[1] || '').toLowerCase() !== 'confirm') return say(G, `Acquire ${r.name} for ~${money(pr)}? You'd absorb their customers (+12–24%, a good part of whom won't survive the migration) and some of their engineers; integration halves build speed for a month, hurts morale and adds tech debt. Investors don't count bought revenue as growth. → 'acquire ${r.name} confirm'`);
       if (G.co.cash < pr) return say(G, `${r.name} wants ${money(pr)}. You have ${money(G.co.cash)}.`);
       addCash(G, -pr);
       r.alive = false;
       r.fate = `acquired by ${G.co.name}, week ${G.week}`;
-      const got = addCust(G, Math.max(20 * S(G).scale, G.b.cust * rf(G, 0.15, 0.3)));
+      const m0 = G.b.mrr;
+      const got = addCust(G, Math.max(20 * S(G).scale, G.b.cust * rf(G, 0.12, 0.24)));
       recalcMrr(G);
-      debt(G, 9);
-      morale(G, -5);
+      // bought revenue is not growth: investors look through it
+      if (m0 > 0) G.h.mrr = G.h.mrr.map((x) => x * (G.b.mrr / m0));
+      G.flags.flatPeak = (G.flags.flatPeak || 0) * (m0 > 0 ? G.b.mrr / m0 : 1);
+      later(G, 6, 'acqchurn', { n: got * rf(G, 0.2, 0.4), name: r.name });
+      debt(G, 14);
+      morale(G, -7);
+      G.flags.distracted = G.week + 4;
       qual(G, 2);
       for (let i = 0; i < 3; i++) later(G, 2, 'hire', { role: 'eng' });
       G.st.acq = (G.st.acq || 0) + 1;
@@ -6282,13 +6322,17 @@ function runCmd0(P, line, world) {
     case 'price': {
       if (!G.p.launched) return say(G, `Nothing to price yet.`);
       const v = parseNum(args[0]);
-      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). Raising the price on existing customers always costs you a few of them — more if they don't love the product yet.`);
+      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). Raising the price on existing customers always costs you some of them (roughly a third of the increase, in % of customers) — more if they don't love the product yet, and almost double if you raised it within the last six months.`);
       const old = G.b.price;
       const ref = refPrice(G);
       if (v > old * 1.03 && G.b.cust > 0) {
-        const lossP = clamp(((v / old - 1) * 0.12 * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8);
+        // existing customers signed up at the old price: an increase always costs some of them, a second one in a year costs more
+        const again = (G.flags.priceUpAt || -99) > G.week - 26;
+        const lossP = clamp(((v / old - 1) * 0.3 * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8);
         const lost = losePct(G, lossP);
-        say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase.' : 'Nobody blinks.'}`);
+        G.flags.priceUpAt = G.week;
+        say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase' + (again ? ' — the second one in six months, and they say so publicly.' : '.') : 'Nobody blinks.'}`);
+        if (again) brand(G, -6);
       } else say(G, `💲 Price ${money(old)} → ${money(v)}.`);
       G.b.price = v;
       recalcMrr(G);
@@ -6520,6 +6564,12 @@ function deliver(P, items) {
       P.profile.lp += lp;
       P.profile.lpTotal += lp;
       out.push(`🎤 FOUNDER SHOWCASE #${it.round}: ${G.co.name} placed ${['1st', '2nd', '3rd'][it.place - 1] || it.place + 'th'} of ${it.of} (${it.growth >= 0 ? '+' : ''}${it.growth}% in 8 weeks).${it.place === 1 ? ` You win ${money(prize)}, a wave of press and inbound leads (+3 LP).` : it.place === 2 ? ' Runner-up: some press, some leads (+1 LP).' : ' A little exposure. The winner grew faster.'} Next showcase in ${it.every} weeks.`);
+    } else if (it.kind === 'eco') {
+      P.profile.lp += it.lp;
+      P.profile.lpTotal += it.lp;
+      brand(G, 20);
+      if (G.p.launched) addLeads(G, 8 * S(G).scale);
+      out.push(`🌍 THE SCENE passes ${money(it.total)} in combined MRR across ${it.n} companies. A journalist writes “the ${S(G).name} moment”; your name is in paragraph ${ri(G, 2, 9)}. +${it.lp} LP, brand up${G.p.launched ? ', inbound leads' : ''}. (A rising tide — help the others and it rises faster.)`);
     } else if (it.kind === 'partner_ok') {
       G.flags.partnerUntil = G.week + 10;
       G.flags.partnerAud = it.aud || 8;

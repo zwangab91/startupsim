@@ -1,6 +1,6 @@
 // Named deals: the handful of big opportunities a founder actually loses sleep over.
 // Each has a size, a stage, a deadline and usually one concrete thing standing in the way.
-import { SMB_NAMES, ENT_NAMES, FIRST, FEATURES, SECTOR_FEATURES } from './data.js';
+import { FIRST, FEATURES, SECTOR_FEATURES } from './data.js';
 import { ri, rf, pick, chance, clamp, money, weighted } from './util.js';
 import { S, say, story, xp, rep, brand, addCust, loseCust, recalcMrr, fmtCust, rivalPressure, dept, hasExec, refPrice, gtm, adoptF } from './core.js';
 import { primary, servedSegs, segBonus } from './market.js';
@@ -14,17 +14,28 @@ const segFit = (G, seg) => clamp(G.p.fit + segBonus(G, seg) - Math.max(0, rivalP
 const secOk = (G) => G.p.shipped.some((n) => /SSO|SOC 2|security pack/i.test(n));
 const dealMrr = (G, d) => Math.max(1, Math.round(d.size * (1 - (d.disc || 0)))) * G.b.price;
 
+// Deal names say who the buyer is without contradicting the segment they belong to, and never repeat within a company.
+const DN_A = ['Northwind', 'Halcyon', 'Bluepeak', 'Ironbridge', 'Larkspur', 'Stonegate', 'Wexford', 'Calloway', 'Oakline', 'Redfern', 'Solstice', 'Kingsley', 'Marlowe', 'Thistle', 'Juniper', 'Cobalt', 'Driftwood', 'Foxglove', 'Hollis', 'Jasper', 'Keystone', 'Lumen', 'Monarch', 'Paragon', 'Riverstone', 'Tamarack', 'Vantage', 'Yarrow', 'Zephyr', 'Ashgrove', 'Brindle', 'Corbel', 'Dovetail', 'Everhart', 'Fenwick', 'Glasswing'];
+const DN_B = ['Group', '& Co', 'Partners', 'Works', 'Collective', 'Associates', 'Holdings', 'Union'];
 function dealName(G, seg) {
   const sec = G.co.sector;
-  const taken = new Set(D(G).list.map((d) => d.n));
-  for (let k = 0; k < 12; k++) {
+  const dl = D(G);
+  const used = dl.used || (dl.used = []);
+  const taken = new Set([...dl.list.map((d) => d.n), ...used]);
+  const team = /teams?$/i.test(seg.n) ? seg.n.replace(/ teams?$/i, '') : null;
+  for (let k = 0; k < 30; k++) {
     let n;
     if (sec === 'consumer') n = chance(G, 0.6) ? `@${pick(G, FIRST).toLowerCase()}${pick(G, ['fit', 'codes', 'eats', 'daily', 'plays', 'makes', 'reads', 'runs'])}` : `the “${pick(G, ['Morning', 'Sunday', 'Weekly', 'Tiny'])} ${pick(G, ['Scroll', 'Habit', 'Brew', 'Loop'])}” newsletter`;
-    else if (sec === 'marketplace') n = `${pick(G, SMB_NAMES)} (${ri(G, 4, 60)} locations)`;
-    else n = pick(G, sec === 'enterprise' || seg.wtp >= 1.5 ? ENT_NAMES : SMB_NAMES);
-    if (!taken.has(n)) return n;
+    else if (sec === 'marketplace') n = `${pick(G, DN_A)} ${pick(G, DN_B)} (${ri(G, 4, 60)} locations)`;
+    else if (team) n = `${pick(G, DN_A)} ${pick(G, DN_B)} — ${team.toLowerCase()}`;
+    else n = `${pick(G, DN_A)} ${pick(G, DN_B)}`;
+    if (!taken.has(n)) {
+      used.push(n);
+      if (used.length > 120) used.shift();
+      return n;
+    }
   }
-  return `${pick(G, SMB_NAMES)} #${D(G).nid}`;
+  return `${pick(G, DN_A)} ${pick(G, DN_B)} #${dl.nid}`;
 }
 
 function blockerFor(G, seg) {
