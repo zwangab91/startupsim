@@ -848,7 +848,7 @@ card('seq1', 'sequel', 1, 3, {
   choices: [
     { l: (G, d) => `Lean in: “We did ${d.prev}. This one is bigger.”`, r: (G, d) => { d.lean = 'legend'; rep(G, 3); brand(G, 10); const w = warmInv(G, 2); step(G, d, 4, 'seq2', `investors compare you with ${d.prev}`); return `(reputation +3, brand +10, ${w} investor${w === 1 ? '' : 's'} warm; the bar is now ${d.prev})`; } },
     { l: 'Bury it: this company stands on its own.', r: (G, d) => { d.lean = 'bury'; morale(G, 2); step(G, d, 4, 'seq2', `investors compare you with ${d.prev}`); return `You turn down two podcasts. The team likes that it's about them. (morale +2)`; } },
-    { l: 'Tell the true story of what went wrong last time.', r: (G, d) => { d.lean = 'honest'; rep(G, 2); brand(G, 4); step(G, d, 4, 'seq2', `investors compare you with ${d.prev}`); return `A long post with three mistakes in it, all yours. (reputation +2, brand +4)`; } },
+    { l: (G) => (G.prev && G.prev.outcome === 'handed' ? 'Tell the true story of what you got wrong building it.' : 'Tell the true story of what went wrong last time.'), r: (G, d) => { d.lean = 'honest'; rep(G, 2); brand(G, 4); step(G, d, 4, 'seq2', `investors compare you with ${d.prev}`); return `A long post with three mistakes in it, all yours. (reputation +2, brand +4)`; } },
   ],
 });
 card('seq2', 'sequel', 2, 3, {

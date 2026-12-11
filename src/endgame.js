@@ -86,6 +86,7 @@ export function obituary(G) {
   out.push('');
   out.push('════════════════════════════════════════════════════════════');
   out.push(`   ${o.title} — ${G.co.name}, week ${o.week} (${yrs} years)`);
+  out.push(`   one chapter of your career closes; the career does not`);
   out.push('════════════════════════════════════════════════════════════');
   if (o.text) out.push(o.text);
   out.push('');
@@ -96,7 +97,7 @@ export function obituary(G) {
   const ms = [...MILESTONES, ...SIDE_MILESTONES].filter((m) => G.miles[m.id] != null);
   out.push(`  Milestones hit: ${ms.length}/${MILESTONES.length + SIDE_MILESTONES.length}${ms.length ? ' — ' + ms.slice(-4).map((m) => m.n).join(', ') : ''}`);
   out.push('');
-  out.push(`  ✦ LEGACY EARNED THIS RUN: ${o.lp} LP ✦ (${Math.max(0, o.lp - (G.lpPaid || 0))} new at the end; milestones were banked as you hit them)`);
+  out.push(`  ✦ LEGACY EARNED WITH THIS COMPANY: ${o.lp} LP ✦ (${Math.max(0, o.lp - (G.lpPaid || 0))} new at the end; milestones were banked as you hit them)`);
   return out;
 }
 
