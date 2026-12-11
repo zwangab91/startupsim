@@ -1710,15 +1710,26 @@ document.addEventListener('keydown', (ev) => {
 // ───────────────────────── save file ─────────────────────────
 function exportSave() {
   const data = { format: 'default-alive-save', v: 1, engine: VERSION, exportedAt: new Date().toISOString(), player: P, world: W };
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const co = P.G ? P.G.co.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() : 'no-company';
-  const a = h('a', { href: url, download: `default-alive-${co}-week-${P.G ? P.G.week : 0}.json` });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-  toast('Save exported.');
+  const text = JSON.stringify(data);
+  // a hosted page may not be allowed to download: offer the file, and put the same text on the clipboard
+  try {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const co = P.G ? P.G.co.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() : 'no-company';
+    const a = h('a', { href: url, download: `default-alive-${co}-week-${P.G ? P.G.week : 0}.json` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch {}
+  try {
+    navigator.clipboard.writeText(text).then(
+      () => toast('Save offered as a file and copied to the clipboard.'),
+      () => toast('Save offered as a file. If nothing downloaded, this page is not allowed to: the game is still saved in this browser.'),
+    );
+  } catch {
+    toast('Save offered as a file. If nothing downloaded, this page is not allowed to: the game is still saved in this browser.');
+  }
 }
 function importSave(file) {
   const reader = new FileReader();

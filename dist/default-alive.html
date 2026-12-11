@@ -1,12 +1,13 @@
-<!doctype html>
-<!-- Default Alive: one self-contained file (build 48f72da7b3). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!DOCTYPE html>
+<!-- Default Alive: one self-contained file (build 8c1a5a3f05). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f262c">
 <title>Default Alive</title>
+<meta name="claude:search" content="Default Alive is a turn-based startup founder simulator played in the browser. Each turn is one week: you interview customers, build and launch a product, hire a team, raise money, get through crises, and can sell the company or hand it to a CEO and found the next one. A dark dashboard shows cash, runway, revenue and the week's decisions as cards with buttons. Also describable as a business management or tycoon game.">
 <meta name="description" content="Default Alive: a turn-based startup founder simulator. Build a product, find product-market fit, raise money, and reach an exit before the cash runs out.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%230f262c'/%3E%3Cpath d='M4 17h6l3-8 5 15 3-9h7' fill='none' stroke='%23ece5d3' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
@@ -519,7 +520,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build 48f72da7b3: 21 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build 8c1a5a3f05: 21 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -14639,15 +14640,26 @@ document.addEventListener('keydown', (ev) => {
 // ───────────────────────── save file ─────────────────────────
 function exportSave() {
   const data = { format: 'default-alive-save', v: 1, engine: VERSION, exportedAt: new Date().toISOString(), player: P, world: W };
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const co = P.G ? P.G.co.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() : 'no-company';
-  const a = h('a', { href: url, download: `default-alive-${co}-week-${P.G ? P.G.week : 0}.json` });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-  toast('Save exported.');
+  const text = JSON.stringify(data);
+  // a hosted page may not be allowed to download: offer the file, and put the same text on the clipboard
+  try {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const co = P.G ? P.G.co.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() : 'no-company';
+    const a = h('a', { href: url, download: `default-alive-${co}-week-${P.G ? P.G.week : 0}.json` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch {}
+  try {
+    navigator.clipboard.writeText(text).then(
+      () => toast('Save offered as a file and copied to the clipboard.'),
+      () => toast('Save offered as a file. If nothing downloaded, this page is not allowed to: the game is still saved in this browser.'),
+    );
+  } catch {
+    toast('Save offered as a file. If nothing downloaded, this page is not allowed to: the game is still saved in this browser.');
+  }
 }
 function importSave(file) {
   const reader = new FileReader();
