@@ -4,7 +4,7 @@ import { SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTO
 import { rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct } from './util.js';
 import {
   S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel,
-  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod,
+  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod, mxk,
 } from './core.js';
 import { recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName } from './team.js';
 import { genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView } from './raise.js';
@@ -17,6 +17,7 @@ import { initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMu
 import { milestoneLP, mLP } from './endgame.js';
 import { actsWeekly, setMotion, ladderView } from './acts.js';
 import { arcsWeekly } from './arcs.js';
+import { mechInit, mechWeekly, mechCmd, mechIntro } from './mech.js';
 
 export const VERSION = 2;
 
@@ -141,6 +142,7 @@ export function newRun(profile, o) {
     if (profile.ghost && profile.ghost.mrr && profile.ghost.mrr.length > 8) G.ghost = profile.ghost;
     fireEvent(G, 'thesis');
   }
+  mechInit(G);
   return G;
 }
 function mkRival(G) {
@@ -451,7 +453,7 @@ function prob(G, x) {
 }
 function baseConv(G) {
   const compF = 1 - clamp((rivalPressure(G) - G.p.quality) / 130, 0, 0.35);
-  return clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * compF, 0.002, 0.09);
+  return clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * compF * mxk(G, 'conv'), 0.002, 0.09);
 }
 
 // ───────────────────────── build ─────────────────────────
@@ -913,7 +915,7 @@ function endWeek(G, world) {
       G.flags.supWarn = G.week;
       story(G, `🎧 Support is drowning — tickets go unanswered and churn is rising. ('recruit support')`);
     }
-    const churnW = (s.churn / 4.33) * clamp(1.9 - ff * 0.75, 0.3, 2.4) * G.m.churn * supF * clamp(Math.pow(pf, -0.6), 0.85, 2.4) * (W.support ? 0.7 : 1) * mod(G, 'churn');
+    const churnW = (s.churn / 4.33) * clamp(1.9 - ff * 0.75, 0.3, 2.4) * G.m.churn * supF * clamp(Math.pow(pf, -0.6), 0.85, 2.4) * (W.support ? 0.7 : 1) * mod(G, 'churn') * mxk(G, 'churn');
     const lost = loseCust(G, prob(G, G.b.cust * churnW));
     if (lost > 0 && sc < 0.5) story(G, `💔 ${lost > 1 ? lost + ' accounts' : 'An account'} churned.`);
     recalcMrr(G);
@@ -951,6 +953,7 @@ function endWeek(G, world) {
     story(G, `${G.cof.name.split(' ')[0]} landed a letter of intent. (${G.b.lois} LOIs)`);
   }
 
+  mechWeekly(G);
   // money
   const c = costs(G);
   const rev = revenueW(G);
@@ -1099,7 +1102,7 @@ function endWeek(G, world) {
 
 // ───────────────────────── command dispatch ─────────────────────────
 const ALIASES = { s: 'status', st: 'status', a: 'actions', e: 'end', next: 'end', n: 'end', c: 'choose', ch: 'choose', fin: 'finance', money: 'finance', t: 'team', r: 'roadmap', product: 'roadmap', backlog: 'roadmap', candidates: 'cands', investors: 'raise', market: 'market', rivals: 'rivals', competitors: 'rivals', goals: 'goals', milestones: 'goals', '1:1': '1on1', oneonone: '1on1', '?': 'help', h: 'help', sleep: 'rest', vacation: 'rest', interviews: 'talk', dev: 'code', sales: 'sell', mkt: 'market', lb: 'rank', leaderboard: 'rank', chat: 'say', achievements: 'legacy', captable: 'cap', seg: 'segments', segs: 'segments', segment: 'segments', who: 'segments', experiment: 'exp', experiments: 'exp', growth: 'exp', opp: 'inbox', opps: 'inbox', mail: 'inbox', funnel: 'why', diagnose: 'why', explain: 'why', sellco: 'banker', mna: 'acquire', message: 'dm', whisper: 'dm', profile: 'look', dashboard: 'status', pipeline: 'deals', accounts: 'deals', demo: 'work', discount: 'deal', promise: 'deal', drop: 'deal', refer: 'deal' };
-const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals']);
+const INFO = new Set(['unlocks', 'status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm', 'deals', 'compute', 'risk', 'stock']);
 
 function needFocus(G, n = 1, what = '') {
   if (G.focus.left < n) {
@@ -1248,6 +1251,7 @@ function runCmd0(P, line, world) {
       return inboxView(G).forEach((l) => say(G, l));
     case 'do':
     case 'take': {
+      if (rawCmd === 'take' && mechCmd(G, 'take', args)) return;
       const r = inboxDo(G, args[0]);
       if (r.cand) {
         const [c] = recruit(G, r.cand, true).slice(0, 1);
@@ -1621,6 +1625,7 @@ function runCmd0(P, line, world) {
       }
       return G.evq.length ? 'stop' : undefined;
     default:
+      if (mechCmd(G, cmd, args)) return;
       say(G, `Unknown command '${cmd}'. Try 'actions' or 'help'.`);
       return 'stop';
   }
@@ -1837,6 +1842,7 @@ export function exec(P, input, world) {
       } else out.push(`You quit your job on a Friday. On Monday it's you, a laptop, ${money(G2.f.savings)} in savings${G2.cof ? ', and ' + G2.cof.name + ' — your cofounder' : ''}.`);
       out.push(`The idea: a ${s.name.toLowerCase()} startup. You think it's brilliant. The market has not been consulted.`);
       out.push(`Three rivals are already out there: ${G2.rivals.map((r) => r.name).join(', ')}.`);
+      out.push(...mechIntro(G2));
       out.push('');
       G2.out = [];
       out.push(...status(G2, world));

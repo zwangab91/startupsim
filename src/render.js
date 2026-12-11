@@ -6,6 +6,7 @@ import { unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine, act
 import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept, adoptF, adoptX, earlyPool } from './core.js';
 import { currentEvent } from './events.js';
 import { mLP } from './endgame.js';
+import { mechLine, mechHelp, mechManual } from './mech.js';
 import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, wantPts, CHAN, EXPERIMENTS, expSlots } from './market.js';
 
 export function milestoneProgress(G, m) {
@@ -144,6 +145,7 @@ export function status(G, world) {
     build = cf ? `building “${cf.n}” ${bar(cf.done / cf.cost, 6)} ${Math.round((cf.done / cf.cost) * 100)}%` : "IDLE — pick with 'build <#>' (see 'roadmap')";
   }
   out.push(`🛠  Product: quality ${Math.round(G.p.quality)} · tech debt ${Math.round(G.p.debt)}% · PMF: ${fitLabel(G)} · ${build}`);
+  if (mechLine(G)) out.push(mechLine(G));
   const m = avgMorale(G);
   const teamStr = G.team.length ? `${G.team.length} staff (morale ${Math.round(m)}${m < 45 ? ' ⚠' : ''})` : 'no employees';
   const cof = G.cof ? ` + cofounder ${G.cof.name.split(' ')[0]}${G.cof.conviction < 40 ? ' ⚠' : ''}` : ' · solo founder';
@@ -191,6 +193,7 @@ export function dash(G, world, profile) {
   const pmf = G.p.fitRead == null ? 'PMF ?' : `PMF ${sePct(G.p.fitRead)}%${p ? ' (' + p.n.split(' ')[0] + (G.mk.served.length > 1 ? '+' + (G.mk.served.length - 1) : '') + ')' : ' (no target)'}`;
   if (G.p.launched) out.push(`📈 MRR ${money(G.b.mrr)} (${pct(growthMo(G), 0)}/mo) ${spark(G.h.mrr.slice(-10))} · ${fmtCust(G, G.b.cust)} ${s.unit} · ${fmtCust(G, G.b.leads)} leads · ${pmf} · 🛠 ${build}${G.p.debt > 35 ? ' · debt ' + Math.round(G.p.debt) + '%⚠' : ''}`);
   else out.push(`📈 MVP ${bar(G.p.built / G.p.need, 8)} ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}%${build ? ' ' + build : ''} · ${pmf} · ${G.p.interviews} interviews · ${G.b.lois} LOIs · waitlist ${fmtCust(G, G.b.leads)}`);
+  if (mechLine(G)) out.push(mechLine(G));
   const m = avgMorale(G);
   const en = Math.round(f.energy);
   out.push(`⚡ energy ${en}${en < 25 ? '⚠' : ''} · focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, 4 - G.focus.left))} · ${G.team.length ? `team ${G.team.length} (morale ${Math.round(m)}${m < 45 ? '⚠' : ''})` : 'no staff'}${G.cof ? ' + ' + G.cof.name.split(' ')[0] + (G.cof.conviction < 40 ? '⚠' : '') : ''} · you own ${G.cap.founder.toFixed(1)}% of ~${money(valuation(G))}`);
@@ -377,6 +380,7 @@ export function actionsList(G) {
   if (G.co.stage <= 1 && !G.flags.accelDone) L('apply', `apply to the ${MEDIA.accel} accelerator ($150k for 7%)`);
   if (G.p.launched) L('exp <#>', "start a growth experiment ('exp' lists ideas)");
   if ((G.inbox || []).length) L('do <#>', "take an inbox opportunity ('inbox')");
+  for (const [c, d] of mechHelp(G)) L(c, d);
   L('rest', 'recover energy (unspent focus also rests you a little)');
   out.push(`FREE DECISIONS (no focus):`);
   L('segments / target <#>', 'who is it for? pick (or expand) your target customer segment');
@@ -498,7 +502,7 @@ export function helpText(topic) {
       'If a decision pops up mid-chain, the rest of the line is paused — `choose <n>` answers it and picks the line back up; `go` runs anything still waiting.',
       'THE STORY: a company grows through four ACTS, each opening with its own decision and new things to do. The `📅 Coming up` line in `status` is your calendar: everything already scheduled that will need you.',
       '',
-      'Topics: help product · help growth · help team · help money · help founder · help world',
+      'Topics: help product · help growth · help team · help money · help founder · help world · help sector',
       "`actions` lists every command available right now. `status` shows the dashboard.",
     ],
     product: [
@@ -546,6 +550,7 @@ export function helpText(topic) {
       '`rest`, or leave focus unspent. Your skills (tech/product/sales/leadership/fundraising) improve with use.',
       'Your personal savings pay your rent until the company can pay you (`salary`).',
     ],
+    sector: mechManual(),
     world: [
       'WORLD: other founders are playing right now, in the same economy (one funding climate for everyone).',
       'FOUNDER SHOWCASE: every 12 weeks of the world clock, the launched company with the fastest 8-week MRR growth wins $20k, press and +3 LP (runner-up +1 LP). `rank` shows the live standings.',
