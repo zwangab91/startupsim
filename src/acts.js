@@ -2,7 +2,7 @@
 // between launch and scale keep changing what a week looks like.
 import { EVENTS, fireEvent } from './events.js';
 import { pick, chance, clamp, money, bar, ri } from './util.js';
-import { S, say, story, news, later, agendaAdd, agendaDrop, addCash, addCust, losePct, recalcMrr, fitChange, qual, brand, morale, rep, xp, growthMo, netBurnW, personalBurnW, runwayWeeks, fmtCust, MOTION, CULTURE, STRAT, stratNow } from './core.js';
+import { S, say, story, news, later, agendaAdd, agendaDrop, addCash, addCust, losePct, recalcMrr, fitChange, qual, brand, morale, rep, xp, energy, growthMo, netBurnW, personalBurnW, runwayWeeks, fmtCust, MOTION, CULTURE, STRAT, stratNow } from './core.js';
 import { primary, sePct } from './market.js';
 import { genCand, addEmployee } from './team.js';
 import { ROLES, TRAITS, SMB_NAMES, ENT_NAMES, FIRST, LAST } from './data.js';
@@ -292,6 +292,69 @@ EVENTS.act2 = {
     { l: 'Customers: make sure the ones you have never leave.', r: (G) => { G.m.churn = Math.max(0.55, G.m.churn * 0.9); fitChange(G, 1.5); G.p.insight += 3; brand(G, 6); soon(G, 2, 'hire3', 'three candidates to meet'); soon(G, 4, 'coffee', 'coffee with a seed investor'); soon(G, 6, 'noticed', 'a rival makes a move'); return `A week of calls, fixes and handwritten notes. Churn −10%, PMF +1.5, and two customers offer to be references. The candidates and the investor both get “two weeks, I promise.”`; } },
   ],
 };
+// ───────────────────────── the year: a review, a resolution, the industry's big week ─────────────────────────
+const RES = {
+  grow: { n: 'triple revenue', lp: 8, ok: (G, r) => G.b.mrr >= r.t, prog: (G, r) => `${money(G.b.mrr)} of ${money(r.t)} MRR` },
+  profit: { n: 'end the year profitable', lp: 6, ok: (G) => netBurnW(G) <= 0, prog: (G) => (netBurnW(G) <= 0 ? 'profitable right now ✓' : `burning ${money(netBurnW(G) * 4.33)}/mo`) },
+  product: { n: 'the best product in the market', lp: 6, ok: (G) => G.p.quality >= 80 && sePct(G.p.fitRead || 0) >= 50, prog: (G) => `quality ${Math.round(G.p.quality)}/80 · PMF ${sePct(G.p.fitRead || 0)}%/50%` },
+  life: { n: 'get your life back', lp: 5, ok: (G, r) => !r.fail, prog: (G, r) => (r.fail ? `broken in week ${r.fail} (energy fell under 25)` : 'energy never under 25 so far ✓') },
+};
+export function resLine(G) {
+  const r = G.res;
+  if (!r) return null;
+  return `🗓 This year's resolution: ${RES[r.k].n} — ${RES[r.k].prog(G, r)} · due w${r.by} (+${RES[r.k].lp} LP)`;
+}
+EVENTS.yearend = {
+  id: 'yearend', w: 0, cd: 40,
+  setup: (G) => {
+    const h = G.h.mrr;
+    const then = h.length > 52 ? h[h.length - 53] : 0;
+    return { yr: Math.max(1, Math.round(G.week / 52)), then, now: G.b.mrr, cust: G.b.cust, team: G.team.length };
+  },
+  title: (G, d) => `Year ${d.yr} in Review`,
+  text: (G, d) => {
+    const x = d.then > 200 ? d.now / d.then : 0;
+    const verdict = !G.p.launched ? `A year in, and nothing has shipped. That is the whole review.` : x >= 5 ? `Almost nobody has a year like that.` : x >= 2.5 ? `A year most founders would trade for.` : x >= 1.3 ? `Forward, not fast.` : d.then > 200 ? `Flat. The kind of year that decides whether there is another one.` : `From nothing to something. Most never get that far.`;
+    return `Fifty-two weeks. You close the laptop and do the maths nobody else will: MRR ${money(d.then)} → ${money(d.now)}${x ? ` (×${x.toFixed(1)})` : ''}, ${fmtCust(G, d.cust)} ${S(G).unit}, ${d.team ? 'a team of ' + d.team : 'still no team'}, and you own ${G.cap.founder.toFixed(0)}% of it. ${verdict}\nWhat is next year about? Pick one thing; you will be held to it at the next review.`;
+  },
+  choices: [
+    { l: (G, d) => `Growth: triple it — ${money(Math.max(d.now, 1000) * 3)} MRR by week ${G.week + 52}. (+8 LP)`, r: (G, d) => { G.res = { k: 'grow', t: Math.max(d.now, 1000) * 3, by: G.week + 52 }; G.m.leads = Math.min(1.8, G.m.leads * 1.05); return `It goes on the wall, in numbers too big to ignore. The team takes the hint (leads +5%).`; } },
+    { l: () => `Discipline: be profitable at the next review. (+6 LP)`, r: (G) => { G.res = { k: 'profit', by: G.week + 52 }; morale(G, 2); return `Default alive, on purpose. You cancel three subscriptions before lunch.`; } },
+    { l: () => `Craft: quality 80+ and a 50%+ PMF read by the next review. (+6 LP)`, r: (G) => { G.res = { k: 'product', by: G.week + 52 }; qual(G, 3); return `You open the product as a stranger would and write down everything that makes you wince. It is a long list (quality +3).`; } },
+    { l: () => `You: never let your energy fall under 25, all year. (+5 LP)`, r: (G) => { G.res = { k: 'life', by: G.week + 52 }; G.f.energy = Math.min(100, G.f.energy + 20); return `You book a holiday and put it in the shared calendar where everyone can see it (energy +20).`; } },
+  ],
+};
+const CONF = { saas: 'SaaS Summit', enterprise: 'CIO Forum', consumer: 'AppWorld', marketplace: 'Marketplace Days', ai: 'Model Week', fintech: 'Money Forward', hardware: 'Maker Expo' };
+EVENTS.conf = {
+  id: 'conf', w: 0, cd: 30,
+  setup: (G) => ({ n: CONF[G.co.sector] || 'the Summit', cost: Math.round(Math.max(3000, G.b.mrr * 0.5) / 500) * 500, r: (topRival(G) || {}).name || null }),
+  title: (G, d) => `${d.n} — the industry's big week`,
+  text: (G, d) => `Everyone who buys, builds or funds what you do is in one conference centre for three days.${d.r ? ` ${d.r} has the booth by the entrance.` : ''} You can afford to do one thing properly.`,
+  choices: [
+    { l: (G, d) => `Take a booth (${money(d.cost)}): demos from nine to six.`, r: (G, d) => { addCash(G, -d.cost); const n = Math.max(6, Math.round(G.b.cust * 0.12 + 8 * S(G).scale)); G.b.leads += n; brand(G, 8); return `Three days on your feet, one voice lost. ${fmtCust(G, n)} leads scanned, and half of them remember you (brand +8).`; } },
+    { l: () => `Give a talk: the honest story, numbers included.`, r: (G, d) => { G.flags.focusPenalty = (G.flags.focusPenalty || 0) + 1; xp(G, 'lead', 2); if (chance(G, 0.45 + G.f.skills.lead * 0.04)) { brand(G, 18); rep(G, 4); for (const i of (G.inv || []).filter((x) => !x.warm).slice(0, 2)) i.warm = true; return `The room is full and nobody checks a phone. Two investors and a journalist wait by the stage afterwards (brand +18, reputation +4, two investors now warm; −1 focus next week).`; } brand(G, 5); return `Slot after lunch, half a room, a clicker that dies. The people who stayed liked it (brand +5; −1 focus next week).`; } },
+    { l: () => `Work the hallway: six coffees with the six people who matter.`, r: (G) => { const big = G.b.mrr > 20000; if (chance(G, 0.6)) { G.m.conv = Math.min(1.5, G.m.conv * 1.04); G.p.insight += 3; return `${big ? 'A buyer' : 'A founder two years ahead of you'} tells you exactly how they evaluate products like yours. You rewrite the pitch on the flight home (conversion +4%).`; } energy(G, -6); return `Six coffees, five pleasant, none useful. You are very awake (energy −6).`; } },
+    { l: () => `Skip it. Ship instead.`, r: (G, d) => { const rv = topRival(G); if (rv) rv.str = Math.min(100, rv.str + 2); G.wk.codePts += 12; return `While the industry drinks warm wine, you close eleven tickets.${rv ? ` ${rv.name} gets the write-up you might have had.` : ''}`; } },
+  ],
+};
+function yearFlow(G) {
+  const r = G.res;
+  if (r && r.k === 'life' && !r.fail && G.f.energy < 25) r.fail = G.week;
+  // the review is on the calendar six weeks out, the conference five
+  if (G.week % 52 === 46) agendaAdd(G, G.week + 6, `year ${Math.round((G.week + 6) / 52)} ends — review and resolutions`, 'year');
+  if (G.week % 52 === 0 && G.week > 0) {
+    if (r) {
+      const R = RES[r.k];
+      if (R.ok(G, r)) (G.okrLp = (G.okrLp || 0) + R.lp), story(G, `🗓 RESOLUTION KEPT — “${R.n}”. You said it a year ago and it is true today. (+${R.lp} LP banked)`);
+      else story(G, `🗓 Resolution missed — “${R.n}” (${R.prog(G, r)}). Nobody else remembers you made it. You do.`);
+      G.res = null;
+    }
+    fireEvent(G, 'yearend');
+  }
+  if (G.p.launched && G.week % 52 === 25) agendaAdd(G, G.week + 5, `${CONF[G.co.sector] || 'the Summit'}, the industry's big week`, 'conf');
+  if (G.p.launched && G.week % 52 === 30) fireEvent(G, 'conf');
+}
+
 // the lifeline: a stalled company gets one honest lunch
 EVENTS.stuck = {
   id: 'stuck', w: 0, cd: 999,
@@ -415,6 +478,7 @@ function actsFlow(G) {
 // weekly follow-through for the systems above; ensureIdea comes from the engine
 export function actsWeekly(G, ensureIdea) {
   actsFlow(G);
+  yearFlow(G);
   if (G.agenda && G.agenda.length) G.agenda = G.agenda.filter((a) => a.at > G.week);
   if (G.culture && CULTURE[G.culture].moraleW) for (const e of G.team) e.morale = clamp(e.morale + CULTURE[G.culture].moraleW, 0, e.morale > 92 ? e.morale : 92);
   if (stratNow(G) === 'craft') (G.p.quality = clamp(G.p.quality + STRAT.craft.qualW, 0, 100)), (G.p.debt = clamp(G.p.debt + STRAT.craft.debtW, 0, 100));

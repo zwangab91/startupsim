@@ -2,7 +2,7 @@
 import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA, BETS } from './data.js';
 import { money, num, pct, bar, spark, clamp } from './util.js';
 import { dealsLine } from './deals.js';
-import { unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine, actName, planLine } from './acts.js';
+import { unlockLine, ladderView, motionLine, THESES, cultureLine, stratLine, actName, planLine, resLine } from './acts.js';
 import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept, adoptF, adoptX, earlyPool } from './core.js';
 import { currentEvent } from './events.js';
 import { mLP } from './endgame.js';
@@ -216,6 +216,8 @@ export function dash(G, world, profile) {
   if (goals.length) out.push(goals.join(' · '));
   const pl = planLine(G);
   if (pl) out.push(pl);
+  const rl = resLine(G);
+  if (rl && G.week % 2 === 0) out.push(rl);
   const ag = agendaLine(G);
   if (ag) out.push(ag);
   if (G.ghost && G.week >= 1 && G.week <= G.ghost.mrr.length) {
