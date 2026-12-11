@@ -1032,13 +1032,17 @@ prop('prop_promo', {
 });
 prop('prop_offsite', {
   title: 'The Offsite',
-  text: (G, d) => `${d.name} has planned an offsite: two days, a cabin, all ${G.team.length + 1 + (G.cof ? 1 : 0)} of you, about ${money(amt(G, 0.03, 600) * (G.team.length + 1))}. “We've never all been in one room without a deadline.”`,
+  text: (G, d) => `${d.name} has planned an offsite: two days, a cabin, all ${G.team.length + 1 + (G.cof ? 1 : 0)} of you, about ${money(offsiteCost(G))}. “We've never all been in one room without a deadline.”`,
   choices: [
-    { l: 'Book it.', r: (G, d, e) => { const c = spend(G, amt(G, 0.03, 600) * (G.team.length + 1)); morale(G, 10); energy(G, 8); mood(e, 5); return `${money(c)}. Someone cries during the retro, in a good way. (team morale +10, energy +8)`; } },
+    { l: 'Book it.', r: (G, d, e) => { const c = spend(G, offsiteCost(G)); morale(G, 10); energy(G, 8); mood(e, 5); return `${money(c)}. Someone cries during the retro, in a good way. (team morale +10, energy +8)`; } },
     { l: 'A team dinner instead.', r: (G, d, e) => { spend(G, 80 * (G.team.length + 1)); morale(G, 3); return `(team morale +3)`; } },
     { l: 'Not while we are this busy.', r: (G, d, e) => (morale(G, -2, (x) => x !== e), no(G, d, e, 8, ' (team −2)')) },
   ],
 });
+// two days away costs per head, not per dollar of revenue
+function offsiteCost(G) {
+  return Math.round((clamp(700 * (1 + G.co.stage * 0.5), 700, 2600) * (G.team.length + 1 + (G.cof ? 1 : 0))) / 100) * 100;
+}
 export const STAFF_CARDS = Object.keys(PROPS);
 
 // ───────────────────────── weekly ─────────────────────────

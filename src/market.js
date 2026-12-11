@@ -168,6 +168,7 @@ export function segmentsView(G) {
     out.push(` ${mark}${s.i}  ${s.n.padEnd(32)} ${String(s.talks).padStart(4)}   ${segRead(s).padEnd(19)}  ${wants.padEnd(40)} ${(s.kp ? '~' + s.wtp + '× list' : '?').padEnd(9)} ${(s.kc ? CHAN[s.chan] : '?').padEnd(15)} ${s.ks ? (s.size >= 0.24 ? 'large' : s.size >= 0.17 ? 'medium' : 'niche') + ' ' + Math.round(s.size * 100) + '%' : '?'}`);
   }
   out.push(`  40%+ “very disappointed” = product-market fit. Each segment loves (or shrugs at) your product differently, and has 2 must-have features.`);
+  if (G.p.launched && mk.served.length) out.push(`  The reads of segments you serve (▶ +) follow your customers week by week; the others are as old as your last interviews with them. The headline PMF is your whole customer base: it sits above a segment's read when the features you shipped matter to several segments at once.`);
   out.push(`  'talk <#>' interviews a segment · 'target <#>' focuses the company on it · 'target add <#>' expands into another · 'target all' = everyone`);
   if (!p && G.p.interviews >= 6) out.push(`  → You have enough interviews to pick a target. Focus beats breadth.`);
   return out;
@@ -227,7 +228,8 @@ const expCost = (G, e) => Math.round((e.cost * [1, 1, 2, 4, 8, 15, 25, 25][G.co.
 export const expSlots = (G) => 1 + (dept(G, 'marketing').length >= 2 || hasExec(G, 'cmo') ? 1 : 0) + (G.co.stage >= 4 ? 1 : 0);
 function expRefresh(G, force) {
   const x = G.mk.exp;
-  if (!force && G.week - x.menuAt < 8) return;
+  // a fresh batch every 8 weeks — or as soon as every idea on this one has been run to its end
+  if (!force && G.week - x.menuAt < 8 && !(x.menu && x.menu.length && x.menu.every((m) => m.done))) return;
   const pool = Object.keys(EXPERIMENTS).filter((k) => !x.won.includes(k) && !x.run.some((r) => r.k === k) && (x.cool[k] || 0) <= G.week && (!EXPERIMENTS[k].when || EXPERIMENTS[k].when(G)));
   x.menu = shuffle(G, pool).slice(0, 3).map((k) => ({ k, gut: clamp(EXPERIMENTS[k].p(G) + gauss(G, 0, 0.12), 0, 1) }));
   x.menuAt = G.week;
@@ -241,7 +243,10 @@ export function expView(G) {
   for (const r of x.run) out.push(`  ⏳ ${EXPERIMENTS[r.k].n} — results in ${r.at - G.week}w`);
   x.menu.forEach((m, i) => {
     const e = EXPERIMENTS[m.k];
-    if (m.used) return void out.push(`  ${i + 1}) ${e.n.padEnd(30)} (started)`);
+    if (m.used) {
+      const r = x.run.find((q) => q.k === m.k);
+      return void out.push(`  ${i + 1}) ${e.n.padEnd(30)} ${r ? `(running — results in ${Math.max(1, r.at - G.week)}w)` : m.done === 'won' ? '(won ✓ — in your playbook for good)' : `(failed ✗ — it can be tried again${x.cool[m.k] > G.week ? ` from week ${x.cool[m.k]}` : ''})`}`);
+    }
     out.push(`  ${i + 1}) ${e.n.padEnd(30)} ${e.d} · ${money(expCost(G, e))} + 1 focus · ${e.wks}w · your gut: ${gutWord(m.gut)}`);
   });
   if (!x.menu.some((m) => !m.used)) out.push(`  (no untried ideas right now — the next batch arrives in ~${Math.max(1, 8 - (G.week - x.menuAt))}w)`);
@@ -253,7 +258,7 @@ export function expStart(G, arg) {
   const x = G.mk.exp;
   const m = x.menu[parseInt(arg, 10) - 1] || x.menu.find((q) => q.k === String(arg).toLowerCase());
   if (!m) return say(G, `Which experiment? 'exp' lists this quarter's ideas.`), false;
-  if (m.used) return say(G, `${EXPERIMENTS[m.k].n} is already under way. ('exp' lists the others.)`), false;
+  if (m.used) return say(G, x.run.some((q) => q.k === m.k) ? `${EXPERIMENTS[m.k].n} is already under way. ('exp' lists the others.)` : m.done === 'won' ? `${EXPERIMENTS[m.k].n} already worked: it is in your playbook for good. ('exp' lists the others.)` : `${EXPERIMENTS[m.k].n} failed last time; the team needs a new angle before trying it again${x.cool[m.k] > G.week ? ` (week ${x.cool[m.k]})` : ''}. ('exp' lists the others.)`), false;
   if (x.run.length >= expSlots(G)) return say(G, `You're already running ${x.run.length} experiment${x.run.length > 1 ? 's' : ''} (max ${expSlots(G)}; a 2-person marketing team or a CMO adds a slot).`), false;
   const e = EXPERIMENTS[m.k];
   const c = expCost(G, e);
@@ -270,7 +275,10 @@ export function expWeekly(G) {
   for (const r of x.run.filter((q) => q.at <= G.week)) {
     const e = EXPERIMENTS[r.k];
     const p = clamp((r.p + e.p(G)) / 2, 0.05, 0.93);
-    if (chance(G, p)) {
+    const won = chance(G, p);
+    const mi = (x.menu || []).find((m) => m.k === r.k);
+    if (mi) mi.done = won ? 'won' : 'lost';
+    if (won) {
       x.won.push(r.k);
       story(G, `🧪 EXPERIMENT WON — ${e.n}: ${e.win(G)}`);
       G.st.expWins = (G.st.expWins || 0) + 1;
@@ -418,7 +426,8 @@ function okrOptions(G) {
     const sn = G.flags.okrSnap;
     const pace = (k, now) => (sn && G.week > sn.w ? ((now - (sn[k] || 0)) / (G.week - sn.w)) * 13 : 0);
     const dealsT = Math.max(2 + (dept(G, 'sales').length >= 2 ? 1 : 0), Math.ceil(pace('deals', G.st.deals || 0) * 1.25));
-    const shipT = Math.max(2 + (dept(G, 'eng').length >= 3 ? 1 : 0), Math.ceil(pace('ship', G.p.shipped.length) * 1.2));
+    // never more than is on the roadmap, and never a number nobody would put on a wall
+    const shipT = clamp(Math.ceil(pace('ship', G.p.shipped.length) * 1.2), 2 + (dept(G, 'eng').length >= 3 ? 1 : 0), Math.max(3, Math.min(8, G.p.backlog.length)));
     G.flags.okrSnap = { w: G.week, deals: G.st.deals || 0, ship: G.p.shipped.length };
     add('mrr', round(Math.max(m * [1.6, 1.6, 1.6, 1.45, 1.32, 1.25, 1.2, 1.2][G.co.stage], m + 800 * Math.max(1, S(G).arpa / 150))), 3, m);
     if (!primary(G) || primary(G).talks < 8) add('target', 1, 2);

@@ -33,7 +33,20 @@ export function endRun(G, outcome, info = {}) {
   if (G.over) return;
   let payout = 0;
   let text = info.text || '';
-  const price = info.price || 0;
+  let price = info.price || 0;
+  // a buyer reads everything before the wire goes out: whatever you left open is priced in
+  if (outcome === 'acquired' && price > 0) {
+    const cuts = [];
+    if (G.arc && G.arc.id === 'numbers') cuts.push([clamp((((G.arc.data && G.arc.data.gap) || 10) + 3) * 0.012, 0.08, 0.22), `their accountants found the revenue question you had not finished answering`]);
+    if (G.p.debt >= 70) cuts.push([0.05, `their engineers read the code and priced in a rewrite`]);
+    if (G.flags.priceShock) cuts.push([0.04, `a quarter of renewals is still digesting your price increase`]);
+    if (cuts.length) {
+      const cut = Math.min(0.3, cuts.reduce((a, c) => a + c[0], 0));
+      const was = price;
+      price = Math.round(price * (1 - cut));
+      text = `${text ? text + ' ' : ''}Diligence took ${Math.round(cut * 100)}% off the headline: ${cuts.map((c) => c[1]).join(', and ')}. ${money(was)} became ${money(price)}.`;
+    }
+  }
   if (outcome === 'acquired' || outcome === 'acquihire' || outcome === 'ipo') {
     const w = waterfall(G, price);
     payout = outcome === 'ipo' ? ((price * G.cap.founder) / 100) * 0.8 : w.founder;

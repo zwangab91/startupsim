@@ -4,7 +4,7 @@
 // the ones a CEO runs for you, profile.career is what follows you from one to the next.
 import { ri, clamp, money } from './util.js';
 import { S, valuation, netBurnW, runwayWeeks, selfFunded, growthMo, dilute, addCash, stageName } from './core.js';
-import { ROLES } from './data.js';
+import { ROLES, SECTORS, CO_A, CO_B } from './data.js';
 import { currentEvent, resolveEvent } from './events.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -12,8 +12,15 @@ export function career(P) {
   P.side = P.side || [];
   const pf = P.profile;
   pf.career = pf.career || { week: 0, wealth: 0, amb: {}, f: null, handed: 0 };
-  return pf.career;
+  const c = pf.career;
+  if (c.seed == null) c.seed = (String(pf.name || 'founder').split('').reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) ^ 0x9e3779b9) >>> 0;
+  c.angel = c.angel || { deals: [], at: -99, port: [], nid: 1, in: 0, back: 0 };
+  return c;
 }
+// the career has its own dice: it outlives every company, so it cannot borrow one company's
+const crand = (c) => ((c.seed = (Math.imul(c.seed, 1664525) + 1013904223) >>> 0), c.seed / 4294967296);
+const cri = (c, a, b) => a + Math.floor(crand(c) * (b - a + 1));
+const cpick = (c, arr) => arr[Math.floor(crand(c) * arr.length)];
 const liveSide = (P) => (P.side || []).filter((s) => !s.over);
 const active = (P) => (P.G && !P.G.over ? P.G : null);
 export const allLive = (P) => [active(P), ...liveSide(P)].filter(Boolean);
@@ -35,7 +42,8 @@ export function carryFounder(P, G, fresh) {
   for (const k of Object.keys(o.skills)) f.skills[k] = Math.max(f.skills[k] || 0, o.skills[k]);
   f.xp = { ...o.xp };
   f.rep = Math.max(f.rep || 0, o.rep || 0);
-  f.energy = clamp(o.energy == null ? 100 : o.energy, 30, 100);
+  // a new company starts after a break; a chair taken back starts however tired you were
+  f.energy = fresh ? Math.max(88, o.energy || 0) : clamp(o.energy == null ? 100 : o.energy, 30, 100);
   f.living = o.living || f.living;
   let sv = Math.max(0, o.savings || 0);
   // a year of rent comes out of your own money before anything else
@@ -61,7 +69,8 @@ export function netWorth(P) {
   const a = active(P);
   const savings = a ? a.f.savings : c.f ? c.f.savings : 0;
   const paper = allLive(P).reduce((x, g) => x + stake(g), 0);
-  return { cash: c.wealth, savings, paper, total: c.wealth + Math.max(0, savings) + paper };
+  const angel = c.angel.port.filter((h) => h.alive).reduce((x, h) => x + h.val, 0);
+  return { cash: c.wealth, savings, paper, angel, total: c.wealth + Math.max(0, savings) + paper + angel };
 }
 
 // ───────────────────────── handing a company over ─────────────────────────
@@ -165,7 +174,7 @@ export function careerView(P) {
   const nw = netWorth(P);
   const out = [];
   const yrs = Math.floor(c.week / 52) + 1;
-  out.push(`YOUR CAREER — year ${yrs} · net worth about ${money(nw.total)}  (${money(nw.cash)} of your own money in the bank · ${money(Math.max(0, nw.savings))} savings · ${money(nw.paper)} in company stakes, on paper)`);
+  out.push(`YOUR CAREER — year ${yrs} · net worth about ${money(nw.total)}  (${money(nw.cash)} of your own money in the bank · ${money(Math.max(0, nw.savings))} savings · ${money(nw.paper)} in company stakes, on paper${nw.angel > 0 ? ` · ${money(nw.angel)} in startups you backed` : ''})`);
   const list = allLive(P);
   if (!list.length) out.push(`  You run nothing and own nothing right now. Every founder has been here.`);
   list.forEach((g, i) => {
@@ -174,8 +183,10 @@ export function careerView(P) {
   });
   const runs = P.profile.runs || [];
   if (runs.length) out.push(`  Behind you: ${runs.slice(-5).map((r) => `${r.co} (${r.title.toLowerCase()}${r.netWorth > 0 && ['acquired', 'ipo'].includes(r.outcome) ? '' : ''}, week ${r.week})`).join(' · ')}`);
+  const live = c.angel.port.filter((h) => h.alive);
+  if (c.angel.port.length) out.push(`  Angel book: ${live.length} live bet${live.length === 1 ? '' : 's'}${live.length ? ' (' + live.slice(0, 4).map((h) => `${h.name} ${money(h.val)}`).join(' · ') + (live.length > 4 ? ' …' : '') + ')' : ''} · ${money(c.angel.in)} put in, ${money(c.angel.back)} back so far → 'angel'`);
   const a = active(P);
-  out.push(`  ${a ? `'handover' gives ${a.co.name} to a CEO and frees you for the next thing` : `'start <sector> <background> <solo|cofounder> <Name>' founds a company · 'new' lists the options`}${liveSide(P).length ? ` · 'switch <#>' takes a chair back` : ''}${c.wealth >= 1000 ? ` · 'fund [#] <$>' puts your own money into a company` : ''} · 'ambitions' is what you are playing for`);
+  out.push(`  ${a ? `'handover' gives ${a.co.name} to a CEO and frees you for the next thing` : `'start <sector> <background> <solo|cofounder> <Name>' founds a company · 'new' lists the options`}${liveSide(P).length ? ` · 'switch <#>' takes a chair back` : ''}${c.wealth >= 1000 ? ` · 'fund [#] <$>' puts your own money into a company` : ''}${c.wealth >= ANGEL_MIN ? ` · 'angel' backs other founders with it` : ''} · 'ambitions' is what you are playing for`);
   return out;
 }
 export function fund(P, args) {
@@ -204,6 +215,135 @@ export function findCo(P, arg) {
   return list.find((g) => g.co.name.toLowerCase().startsWith(k)) || null;
 }
 
+// ───────────────────────── backing other founders ─────────────────────────
+// Your own money, other people's companies. Most die, a few return the whole book — and what you
+// learned building your own is the only edge you have in telling them apart.
+export const ANGEL_MIN = 25000;
+const A_STAGE = [
+  { n: 'pre-seed', post: [4, 9], room: [100, 400] },
+  { n: 'seed', post: [10, 26], room: [250, 1000] },
+  { n: 'Series A', post: [40, 95], room: [1000, 4000] },
+];
+const A_WHO = ['two ex-colleagues from a company you have heard of', 'a solo founder on her third try', 'a professor and his best student', 'three friends who have never had another job', 'an operator who ran this exact function for a decade', 'a founder who sold a small company at 24', 'a team that has shipped together for six years'];
+const A_STATE = ['a demo and a waitlist', 'forty paying customers', 'one very large pilot', 'revenue that doubled last quarter', 'a prototype held together with tape', 'a product people complain about when it is down'];
+const readWord = (r) => (r >= 0.66 ? 'you would bet on this team' : r >= 0.42 ? 'could go either way' : 'something feels off');
+function angelRefresh(P, force) {
+  const c = career(P);
+  const A = c.angel;
+  A.deals = A.deals.filter((d) => d.exp > c.week);
+  if (!force && c.week - A.at < 6 && A.deals.length) return;
+  if (!force && c.week - A.at < 3) return;
+  A.at = c.week;
+  // a founder with a name sees more of the market, and reads it better
+  const f = c.f || (active(P) && active(P).f) || { rep: 0, skills: {} };
+  const rep = (active(P) ? active(P).f.rep : f.rep) || 0;
+  const n = 3 + (rep >= 60 ? 1 : 0);
+  const secs = Object.values(SECTORS).map((x) => x.name);
+  const taken = new Set([...A.deals, ...A.port].map((x) => x.name));
+  A.deals = [];
+  for (let i = 0; i < n; i++) {
+    const st = cpick(c, [0, 0, 1, 1, 1, 2]);
+    const S0 = A_STAGE[st];
+    let name = cpick(c, CO_A) + cpick(c, CO_B);
+    for (let k = 0; k < 8 && taken.has(name); k++) name = cpick(c, CO_A) + cpick(c, CO_B);
+    taken.add(name);
+    const q = Math.pow(crand(c), 1.35);
+    const noise = clamp(0.3 - rep / 500 - (c.angel.port.length >= 5 ? 0.05 : 0), 0.12, 0.3);
+    const read = clamp(q + (crand(c) + crand(c) - 1) * noise * 1.6, 0, 1);
+    A.deals.push({ id: A.nid++, name, sector: cpick(c, secs), st, post: cri(c, S0.post[0], S0.post[1]) * 1e6, room: cri(c, S0.room[0] / 50, S0.room[1] / 50) * 50000, q, read, who: cpick(c, A_WHO), state: cpick(c, A_STATE), exp: c.week + cri(c, 5, 8) });
+  }
+}
+export function angelView(P) {
+  const c = career(P);
+  angelRefresh(P);
+  const A = c.angel;
+  const out = [`ANGEL DEALS — your own money into other founders' companies. Most die; one in ten pays for all the rest. You have ${money(c.wealth)} outside your companies.`];
+  if (!A.deals.length) out.push(`  Nobody you know is raising this month. New rounds turn up every few weeks.`);
+  for (const d of A.deals) out.push(`  [${d.id}] ${d.name.padEnd(14)} ${d.sector} · ${A_STAGE[d.st].n} at ${money(d.post)} · room for up to ${money(d.room)} · ${d.who}, with ${d.state} · your read: ${readWord(d.read)} · closes in ${Math.max(1, d.exp - c.week)}w`);
+  if (A.deals.length) out.push(`  'angel <#> <amount>' writes the cheque (from ${money(ANGEL_MIN)}). Your read gets sharper with your reputation, and it is still only a read.`);
+  const live = A.port.filter((h) => h.alive);
+  if (A.port.length) {
+    out.push(`YOUR BOOK — ${money(A.in)} put in · ${money(A.back)} back in cash · ${money(live.reduce((x, h) => x + h.val, 0))} still on paper`);
+    for (const h of A.port.slice(-10)) out.push(`  ${h.alive ? '•' : h.out > 0 ? '✔' : '✗'} ${h.name.padEnd(14)} ${h.sector} · ${money(h.cost)} at ${A_STAGE[h.st0].n}${h.alive ? ` → now ${A_STAGE[Math.min(h.st, 2)].n}${h.st > 2 ? '+' : ''}, your ${h.pct.toFixed(2)}% ≈ ${money(h.val)}` : h.out > 0 ? ` → ${h.how}: ${money(h.out)} back (${(h.out / h.cost).toFixed(1)}×)` : ` → ${h.how}`}`);
+  }
+  return out;
+}
+export function angelCmd(P, args) {
+  const c = career(P);
+  const A = c.angel;
+  angelRefresh(P);
+  if (!args.length) return angelView(P);
+  const d = A.deals.find((x) => x.id === parseInt(args[0], 10)) || A.deals.find((x) => x.name.toLowerCase().startsWith(String(args[0]).toLowerCase()));
+  if (!d) return [`No such round. 'angel' lists who is raising.`];
+  let amt = parseFloat(String(args[1] || '').replace(/[$,]/g, ''));
+  if (/k$/i.test(String(args[1]))) amt *= 1e3;
+  if (/m$/i.test(String(args[1]))) amt *= 1e6;
+  if (!(amt > 0)) return [`angel ${d.id} <amount> — ${d.name} is raising at ${money(d.post)}; there is room for up to ${money(d.room)}, and ${money(100000)} would buy you ${((100000 / d.post) * 100).toFixed(2)}%.`];
+  if (amt < ANGEL_MIN) return [`Nobody opens a round for less than ${money(ANGEL_MIN)}.`];
+  if (amt > c.wealth) return [`You have ${money(c.wealth)} of your own outside your companies.${active(P) ? ` (Your savings and ${active(P).co.name}'s cash are not angel money.)` : ''}`];
+  amt = Math.min(amt, d.room);
+  c.wealth -= amt;
+  A.in += amt;
+  const pct = (amt / d.post) * 100;
+  A.port.push({ id: d.id, name: d.name, sector: d.sector, st0: d.st, st: d.st, pct, cost: amt, val: amt, q: d.q, at: c.week, alive: true, out: 0, how: '' });
+  A.deals = A.deals.filter((x) => x !== d);
+  return [`🪙 You wire ${money(amt)} to ${d.name} for ${pct.toFixed(2)}% (${A_STAGE[d.st].n}, ${money(d.post)} post). The founders send a photo of the team holding the term sheet. Now you wait: years, usually. (${money(c.wealth)} left outside.)`];
+}
+// one week in the life of every company you backed
+export function angelWeekly(P) {
+  const c = career(P);
+  const A = c.angel;
+  const out = [];
+  for (const h of A.port) {
+    if (!h.alive) continue;
+    if (crand(c) > 1 / 12) continue;
+    const r = crand(c);
+    // every round survived makes the next death less likely; nobody stays private for ever
+    const late = Math.max(0, h.st - 1);
+    const die = Math.max(0.04, (0.62 - 0.52 * h.q) * Math.pow(0.65, late));
+    const exit = h.st >= 4 ? 1 : h.st >= 1 ? 0.06 + 0.08 * h.q + 0.1 * late : 0;
+    const up = h.st >= 4 ? 0 : 0.16 + 0.42 * h.q;
+    if (r < die) {
+      h.alive = false;
+      h.val = 0;
+      h.how = cpick(c, ['ran out of money', 'the founders split up', 'shut down quietly', 'sold for parts; investors got nothing']);
+      out.push(`🪦 ${h.name}, which you backed with ${money(h.cost)}: ${h.how}. The founder calls you personally. It is a short call.`);
+    } else if (r < die + exit) {
+      const pay = Math.round(h.val * (0.6 + crand(c) * 1.0));
+      h.alive = false;
+      h.out = pay;
+      h.val = 0;
+      h.how = h.st >= 3 && crand(c) < 0.4 ? 'went public' : 'was acquired';
+      c.wealth += pay;
+      A.back += pay;
+      out.push(`💰 ${h.name} ${h.how}. Your ${money(h.cost)} comes back as ${money(pay)} (${(pay / h.cost).toFixed(1)}×), in cash, in your own account.`);
+    } else if (r < die + exit + up) {
+      h.st++;
+      const step = 1.25 + 1.45 * h.q + crand(c) * 0.7;
+      h.pct *= 0.8;
+      h.val = h.val * step * 0.8;
+      out.push(`🪙 ${h.name} raised its next round${h.st <= 2 ? ` (${A_STAGE[h.st].n})` : ''} at ${step.toFixed(1)}× the last price. Your ${money(h.cost)} is worth about ${money(h.val)} on paper.`);
+    } else if (crand(c) < 0.3) {
+      h.val *= 0.7;
+      out.push(`🪙 ${h.name} took a bridge round on bad terms. Your stake is marked down to ${money(h.val)}.`);
+    }
+  }
+  return out;
+}
+// a company just ended: what a founder with a free calendar can actually do next
+export function whatNow(P, G, pay) {
+  const c = career(P);
+  const out = checkAmbitions(P);
+  const sides = liveSide(P).filter((x) => x !== G);
+  out.push(`━━ WHAT NOW ━━  ${G.co.name} is over. You are not: same world, same you${pay > 0 ? `, and ${money(pay)} just landed in your own account` : ''}.`);
+  out.push(`  • Found again ('new' lists the options): you pick a THESIS that rewrites the rules, the MVP takes 25% less work, and you race ${G.co.name}'s numbers week by week.${c.wealth >= 1e6 ? ` This time you can pay for it yourself — 'fund <$>' once it exists: no investors, no board, a team from week one.` : ''}`);
+  if (c.wealth >= ANGEL_MIN) out.push(`  • Back other founders: 'angel' shows who is raising this month. Most die; the one that does not pays for the rest.`);
+  if (sides.length) out.push(`  • ${sides.map((x) => x.co.name).join(' and ')} still run${sides.length === 1 ? 's' : ''} under ${sides.length === 1 ? 'its CEO' : 'their CEOs'}: 'end' lives a week as chairman, 'switch <name>' takes a chair back.`);
+  const near = AMB.map((a) => ({ a, v: a.v(P), t: c.amb[a.k] || 0 })).filter((x) => x.t < x.a.tiers.length).map((x) => ({ ...x, r: x.v / x.a.tiers[x.t] })).sort((x, y) => y.r - x.r).slice(0, 3);
+  if (near.length) out.push(`  • What a career can be about ('ambitions'): ${near.map((x) => `${x.a.n.toLowerCase()} ${fmt(x.a, x.v)} of ${fmt(x.a, x.a.tiers[x.t])}`).join(' · ')}.`);
+  return out;
+}
+
 // ───────────────────────── ambitions: nothing ends, so you choose what you are playing for ─────────────────────────
 const AMB = [
   { k: 'worth', n: 'Net worth', $: 1, tiers: [1e6, 1e7, 1e8, 1e9], lp: [3, 6, 12, 25], v: (P) => netWorth(P).total },
@@ -213,6 +353,7 @@ const AMB = [
   { k: 'jobs', n: 'People you employ', tiers: [25, 100, 500], lp: [2, 5, 10], v: (P) => allLive(P).reduce((a, g) => a + g.team.length, 0) },
   { k: 'handsoff', n: 'Monthly revenue of companies someone else runs for you', $: 1, tiers: [5e4, 5e5, 5e6], lp: [4, 8, 15], v: (P) => liveSide(P).reduce((a, g) => a + g.b.mrr, 0) },
   { k: 'exits', n: 'Companies sold or taken public', tiers: [1, 2, 4], lp: [2, 4, 8], v: (P) => (P.profile.runs || []).filter((r) => ['acquired', 'ipo'].includes(r.outcome)).length },
+  { k: 'angel', n: 'Cash returned by startups you backed', $: 1, tiers: [1e6, 1e7, 1e8], lp: [4, 8, 15], v: (P) => career(P).angel.back },
   { k: 'own', n: 'Revenue built with no outside money', $: 1, tiers: [2e4, 1e5, 5e5], lp: [4, 8, 15], v: (P) => Math.max(0, ...allLive(P).filter((g) => !g.st.raised).map((g) => g.b.mrr)) },
 ];
 const fmt = (a, x) => (a.$ ? money(x) : String(Math.round(x)));

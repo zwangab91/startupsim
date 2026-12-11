@@ -261,7 +261,8 @@ export function acqPrice(G, k = 1) {
   const v = valuation(G) * k;
   if (arr < 250e3) return v;
   const g = growthQ(G) * 0.6 + growthMo(G) * 0.4;
-  const cap = arr * clamp(9 + g * 0.9, 7, 24) * climF(G) + 2e6;
+  // strategic buyers pay for growth, but not forty times revenue for a company two years old
+  const cap = arr * clamp(6 + g * 0.55, 5, 17) * climF(G) + 2e6;
   return Math.min(v, Math.max(cap, (G.co.lastPost || 0) * 0.8));
 }
 export function ownership(G) {
@@ -314,6 +315,8 @@ export function addCust(G, n) {
   const room = Math.max(0, tam(G) * 0.6 - G.b.cust);
   n = Math.min(n, Math.round(room));
   if (G.mx && G.mx.cap != null) ((G.mx.miss = (G.mx.miss || 0) + n - Math.min(n, Math.max(0, Math.floor(G.mx.cap)))), (n = Math.min(n, Math.max(0, Math.floor(G.mx.cap)))), (G.mx.cap -= n));
+  // customers still on an old price are a shrinking share of a growing base
+  if (G.b.gf) G.b.gf.f *= G.b.cust / (G.b.cust + n);
   G.b.cust += n;
   G.wk.newC += n;
   return n;
@@ -331,7 +334,13 @@ export function losePct(G, pct) {
 export function addLeads(G, n) {
   G.b.leads += Math.max(0, n) * G.m.leads * (G.mk && G.mk.vol ? G.mk.vol : 1);
 }
-export const recalcMrr = (G) => (G.b.mrr = G.b.cust * G.b.price);
+// what a customer pays on average: the list price, except for those still grandfathered on an older, lower one
+export function avgPrice(G) {
+  const gf = G.b.gf;
+  if (gf && (gf.f <= 0.02 || gf.price >= G.b.price)) delete G.b.gf;
+  return G.b.gf ? G.b.price * (1 - G.b.gf.f) + G.b.gf.price * G.b.gf.f : G.b.price;
+}
+export const recalcMrr = (G) => (G.b.mrr = G.b.cust * avgPrice(G));
 
 export function fitChange(G, d) {
   G.p.fit = clamp(G.p.fit + d, 0, G.p.fitCap);

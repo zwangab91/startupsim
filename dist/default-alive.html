@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Default Alive: one self-contained file (build b4c1a5d950). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build c9e6d121a3). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -519,7 +519,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build b4c1a5d950: 19 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build c9e6d121a3: 19 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -963,7 +963,7 @@ const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 });
 
 // ── src/core.js ──
-__def("src/core.js", function (__m) { __exports(__m, {"S": () => S, "say": () => say, "story": () => story, "news": () => news, "stageName": () => stageName, "later": () => later, "queueEvent": () => queueEvent, "agendaAdd": () => agendaAdd, "agendaDrop": () => agendaDrop, "energy": () => energy, "eff": () => eff, "xp": () => xp, "rep": () => rep, "dept": () => dept, "byRole": () => byRole, "headcount": () => headcount, "morale": () => morale, "avgMorale": () => avgMorale, "hasExec": () => hasExec, "empOutput": () => empOutput, "MOTION": () => MOTION, "CULTURE": () => CULTURE, "STRAT": () => STRAT, "stratNow": () => stratNow, "mod": () => mod, "gtm": () => gtm, "deptOutput": () => deptOutput, "spanIssue": () => spanIssue, "rivalPressure": () => rivalPressure, "effFit": () => effFit, "fitF": () => fitF, "qualF": () => qualF, "refPrice": () => refPrice, "priceF": () => priceF, "margin": () => margin, "mxk": () => mxk, "tam": () => tam, "earlyPool": () => earlyPool, "adoptX": () => adoptX, "adoptF": () => adoptF, "climF": () => climF, "climLabel": () => climLabel, "costs": () => costs, "revenueW": () => revenueW, "netBurnW": () => netBurnW, "selfFunded": () => selfFunded, "personalBurnW": () => personalBurnW, "runwayWeeks": () => runwayWeeks, "growthMo": () => growthMo, "growthQ": () => growthQ, "defaultAlive": () => defaultAlive, "valuation": () => valuation, "acqPrice": () => acqPrice, "ownership": () => ownership, "dilute": () => dilute, "waterfall": () => waterfall, "addCash": () => addCash, "addCust": () => addCust, "loseCust": () => loseCust, "losePct": () => losePct, "addLeads": () => addLeads, "recalcMrr": () => recalcMrr, "fitChange": () => fitChange, "qual": () => qual, "debt": () => debt, "brand": () => brand, "personName": () => personName, "custWord": () => custWord, "unitN": () => unitN, "fmtCust": () => fmtCust, "money": () => money, "clamp": () => clamp, "rnd": () => rnd, "ri": () => ri, "pick": () => pick, "chance": () => chance}); let SECTORS, STAGES, ROLES, clamp, money, rnd, ri, pick, chance; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (STAGES = n.STAGES), (n) => (ROLES = n.ROLES)]); __link("src/util.js", __m, [(n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (pick = n.pick), (n) => (chance = n.chance)]); // Shared state helpers and the economic model. No I/O.
+__def("src/core.js", function (__m) { __exports(__m, {"S": () => S, "say": () => say, "story": () => story, "news": () => news, "stageName": () => stageName, "later": () => later, "queueEvent": () => queueEvent, "agendaAdd": () => agendaAdd, "agendaDrop": () => agendaDrop, "energy": () => energy, "eff": () => eff, "xp": () => xp, "rep": () => rep, "dept": () => dept, "byRole": () => byRole, "headcount": () => headcount, "morale": () => morale, "avgMorale": () => avgMorale, "hasExec": () => hasExec, "empOutput": () => empOutput, "MOTION": () => MOTION, "CULTURE": () => CULTURE, "STRAT": () => STRAT, "stratNow": () => stratNow, "mod": () => mod, "gtm": () => gtm, "deptOutput": () => deptOutput, "spanIssue": () => spanIssue, "rivalPressure": () => rivalPressure, "effFit": () => effFit, "fitF": () => fitF, "qualF": () => qualF, "refPrice": () => refPrice, "priceF": () => priceF, "margin": () => margin, "mxk": () => mxk, "tam": () => tam, "earlyPool": () => earlyPool, "adoptX": () => adoptX, "adoptF": () => adoptF, "climF": () => climF, "climLabel": () => climLabel, "costs": () => costs, "revenueW": () => revenueW, "netBurnW": () => netBurnW, "selfFunded": () => selfFunded, "personalBurnW": () => personalBurnW, "runwayWeeks": () => runwayWeeks, "growthMo": () => growthMo, "growthQ": () => growthQ, "defaultAlive": () => defaultAlive, "valuation": () => valuation, "acqPrice": () => acqPrice, "ownership": () => ownership, "dilute": () => dilute, "waterfall": () => waterfall, "addCash": () => addCash, "addCust": () => addCust, "loseCust": () => loseCust, "losePct": () => losePct, "addLeads": () => addLeads, "avgPrice": () => avgPrice, "recalcMrr": () => recalcMrr, "fitChange": () => fitChange, "qual": () => qual, "debt": () => debt, "brand": () => brand, "personName": () => personName, "custWord": () => custWord, "unitN": () => unitN, "fmtCust": () => fmtCust, "money": () => money, "clamp": () => clamp, "rnd": () => rnd, "ri": () => ri, "pick": () => pick, "chance": () => chance}); let SECTORS, STAGES, ROLES, clamp, money, rnd, ri, pick, chance; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (STAGES = n.STAGES), (n) => (ROLES = n.ROLES)]); __link("src/util.js", __m, [(n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (pick = n.pick), (n) => (chance = n.chance)]); // Shared state helpers and the economic model. No I/O.
 
 
 
@@ -1226,7 +1226,8 @@ function acqPrice(G, k = 1) {
   const v = valuation(G) * k;
   if (arr < 250e3) return v;
   const g = growthQ(G) * 0.6 + growthMo(G) * 0.4;
-  const cap = arr * clamp(9 + g * 0.9, 7, 24) * climF(G) + 2e6;
+  // strategic buyers pay for growth, but not forty times revenue for a company two years old
+  const cap = arr * clamp(6 + g * 0.55, 5, 17) * climF(G) + 2e6;
   return Math.min(v, Math.max(cap, (G.co.lastPost || 0) * 0.8));
 }
 function ownership(G) {
@@ -1279,6 +1280,8 @@ function addCust(G, n) {
   const room = Math.max(0, tam(G) * 0.6 - G.b.cust);
   n = Math.min(n, Math.round(room));
   if (G.mx && G.mx.cap != null) ((G.mx.miss = (G.mx.miss || 0) + n - Math.min(n, Math.max(0, Math.floor(G.mx.cap)))), (n = Math.min(n, Math.max(0, Math.floor(G.mx.cap)))), (G.mx.cap -= n));
+  // customers still on an old price are a shrinking share of a growing base
+  if (G.b.gf) G.b.gf.f *= G.b.cust / (G.b.cust + n);
   G.b.cust += n;
   G.wk.newC += n;
   return n;
@@ -1296,7 +1299,13 @@ function losePct(G, pct) {
 function addLeads(G, n) {
   G.b.leads += Math.max(0, n) * G.m.leads * (G.mk && G.mk.vol ? G.mk.vol : 1);
 }
-const recalcMrr = (G) => (G.b.mrr = G.b.cust * G.b.price);
+// what a customer pays on average: the list price, except for those still grandfathered on an older, lower one
+function avgPrice(G) {
+  const gf = G.b.gf;
+  if (gf && (gf.f <= 0.02 || gf.price >= G.b.price)) delete G.b.gf;
+  return G.b.gf ? G.b.price * (1 - G.b.gf.f) + G.b.gf.price * G.b.gf.f : G.b.price;
+}
+const recalcMrr = (G) => (G.b.mrr = G.b.cust * avgPrice(G));
 
 function fitChange(G, d) {
   G.p.fit = clamp(G.p.fit + d, 0, G.p.fitCap);
@@ -1340,8 +1349,12 @@ __def("src/team.js", function (__m) { __exports(__m, {"personName": () => person
 
 
 function personName(G) {
-  for (let i = 0; i < 20; i++) {
-    const n = pick(G, FIRST) + ' ' + pick(G, LAST);
+  // two Gretas in a company of twelve is one too many: first names stay unique for as long as the list allows
+  const firsts = new Set([...G.team, ...G.cands, ...(G.cof ? [G.cof] : [])].map((e) => e.name.split(' ')[0]));
+  for (let i = 0; i < 30; i++) {
+    const f = pick(G, FIRST);
+    if (i < 22 && firsts.has(f)) continue;
+    const n = f + ' ' + pick(G, LAST);
     if (!G.team.some((e) => e.name === n) && !G.cands.some((c) => c.name === n) && (!G.cof || G.cof.name !== n)) return n;
   }
   return pick(G, FIRST) + ' ' + pick(G, LAST);
@@ -1915,7 +1928,9 @@ function openRound(G, type, amount, post) {
     const inv = G.inv.find((x) => x.id === ci.id);
     if (inv && !list.some((e) => e.id === inv.id) && R.types.includes(inv.type)) list.push({ id: inv.id, st: 1, status: 'open', stalls: 0, note: 'existing investor' });
   }
-  G.raise = { type, target: amount, post, list, deck: 0, started: G.week, got: 0 };
+  // the deck you prepared before opening the round is the deck you walk in with
+  G.raise = { type, target: amount, post, list, deck: Math.min(9, G.flags.deckPrep || 0), started: G.week, got: 0 };
+  G.flags.deckPrep = 0;
   if (R.safe) G.flags['did_' + type] = true;
   G.st.rounds = (G.st.rounds || 0) + 1;
   say(G, `📣 You're officially raising: ${R.name} — ${money(amount)} at ${money(post)} post-money${R.safe ? ' cap (SAFE, rolling close)' : ' (priced round, needs a lead)'}.`);
@@ -1958,7 +1973,7 @@ function showRaise(G) {
     return;
   }
   const R = ROUNDS[r.type];
-  say(G, `── ${R.name}: raising ${money(r.target)} at ${money(r.post)} post${R.safe ? ' cap' : ''} · week ${G.week - r.started + 1} of process · deck ${'★'.repeat(Math.round(r.deck / 3))}${'☆'.repeat(3 - Math.round(r.deck / 3))} · wired so far ${money(r.got)}`);
+  say(G, `── ${R.name}: raising ${money(r.target)} at ${money(r.post)} post${R.safe ? ' cap' : ''} · week ${G.week - r.started + 1} of process · pitch ${'★'.repeat(Math.round(r.deck / 3))}${'☆'.repeat(3 - Math.round(r.deck / 3))} ${r.deck.toFixed(1)}/9 · wired so far ${money(r.got)}`);
   if (r.closing) say(G, `  ⏳ CLOSING with lead in ${r.closing.at - G.week}w — lawyers are papering it.`);
   for (const e of r.list) say(G, invLine(G, e));
 }
@@ -1989,7 +2004,7 @@ function pitch(G, key) {
     if (inv.quirk === 'shark') d = 1;
     e.status = 'waiting';
     e.next = G.week + d;
-    say(G, `You ${e.st === 1 ? 'present to the partnership at' : e.st === 2 ? 'open the data room for' : 'push for a decision from'} ${inv.name}. They'll get back to you in ~${d}w.`);
+    say(G, `You ${e.st === 1 ? (inv.type === 'angel' ? 'walk through the whole story over a long coffee with' : 'present to the partnership at') : e.st === 2 ? (inv.type === 'angel' ? 'send your numbers and three customer references to' : 'open the data room for') : 'push for a decision from'} ${inv.name}. They'll get back to you in ~${d}w.`);
   }
   return true;
 }
@@ -2049,7 +2064,7 @@ function resolvePitch(G, e, inv, live) {
         inv.warm = true;
         rep(G, 1);
         energy(G, 4);
-        say(G, prefix + `“We're in.” 💸 ${money(amt)} SAFE at ${money(r.post)} cap wired. (${pctSold.toFixed(2)}% of the company)`);
+        say(G, prefix + `“We're in.” 💸 ${money(amt)} SAFE at ${money(r.post)} cap wired. (${pctSold.toFixed(2)}% of the company)${r.got > r.target * 1.001 ? ` The round is now oversubscribed: ${money(r.got)} in against the ${money(r.target)} you set out to raise — you chose to take it.` : ''}`);
         story(G, `${inv.name} invested ${money(amt)}.`);
         if (G.st.raised === amt) news(G, `${G.co.name} lands its first outside check: ${money(amt)} from ${inv.name}`);
         return;
@@ -2112,7 +2127,7 @@ function deck(G) {
   const r = G.raise;
   if (!r) {
     G.flags.deckPrep = Math.min(6, (G.flags.deckPrep || 0) + 2 + G.f.skills.raise * 0.2);
-    say(G, `You polish your pitch deck and practice the story. It'll help when you raise. (prep ${G.flags.deckPrep.toFixed(0)}/6)`);
+    say(G, `You polish your pitch deck and practice the story. You will open your next round with it (pitch quality ${G.flags.deckPrep.toFixed(1)}/9; before a round you can get it to 6, the rest comes from reworking it against real objections).`);
   } else {
     const gain = Math.max(0.5, (3 + G.f.skills.raise * 0.3) * (1 - r.deck / 9));
     r.deck = Math.min(9, r.deck + gain);
@@ -2338,7 +2353,20 @@ function endRun(G, outcome, info = {}) {
   if (G.over) return;
   let payout = 0;
   let text = info.text || '';
-  const price = info.price || 0;
+  let price = info.price || 0;
+  // a buyer reads everything before the wire goes out: whatever you left open is priced in
+  if (outcome === 'acquired' && price > 0) {
+    const cuts = [];
+    if (G.arc && G.arc.id === 'numbers') cuts.push([clamp((((G.arc.data && G.arc.data.gap) || 10) + 3) * 0.012, 0.08, 0.22), `their accountants found the revenue question you had not finished answering`]);
+    if (G.p.debt >= 70) cuts.push([0.05, `their engineers read the code and priced in a rewrite`]);
+    if (G.flags.priceShock) cuts.push([0.04, `a quarter of renewals is still digesting your price increase`]);
+    if (cuts.length) {
+      const cut = Math.min(0.3, cuts.reduce((a, c) => a + c[0], 0));
+      const was = price;
+      price = Math.round(price * (1 - cut));
+      text = `${text ? text + ' ' : ''}Diligence took ${Math.round(cut * 100)}% off the headline: ${cuts.map((c) => c[1]).join(', and ')}. ${money(was)} became ${money(price)}.`;
+    }
+  }
   if (outcome === 'acquired' || outcome === 'acquihire' || outcome === 'ipo') {
     const w = waterfall(G, price);
     payout = outcome === 'ipo' ? ((price * G.cap.founder) / 100) * 0.8 : w.founder;
@@ -2768,7 +2796,7 @@ ev('cofight', {
   w: 3, cd: 25,
   when: (G) => G.cof && G.week > 10,
   title: 'The Disagreement',
-  text: (G) => `It starts as a product discussion and ends with ${first(G.cof.name)} saying “you never listen to me.” The real issue: ${first(G.cof.name)} wants to ${pick(G, ['go after enterprise customers', 'rebuild the core from scratch', 'raise money now, at any valuation', 'slow down and fix quality', 'double down on one niche'])}. You think that's wrong.${G.flags.split5050 ? ' And at 50/50, nobody has the final word.' : ''}`,
+  text: (G) => `It starts as a product discussion and ends with ${first(G.cof.name)} saying “you never listen to me.” The real issue: ${first(G.cof.name)} wants to ${pick(G, ['go after enterprise customers', 'rebuild the core from scratch', G.raise ? 'take the first term sheet and close the round this week' : (G.co.lastRoundWeek || -99) > G.week - 20 ? 'spend the new money twice as fast' : 'raise money now, at any valuation', 'slow down and fix quality', 'double down on one niche'].filter((x) => !(G.co.sector === 'enterprise' && x === 'go after enterprise customers')))}. You think that's wrong.${G.flags.split5050 ? ' And at 50/50, nobody has the final word.' : ''}`,
   choices: [
     { l: 'Hear them out properly. Find the real concern.', r: (G) => { energy(G, -5); xp(G, 'lead', 2); G.cof.conviction = clamp(G.cof.conviction + 10, 0, 100); G.p.insight += 1; return `Two hours of actually listening. The plan you land on is better than either of yours. (cofounder conviction +10)`; } },
     { l: 'Defer to them this time.', r: (G) => { G.cof.conviction = clamp(G.cof.conviction + 14, 0, 100); if (chance(G, 0.5)) { fitChange(G, 2); return `They were right, annoyingly.`; } fitChange(G, -1.5); debt(G, 3); return `It costs you a few weeks. But they needed the win.`; } },
@@ -4177,6 +4205,7 @@ function segmentsView(G) {
     out.push(` ${mark}${s.i}  ${s.n.padEnd(32)} ${String(s.talks).padStart(4)}   ${segRead(s).padEnd(19)}  ${wants.padEnd(40)} ${(s.kp ? '~' + s.wtp + '× list' : '?').padEnd(9)} ${(s.kc ? CHAN[s.chan] : '?').padEnd(15)} ${s.ks ? (s.size >= 0.24 ? 'large' : s.size >= 0.17 ? 'medium' : 'niche') + ' ' + Math.round(s.size * 100) + '%' : '?'}`);
   }
   out.push(`  40%+ “very disappointed” = product-market fit. Each segment loves (or shrugs at) your product differently, and has 2 must-have features.`);
+  if (G.p.launched && mk.served.length) out.push(`  The reads of segments you serve (▶ +) follow your customers week by week; the others are as old as your last interviews with them. The headline PMF is your whole customer base: it sits above a segment's read when the features you shipped matter to several segments at once.`);
   out.push(`  'talk <#>' interviews a segment · 'target <#>' focuses the company on it · 'target add <#>' expands into another · 'target all' = everyone`);
   if (!p && G.p.interviews >= 6) out.push(`  → You have enough interviews to pick a target. Focus beats breadth.`);
   return out;
@@ -4236,7 +4265,8 @@ const expCost = (G, e) => Math.round((e.cost * [1, 1, 2, 4, 8, 15, 25, 25][G.co.
 const expSlots = (G) => 1 + (dept(G, 'marketing').length >= 2 || hasExec(G, 'cmo') ? 1 : 0) + (G.co.stage >= 4 ? 1 : 0);
 function expRefresh(G, force) {
   const x = G.mk.exp;
-  if (!force && G.week - x.menuAt < 8) return;
+  // a fresh batch every 8 weeks — or as soon as every idea on this one has been run to its end
+  if (!force && G.week - x.menuAt < 8 && !(x.menu && x.menu.length && x.menu.every((m) => m.done))) return;
   const pool = Object.keys(EXPERIMENTS).filter((k) => !x.won.includes(k) && !x.run.some((r) => r.k === k) && (x.cool[k] || 0) <= G.week && (!EXPERIMENTS[k].when || EXPERIMENTS[k].when(G)));
   x.menu = shuffle(G, pool).slice(0, 3).map((k) => ({ k, gut: clamp(EXPERIMENTS[k].p(G) + gauss(G, 0, 0.12), 0, 1) }));
   x.menuAt = G.week;
@@ -4250,7 +4280,10 @@ function expView(G) {
   for (const r of x.run) out.push(`  ⏳ ${EXPERIMENTS[r.k].n} — results in ${r.at - G.week}w`);
   x.menu.forEach((m, i) => {
     const e = EXPERIMENTS[m.k];
-    if (m.used) return void out.push(`  ${i + 1}) ${e.n.padEnd(30)} (started)`);
+    if (m.used) {
+      const r = x.run.find((q) => q.k === m.k);
+      return void out.push(`  ${i + 1}) ${e.n.padEnd(30)} ${r ? `(running — results in ${Math.max(1, r.at - G.week)}w)` : m.done === 'won' ? '(won ✓ — in your playbook for good)' : `(failed ✗ — it can be tried again${x.cool[m.k] > G.week ? ` from week ${x.cool[m.k]}` : ''})`}`);
+    }
     out.push(`  ${i + 1}) ${e.n.padEnd(30)} ${e.d} · ${money(expCost(G, e))} + 1 focus · ${e.wks}w · your gut: ${gutWord(m.gut)}`);
   });
   if (!x.menu.some((m) => !m.used)) out.push(`  (no untried ideas right now — the next batch arrives in ~${Math.max(1, 8 - (G.week - x.menuAt))}w)`);
@@ -4262,7 +4295,7 @@ function expStart(G, arg) {
   const x = G.mk.exp;
   const m = x.menu[parseInt(arg, 10) - 1] || x.menu.find((q) => q.k === String(arg).toLowerCase());
   if (!m) return say(G, `Which experiment? 'exp' lists this quarter's ideas.`), false;
-  if (m.used) return say(G, `${EXPERIMENTS[m.k].n} is already under way. ('exp' lists the others.)`), false;
+  if (m.used) return say(G, x.run.some((q) => q.k === m.k) ? `${EXPERIMENTS[m.k].n} is already under way. ('exp' lists the others.)` : m.done === 'won' ? `${EXPERIMENTS[m.k].n} already worked: it is in your playbook for good. ('exp' lists the others.)` : `${EXPERIMENTS[m.k].n} failed last time; the team needs a new angle before trying it again${x.cool[m.k] > G.week ? ` (week ${x.cool[m.k]})` : ''}. ('exp' lists the others.)`), false;
   if (x.run.length >= expSlots(G)) return say(G, `You're already running ${x.run.length} experiment${x.run.length > 1 ? 's' : ''} (max ${expSlots(G)}; a 2-person marketing team or a CMO adds a slot).`), false;
   const e = EXPERIMENTS[m.k];
   const c = expCost(G, e);
@@ -4279,7 +4312,10 @@ function expWeekly(G) {
   for (const r of x.run.filter((q) => q.at <= G.week)) {
     const e = EXPERIMENTS[r.k];
     const p = clamp((r.p + e.p(G)) / 2, 0.05, 0.93);
-    if (chance(G, p)) {
+    const won = chance(G, p);
+    const mi = (x.menu || []).find((m) => m.k === r.k);
+    if (mi) mi.done = won ? 'won' : 'lost';
+    if (won) {
       x.won.push(r.k);
       story(G, `🧪 EXPERIMENT WON — ${e.n}: ${e.win(G)}`);
       G.st.expWins = (G.st.expWins || 0) + 1;
@@ -4427,7 +4463,8 @@ function okrOptions(G) {
     const sn = G.flags.okrSnap;
     const pace = (k, now) => (sn && G.week > sn.w ? ((now - (sn[k] || 0)) / (G.week - sn.w)) * 13 : 0);
     const dealsT = Math.max(2 + (dept(G, 'sales').length >= 2 ? 1 : 0), Math.ceil(pace('deals', G.st.deals || 0) * 1.25));
-    const shipT = Math.max(2 + (dept(G, 'eng').length >= 3 ? 1 : 0), Math.ceil(pace('ship', G.p.shipped.length) * 1.2));
+    // never more than is on the roadmap, and never a number nobody would put on a wall
+    const shipT = clamp(Math.ceil(pace('ship', G.p.shipped.length) * 1.2), 2 + (dept(G, 'eng').length >= 3 ? 1 : 0), Math.max(3, Math.min(8, G.p.backlog.length)));
     G.flags.okrSnap = { w: G.week, deals: G.st.deals || 0, ship: G.p.shipped.length };
     add('mrr', round(Math.max(m * [1.6, 1.6, 1.6, 1.45, 1.32, 1.25, 1.2, 1.2][G.co.stage], m + 800 * Math.max(1, S(G).arpa / 150))), 3, m);
     if (!primary(G) || primary(G).talks < 8) add('target', 1, 2);
@@ -5143,7 +5180,7 @@ EVENTS.yearend = {
   setup: (G) => {
     const h = G.h.mrr;
     const then = h.length > 52 ? h[h.length - 53] : 0;
-    return { yr: Math.max(1, Math.round(G.week / 52)), then, now: G.b.mrr, cust: G.b.cust, team: G.team.length };
+    return { yr: Math.max(1, Math.round(G.week / 52)), then, now: G.b.mrr, cust: G.b.cust, team: G.team.length, gx: planMult(Math.round(growthMo(G)), 3) };
   },
   title: (G, d) => `Year ${d.yr} in Review`,
   text: (G, d) => {
@@ -5152,7 +5189,7 @@ EVENTS.yearend = {
     return `Fifty-two weeks. You close the laptop and do the maths nobody else will: MRR ${money(d.then)} → ${money(d.now)}${x ? ` (×${x.toFixed(1)})` : ''}, ${fmtCust(G, d.cust)} ${S(G).unit}, ${d.team ? 'a team of ' + d.team : 'still no team'}, and you own ${G.cap.founder.toFixed(0)}% of it. ${verdict}\nWhat is next year about? Pick one thing; you will be held to it at the next review.`;
   },
   choices: [
-    { l: (G, d) => `Growth: triple it — ${money(Math.max(d.now, 1000) * 3)} MRR by week ${G.week + 52}. (+8 LP)`, r: (G, d) => { G.res = { k: 'grow', t: Math.max(d.now, 1000) * 3, by: G.week + 52 }; G.m.leads = Math.min(1.8, G.m.leads * 1.05); return `It goes on the wall, in numbers too big to ignore. The team takes the hint (leads +5%).`; } },
+    { l: (G, d) => `Growth: ${TIMES[d.gx || 3] || (d.gx || 3) + ' times'} it — ${money(Math.max(d.now, 1000) * (d.gx || 3))} MRR by week ${G.week + 52}${(d.gx || 3) > 3 ? ` (at your current pace, “triple” would be coasting)` : ''}. (+8 LP)`, r: (G, d) => { G.res = { k: 'grow', t: Math.max(d.now, 1000) * (d.gx || 3), by: G.week + 52 }; G.m.leads = Math.min(1.8, G.m.leads * 1.05); return `It goes on the wall, in numbers too big to ignore. The team takes the hint (leads +5%).`; } },
     { l: () => `Discipline: be profitable at the next review. (+6 LP)`, r: (G) => { G.res = { k: 'profit', by: G.week + 52 }; morale(G, 2); return `Default alive, on purpose. You cancel three subscriptions before lunch.`; } },
     { l: () => `Craft: quality 80+ and a 50%+ PMF read by the next review. (+6 LP)`, r: (G) => { G.res = { k: 'product', by: G.week + 52 }; qual(G, 3); return `You open the product as a stranger would and write down everything that makes you wince. It is a long list (quality +3).`; } },
     { l: () => `You: never let your energy fall under 25, all year. (+5 LP)`, r: (G) => { G.res = { k: 'life', by: G.week + 52 }; G.f.energy = Math.min(100, G.f.energy + 20); return `You book a holiday and put it in the shared calendar where everyone can see it (energy +20).`; } },
@@ -5245,17 +5282,25 @@ EVENTS.update1 = {
   ],
 };
 const PLAN = { 3: { lp: 4, conf: 10, x: 1.06, miss: 8, lo: 0.92 }, 5: { lp: 8, conf: 15, x: 1.14, miss: 14, lo: 0.86 }, 10: { lp: 15, conf: 25, x: 1.28, miss: 22, lo: 0.78 } };
+// the number an investor will believe starts from the pace you are already on: nobody accepts a plan that assumes you slow to a crawl
+const PLAN_PACE = { 3: [0.5, 3, 8], 5: [0.72, 5, 16], 10: [0.95, 10, 40] };
+function planMult(g, k) {
+  const [share, lo, hi] = PLAN_PACE[k];
+  return clamp(Math.round(Math.pow(1 + (clamp(g, 0, 45) / 100) * share, 12)), lo, hi);
+}
+const TIMES = { 2: 'double', 3: 'triple', 4: 'quadruple' };
 EVENTS.act3 = {
   id: 'act3', w: 0, cd: 40,
-  setup: (G) => { const lead = (G.cap.inv || []).slice().sort((a, b) => b.amount - a.amount)[0]; return { who: lead ? lead.name : 'your lead investor', m: Math.max(G.b.mrr, 3000), again: !!G.flags.plans12, hot: !!G.flags.planHot }; },
+  setup: (G) => { const lead = (G.cap.inv || []).slice().sort((a, b) => b.amount - a.amount)[0]; const g = Math.round(growthMo(G)); return { who: lead ? lead.name : 'your lead investor', m: Math.max(G.b.mrr, 3000), again: !!G.flags.plans12, hot: !!G.flags.planHot, g, x: { 3: planMult(g, 3), 5: planMult(g, 5), 10: planMult(g, 10) } }; },
   title: (G, d) => (d.again ? 'The Next Twelve Months' : G.co.stage >= 2 ? `ACT III — Other People's Money` : 'ACT III — The Climb'),
-  text: (G, d) => `${d.again ? `${G.cap.inv.length ? 'The board wants' : 'The team wants'} next year's number.` : G.co.stage >= 2 ? `The wire from ${d.who} clears on a Tuesday. On Wednesday their partner calls: “Congratulations. Now — what do I tell my partnership the next twelve months look like?”` : `${money(G.b.mrr)} a month, and you got here mostly on customers' money. The all-hands goes quiet when someone asks the obvious question: “So what does next year look like?”`}\nYou are at ${money(G.b.mrr)} MRR. ${d.hot ? 'You beat the last plan with quarters to spare, so nobody in the room will accept “triple” again. ' : ''}Whatever you say goes onto a slide you will see again in exactly one year. ${G.cap.inv.length ? 'Investors price the next round off the plan you sell — and they remember the one you miss.' : 'The people who work here will plan their lives around it — and the next investor you meet will ask whether you hit it.'}`,
+  text: (G, d) => `${d.again ? `${G.cap.inv.length ? 'The board wants' : 'The team wants'} next year's number.` : G.co.stage >= 2 ? `The wire from ${d.who} clears on a Tuesday. On Wednesday their partner calls: “Congratulations. Now — what do I tell my partnership the next twelve months look like?”` : `${money(G.b.mrr)} a month, and you got here mostly on customers' money. The all-hands goes quiet when someone asks the obvious question: “So what does next year look like?”`}\nYou are at ${money(G.b.mrr)} MRR${d.g > 0 ? `, growing about ${d.g}% a month` : ''}. ${d.hot ? 'You beat the last plan with quarters to spare, so nobody in the room will accept the careful number again. ' : d.g >= 20 ? 'At that pace nobody in the room will believe a number that assumes you slow to a crawl: the lowest plan they will hear is half your current pace, held for a year. ' : ''}Whatever you say goes onto a slide you will see again in exactly one year. ${G.cap.inv.length ? 'Investors price the next round off the plan you sell — and they remember the one you miss.' : 'The people who work here will plan their lives around it — and the next investor you meet will ask whether you hit it.'}`,
   choices: [3, 5, 10].map((k) => ({
-    l: (G, d) => `${k === 3 ? '“We triple it.”' : k === 5 ? '“Five times.”' : '“Ten times. Go big.”'} ${money(d.m * k)} MRR by week ${G.week + 52}.`,
-    if: (G, d) => k !== 3 || !d.hot,
+    l: (G, d) => { const x = (d.x && d.x[k]) || k; return `${k === 3 ? `“We ${TIMES[x] || `grow ${x} times`}.”` : k === 5 ? `“${x} times.”` : `“${x} times. Go big.”`} ${money(d.m * x)} MRR by week ${G.week + 52} (${Math.round((Math.pow(x, 1 / 12) - 1) * 100)}% a month).`; },
+    if: (G, d) => (k !== 3 || !d.hot) && (k === 3 || !d.x || d.x[k] > d.x[k === 5 ? 3 : 5]),
     r: (G, d) => {
+      const x = (d.x && d.x[k]) || k;
       G.flags.planHot = 0;
-      G.plan = { k, t: d.m * k, base: G.b.mrr, at: G.week, by: G.week + 52 };
+      G.plan = { k, x, t: d.m * x, base: G.b.mrr, at: G.week, by: G.week + 52 };
       G.flags.plans12 = (G.flags.plans12 || 0) + 1;
       agendaAdd(G, G.plan.by, 'the plan you sold comes due', 'plan');
       agendaAdd(G, G.week + 13, 'plan check-in, quarter 1 of 4', 'plancheck');
@@ -5267,7 +5312,7 @@ EVENTS.act3 = {
       if (!G.arc && G.arcNext != null) G.arcNext = Math.min(G.arcNext, G.week + 2);
       if (k === 5) rep(G, 2);
       if (k === 10) (rep(G, 4), brand(G, 15));
-      const need = (Math.pow(k, 1 / 12) - 1) * 100;
+      const need = (Math.pow(x, 1 / 12) - 1) * 100;
       return `“${k === 3 ? 'Sensible' : k === 5 ? 'Ambitious. Good' : 'That is a fund-returning number'}.” It's on the slide: ${money(G.plan.t)} MRR by week ${G.plan.by} — about ${Math.round(need)}% a month, every month. Hit it and the next round prices ${Math.round((PLAN[k].x - 1) * 100)}% higher; miss it badly and it prices ${Math.round((1 - PLAN[k].lo) * 100)}% lower. ('status' tracks it.)`;
     },
   })),
@@ -5320,7 +5365,7 @@ function actsFlow(G) {
         rep(G, 2);
         story(G, `📌 THE PLAN, BEATEN EARLY — you promised ${money(p.t)} MRR by week ${p.by}; it is week ${G.week} and you are at ${money(G.b.mrr)}. ${G.cap.inv.length ? 'Your lead investor forwards the update to the whole partnership with one line: “told you.”' : 'The team prints the slide and tapes it to the wall.'} The next round prices ${Math.round((K.x - 1) * 100)}% higher for 30 weeks (+${K.lp} LP) — and a plan you beat in ${w / 13 === 1 ? 'one quarter' : w / 13 + ' quarters'} was not a plan. They want a new number.`);
         G.flags.planHot = 1;
-        news(G, `${G.co.name} beats its ${p.k}× plan ${Math.round((p.by - G.week) / 4.33)} months early`);
+        news(G, `${G.co.name} beats its ${p.x || p.k}× plan ${Math.round((p.by - G.week) / 4.33)} months early`);
       } else if (r >= 1) {
         G.okrLp = (G.okrLp || 0) + K.lp;
         G.board.conf = clamp(G.board.conf + K.conf, 0, 100);
@@ -5328,7 +5373,7 @@ function actsFlow(G) {
         for (const i of G.inv || []) if (i.type === 'vc' || i.type === 'growth') i.warm = true;
         rep(G, 3);
         story(G, `📌 THE PLAN — you said ${money(p.t)} MRR by week ${p.by}, and you are at ${money(G.b.mrr)}. The slide goes up at the partner meeting with a green tick. Every investor you know is suddenly warm, the next round prices ${Math.round((K.x - 1) * 100)}% higher for the next 30 weeks, and the board trusts your numbers. (+${K.lp} LP)`);
-        news(G, `${G.co.name} hits its ${p.k}× year`);
+        news(G, `${G.co.name} hits its ${p.x || p.k}× year`);
       } else if (r >= 0.7) {
         G.board.conf = clamp(G.board.conf - 3, 0, 100);
         story(G, `📌 THE PLAN — you said ${money(p.t)} MRR; you landed at ${money(G.b.mrr)} (${Math.round(r * 100)}%). Close enough that nobody is angry, far enough that everybody noticed.`);
@@ -6488,7 +6533,8 @@ function milestoneProgress(G, m) {
   }
   return v;
 }
-const aliveNow = (G) => (G.flags.da == null ? defaultAlive(G) : G.flags.da);
+// the weekly verdict is cached, but money that arrived mid-week (a round, a sale) settles it at once
+const aliveNow = (G) => netBurnW(G) <= 0 || runwayWeeks(G) >= 156 || (G.flags.da == null ? defaultAlive(G) : G.flags.da);
 // How much PMF (in displayed %) a feature is expected to add, as far as the founder can tell.
 function pmfGain(G, f) {
   if (!f.known) return null;
@@ -6588,7 +6634,7 @@ function status(G, world) {
   const cashStr = selfFund ? (G.co.cash < 1000 ? `Savings ${money(f.savings)} (self-funded)` : `Cash ${money(G.co.cash)} + savings ${money(f.savings)} (self-funded)`) : `Cash ${money(G.co.cash)}`;
   const nb = (netBurnW(G) + (selfFund ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
   const alive = G.b.mrr > 500 || G.co.cash > 0 ? (aliveNow(G) ? ' · DEFAULT ALIVE ✓' : ' · default dead ✗') : '';
-  out.push(`💰 ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) + '/mo' : 'profit ' + money(-nb) + '/mo'} · runway ${runwayStr(G)}${alive}`);
+  out.push(`💰 ${cashStr} · ${nb > 0 ? 'net burn ' + money(nb) + '/mo' : 'profit ' + money(-nb) + '/mo'} · runway ${runwayStr(G)}${alive}`);
   if (G.p.launched) {
     const g = growthMo(G);
     const h = G.h.mrr.slice(-12);
@@ -6642,7 +6688,7 @@ function dash(G, world, profile) {
   const nb = (netBurnW(G) + (selfFund ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
   const cashStr = selfFund ? (G.co.cash < 1000 ? `savings ${money(f.savings)}` : `cash ${money(G.co.cash)} + savings ${money(f.savings)}`) : `cash ${money(G.co.cash)}`;
   const alive = G.p.launched && G.b.mrr > 500 && runwayWeeks(G) !== Infinity ? (aliveNow(G) ? ' · default alive ✓' : ' · default dead ✗') : '';
-  out.push(`═ ${G.co.name} · ${actName(G).split(' · ')[0].replace('ACT', 'Act')} · ${stageName(G)} · W${G.week} · market ${climLabel(G)} ═ ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) : 'profit ' + money(-nb)}/mo · runway ${runwayStr(G)}${alive}`);
+  out.push(`═ ${G.co.name} · ${actName(G).split(' · ')[0].replace('ACT', 'Act')} · ${stageName(G)} · W${G.week} · market ${climLabel(G)} ═ ${cashStr} · ${nb > 0 ? 'net burn ' + money(nb) : 'profit ' + money(-nb)}/mo · runway ${runwayStr(G)}${alive}`);
   let build;
   if (!G.p.launched) build = G.p.built >= G.p.need ? "MVP READY → 'launch'" : null;
   else if (G.p.cur === 'refactor') build = `refactoring (debt ${Math.round(G.p.debt)}%)`;
@@ -6735,7 +6781,7 @@ function whyView(G) {
   if (!p) lv.push("pick a segment ('segments', 'target <#>')");
   else if (wantsDone < 2) lv.push(p.kw.includes(false) ? `find ${p.n}' must-haves ('talk ${p.i}', 'support')` : `build their must-haves ('roadmap')`);
   if (priceF(G) < 0.85) lv.push(`you're priced above perceived value — lower price or find a segment that pays more`);
-  if (priceF(G) > 1.2) lv.push(`room to raise price: customers value it at ~${money(refPrice(G))} ('price ${Math.round(Math.min(refPrice(G) * 0.95, G.b.price * 1.25))}' is a step they will accept; big jumps lose some of them)`);
+  if (priceF(G) > 1.2) lv.push(`room to raise price: customers value it at ~${money(refPrice(G))} ('price ${Math.round(Math.min(refPrice(G) * 0.95, G.b.price * 1.2))}' shows what a step costs: for new customers only, or for everyone)`);
   if (G.p.quality < 55) lv.push("quality is hurting conversion ('build polish', designers)");
   if (gap > 8) lv.push('a rival out-classes you (quality)');
   if (G.mk.exp.run.length < expSlots(G)) lv.push("run a growth experiment ('exp')");
@@ -6925,7 +6971,8 @@ function financeView(G) {
     out.push(`Unit economics: price ${money(G.b.price)}/mo · churn ${churnMo.toFixed(1)}%/mo · LTV ~${money(ltv)}${G.lastW.cac ? ' · blended CAC ~' + money(G.lastW.cac) + ' → LTV/CAC ' + (ltv / G.lastW.cac > 20 ? '20x+ (you are barely spending to acquire customers)' : (ltv / G.lastW.cac).toFixed(1) + 'x') : ''}`);
     out.push(`Funnel last week: ${fmtCust(G, G.lastW.leadsIn || 0)} new leads (word-of-mouth ${fmtCust(G, G.lastW.wom || 0)}, content ${fmtCust(G, G.lastW.content || 0)}, ads ${fmtCust(G, G.lastW.adLeads || 0)}, outbound ${fmtCust(G, G.lastW.outbound || 0)}) → ${fmtCust(G, G.lastW.newC)} won · conversion ${(100 * (G.lastW.conv || 0)).toFixed(1)}%`);
     const ref = refPrice(G);
-    out.push(`Pricing read: your current customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? `You are priced BELOW perceived value. New customers would pay more without blinking; existing ones signed at ${money(G.b.price)}, so raise in steps — 'price ${Math.round(Math.min(ref * 0.95, G.b.price * 1.25))}' now (the command shows what it costs before anything changes), the next step in six months.` : 'Price is about right.'}`);
+    if (G.b.gf) out.push(`Old pricing: ${Math.round(G.b.gf.f * 100)}% of your ${S(G).unit} still pay ${money(G.b.gf.price)} instead of ${money(G.b.price)} — about ${money(G.b.cust * G.b.gf.f * (G.b.price - G.b.gf.price))} a month you are not billing. 'price migrate' shows what moving them up would cost.`);
+    out.push(`Pricing read: your current customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? `You are priced BELOW perceived value. New customers would pay more without blinking; existing ones signed at ${money(G.b.price)} — 'price ${Math.round(Math.min(ref * 0.95, G.b.price * 1.2))}' shows both ways to raise it (new customers only, or everyone) and what each costs before anything changes.` : 'Price is about right.'}`);
   }
   out.push(`History: MRR ${spark(G.h.mrr.slice(-26))}  cash ${spark(G.h.cash.slice(-26))}`);
   return out;
@@ -6969,7 +7016,7 @@ function helpText(topic) {
       'THE GOAL: find who needs it (segments) → product-market fit → revenue → funding → scale → exit (sale or IPO). Every run ends; your LEGACY carries on.',
       '  Repeat yourself less:  `again` redoes last week\'s focus actions · `run` plays that same week up to 4 times in a row (`run 2` for two) and stops when a decision needs you.',
       'If a decision pops up mid-chain, the rest of the line is paused — `choose <n>` answers it and picks the line back up; `go` runs anything still waiting.',
-      'THE CAREER: no company is the end of the game. Sell one, lose one, or `handover` one to a CEO and it keeps running while you found the next — same world, same you, same money. `companies` shows everything you own; `ambitions` is what you are playing for.',
+      'THE CAREER: no company is the end of the game. Sell one, lose one, or `handover` one to a CEO and it keeps running while you found the next — same world, same you, same money. `companies` shows everything you own; `fund <$>` puts your own money into a company and `angel` backs other founders with it; `ambitions` is what you are playing for.',
       'THE STORY: a company grows through four ACTS, each opening with its own decision and new things to do. The `📅 Coming up` line in `status` is your calendar: everything already scheduled that will need you.',
       '',
       'Topics: help product · help growth · help team · help money · help founder · help world · help sector',
@@ -8110,13 +8157,17 @@ prop('prop_promo', {
 });
 prop('prop_offsite', {
   title: 'The Offsite',
-  text: (G, d) => `${d.name} has planned an offsite: two days, a cabin, all ${G.team.length + 1 + (G.cof ? 1 : 0)} of you, about ${money(amt(G, 0.03, 600) * (G.team.length + 1))}. “We've never all been in one room without a deadline.”`,
+  text: (G, d) => `${d.name} has planned an offsite: two days, a cabin, all ${G.team.length + 1 + (G.cof ? 1 : 0)} of you, about ${money(offsiteCost(G))}. “We've never all been in one room without a deadline.”`,
   choices: [
-    { l: 'Book it.', r: (G, d, e) => { const c = spend(G, amt(G, 0.03, 600) * (G.team.length + 1)); morale(G, 10); energy(G, 8); mood(e, 5); return `${money(c)}. Someone cries during the retro, in a good way. (team morale +10, energy +8)`; } },
+    { l: 'Book it.', r: (G, d, e) => { const c = spend(G, offsiteCost(G)); morale(G, 10); energy(G, 8); mood(e, 5); return `${money(c)}. Someone cries during the retro, in a good way. (team morale +10, energy +8)`; } },
     { l: 'A team dinner instead.', r: (G, d, e) => { spend(G, 80 * (G.team.length + 1)); morale(G, 3); return `(team morale +3)`; } },
     { l: 'Not while we are this busy.', r: (G, d, e) => (morale(G, -2, (x) => x !== e), no(G, d, e, 8, ' (team −2)')) },
   ],
 });
+// two days away costs per head, not per dollar of revenue
+function offsiteCost(G) {
+  return Math.round((clamp(700 * (1 + G.co.stage * 0.5), 700, 2600) * (G.team.length + 1 + (G.cof ? 1 : 0))) / 100) * 100;
+}
 const STAFF_CARDS = Object.keys(PROPS);
 
 // ───────────────────────── weekly ─────────────────────────
@@ -8171,7 +8222,7 @@ function staffWeekly(G, busy) {
 });
 
 // ── src/career.js ──
-__def("src/career.js", function (__m) { __exports(__m, {"career": () => career, "allLive": () => allLive, "stashFounder": () => stashFounder, "carryFounder": () => carryFounder, "careerOnEnd": () => careerOnEnd, "netWorth": () => netWorth, "handoverCheck": () => handoverCheck, "pickCeo": () => pickCeo, "doHandover": () => doHandover, "ceoDecide": () => ceoDecide, "ceoActs": () => ceoActs, "sideLine": () => sideLine, "switchIn": () => switchIn, "empireLine": () => empireLine, "careerView": () => careerView, "fund": () => fund, "findCo": () => findCo, "checkAmbitions": () => checkAmbitions, "ambitionsView": () => ambitionsView}); let ri, clamp, money, S, valuation, netBurnW, runwayWeeks, selfFunded, growthMo, dilute, addCash, stageName, ROLES, currentEvent, resolveEvent; __link("src/util.js", __m, [(n) => (ri = n.ri), (n) => (clamp = n.clamp), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (valuation = n.valuation), (n) => (netBurnW = n.netBurnW), (n) => (runwayWeeks = n.runwayWeeks), (n) => (selfFunded = n.selfFunded), (n) => (growthMo = n.growthMo), (n) => (dilute = n.dilute), (n) => (addCash = n.addCash), (n) => (stageName = n.stageName)]); __link("src/data.js", __m, [(n) => (ROLES = n.ROLES)]); __link("src/events.js", __m, [(n) => (currentEvent = n.currentEvent), (n) => (resolveEvent = n.resolveEvent)]); // DEFAULT ALIVE — the career. A company is not the game; the founder's life is. Companies are handed
+__def("src/career.js", function (__m) { __exports(__m, {"career": () => career, "allLive": () => allLive, "stashFounder": () => stashFounder, "carryFounder": () => carryFounder, "careerOnEnd": () => careerOnEnd, "netWorth": () => netWorth, "handoverCheck": () => handoverCheck, "pickCeo": () => pickCeo, "doHandover": () => doHandover, "ceoDecide": () => ceoDecide, "ceoActs": () => ceoActs, "sideLine": () => sideLine, "switchIn": () => switchIn, "empireLine": () => empireLine, "careerView": () => careerView, "fund": () => fund, "findCo": () => findCo, "ANGEL_MIN": () => ANGEL_MIN, "angelView": () => angelView, "angelCmd": () => angelCmd, "angelWeekly": () => angelWeekly, "whatNow": () => whatNow, "checkAmbitions": () => checkAmbitions, "ambitionsView": () => ambitionsView}); let ri, clamp, money, S, valuation, netBurnW, runwayWeeks, selfFunded, growthMo, dilute, addCash, stageName, ROLES, SECTORS, CO_A, CO_B, currentEvent, resolveEvent; __link("src/util.js", __m, [(n) => (ri = n.ri), (n) => (clamp = n.clamp), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (valuation = n.valuation), (n) => (netBurnW = n.netBurnW), (n) => (runwayWeeks = n.runwayWeeks), (n) => (selfFunded = n.selfFunded), (n) => (growthMo = n.growthMo), (n) => (dilute = n.dilute), (n) => (addCash = n.addCash), (n) => (stageName = n.stageName)]); __link("src/data.js", __m, [(n) => (ROLES = n.ROLES), (n) => (SECTORS = n.SECTORS), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B)]); __link("src/events.js", __m, [(n) => (currentEvent = n.currentEvent), (n) => (resolveEvent = n.resolveEvent)]); // DEFAULT ALIVE — the career. A company is not the game; the founder's life is. Companies are handed
 // to a CEO, sold, lost or kept, and the founder goes on in the same world with the same money, skills
 // and name. Nothing here ends anything: P.G is the company you run this week (or null), P.side holds
 // the ones a CEO runs for you, profile.career is what follows you from one to the next.
@@ -8185,8 +8236,15 @@ function career(P) {
   P.side = P.side || [];
   const pf = P.profile;
   pf.career = pf.career || { week: 0, wealth: 0, amb: {}, f: null, handed: 0 };
-  return pf.career;
+  const c = pf.career;
+  if (c.seed == null) c.seed = (String(pf.name || 'founder').split('').reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) ^ 0x9e3779b9) >>> 0;
+  c.angel = c.angel || { deals: [], at: -99, port: [], nid: 1, in: 0, back: 0 };
+  return c;
 }
+// the career has its own dice: it outlives every company, so it cannot borrow one company's
+const crand = (c) => ((c.seed = (Math.imul(c.seed, 1664525) + 1013904223) >>> 0), c.seed / 4294967296);
+const cri = (c, a, b) => a + Math.floor(crand(c) * (b - a + 1));
+const cpick = (c, arr) => arr[Math.floor(crand(c) * arr.length)];
 const liveSide = (P) => (P.side || []).filter((s) => !s.over);
 const active = (P) => (P.G && !P.G.over ? P.G : null);
 const allLive = (P) => [active(P), ...liveSide(P)].filter(Boolean);
@@ -8208,7 +8266,8 @@ function carryFounder(P, G, fresh) {
   for (const k of Object.keys(o.skills)) f.skills[k] = Math.max(f.skills[k] || 0, o.skills[k]);
   f.xp = { ...o.xp };
   f.rep = Math.max(f.rep || 0, o.rep || 0);
-  f.energy = clamp(o.energy == null ? 100 : o.energy, 30, 100);
+  // a new company starts after a break; a chair taken back starts however tired you were
+  f.energy = fresh ? Math.max(88, o.energy || 0) : clamp(o.energy == null ? 100 : o.energy, 30, 100);
   f.living = o.living || f.living;
   let sv = Math.max(0, o.savings || 0);
   // a year of rent comes out of your own money before anything else
@@ -8234,7 +8293,8 @@ function netWorth(P) {
   const a = active(P);
   const savings = a ? a.f.savings : c.f ? c.f.savings : 0;
   const paper = allLive(P).reduce((x, g) => x + stake(g), 0);
-  return { cash: c.wealth, savings, paper, total: c.wealth + Math.max(0, savings) + paper };
+  const angel = c.angel.port.filter((h) => h.alive).reduce((x, h) => x + h.val, 0);
+  return { cash: c.wealth, savings, paper, angel, total: c.wealth + Math.max(0, savings) + paper + angel };
 }
 
 // ───────────────────────── handing a company over ─────────────────────────
@@ -8338,7 +8398,7 @@ function careerView(P) {
   const nw = netWorth(P);
   const out = [];
   const yrs = Math.floor(c.week / 52) + 1;
-  out.push(`YOUR CAREER — year ${yrs} · net worth about ${money(nw.total)}  (${money(nw.cash)} of your own money in the bank · ${money(Math.max(0, nw.savings))} savings · ${money(nw.paper)} in company stakes, on paper)`);
+  out.push(`YOUR CAREER — year ${yrs} · net worth about ${money(nw.total)}  (${money(nw.cash)} of your own money in the bank · ${money(Math.max(0, nw.savings))} savings · ${money(nw.paper)} in company stakes, on paper${nw.angel > 0 ? ` · ${money(nw.angel)} in startups you backed` : ''})`);
   const list = allLive(P);
   if (!list.length) out.push(`  You run nothing and own nothing right now. Every founder has been here.`);
   list.forEach((g, i) => {
@@ -8347,8 +8407,10 @@ function careerView(P) {
   });
   const runs = P.profile.runs || [];
   if (runs.length) out.push(`  Behind you: ${runs.slice(-5).map((r) => `${r.co} (${r.title.toLowerCase()}${r.netWorth > 0 && ['acquired', 'ipo'].includes(r.outcome) ? '' : ''}, week ${r.week})`).join(' · ')}`);
+  const live = c.angel.port.filter((h) => h.alive);
+  if (c.angel.port.length) out.push(`  Angel book: ${live.length} live bet${live.length === 1 ? '' : 's'}${live.length ? ' (' + live.slice(0, 4).map((h) => `${h.name} ${money(h.val)}`).join(' · ') + (live.length > 4 ? ' …' : '') + ')' : ''} · ${money(c.angel.in)} put in, ${money(c.angel.back)} back so far → 'angel'`);
   const a = active(P);
-  out.push(`  ${a ? `'handover' gives ${a.co.name} to a CEO and frees you for the next thing` : `'start <sector> <background> <solo|cofounder> <Name>' founds a company · 'new' lists the options`}${liveSide(P).length ? ` · 'switch <#>' takes a chair back` : ''}${c.wealth >= 1000 ? ` · 'fund [#] <$>' puts your own money into a company` : ''} · 'ambitions' is what you are playing for`);
+  out.push(`  ${a ? `'handover' gives ${a.co.name} to a CEO and frees you for the next thing` : `'start <sector> <background> <solo|cofounder> <Name>' founds a company · 'new' lists the options`}${liveSide(P).length ? ` · 'switch <#>' takes a chair back` : ''}${c.wealth >= 1000 ? ` · 'fund [#] <$>' puts your own money into a company` : ''}${c.wealth >= ANGEL_MIN ? ` · 'angel' backs other founders with it` : ''} · 'ambitions' is what you are playing for`);
   return out;
 }
 function fund(P, args) {
@@ -8377,6 +8439,135 @@ function findCo(P, arg) {
   return list.find((g) => g.co.name.toLowerCase().startsWith(k)) || null;
 }
 
+// ───────────────────────── backing other founders ─────────────────────────
+// Your own money, other people's companies. Most die, a few return the whole book — and what you
+// learned building your own is the only edge you have in telling them apart.
+const ANGEL_MIN = 25000;
+const A_STAGE = [
+  { n: 'pre-seed', post: [4, 9], room: [100, 400] },
+  { n: 'seed', post: [10, 26], room: [250, 1000] },
+  { n: 'Series A', post: [40, 95], room: [1000, 4000] },
+];
+const A_WHO = ['two ex-colleagues from a company you have heard of', 'a solo founder on her third try', 'a professor and his best student', 'three friends who have never had another job', 'an operator who ran this exact function for a decade', 'a founder who sold a small company at 24', 'a team that has shipped together for six years'];
+const A_STATE = ['a demo and a waitlist', 'forty paying customers', 'one very large pilot', 'revenue that doubled last quarter', 'a prototype held together with tape', 'a product people complain about when it is down'];
+const readWord = (r) => (r >= 0.66 ? 'you would bet on this team' : r >= 0.42 ? 'could go either way' : 'something feels off');
+function angelRefresh(P, force) {
+  const c = career(P);
+  const A = c.angel;
+  A.deals = A.deals.filter((d) => d.exp > c.week);
+  if (!force && c.week - A.at < 6 && A.deals.length) return;
+  if (!force && c.week - A.at < 3) return;
+  A.at = c.week;
+  // a founder with a name sees more of the market, and reads it better
+  const f = c.f || (active(P) && active(P).f) || { rep: 0, skills: {} };
+  const rep = (active(P) ? active(P).f.rep : f.rep) || 0;
+  const n = 3 + (rep >= 60 ? 1 : 0);
+  const secs = Object.values(SECTORS).map((x) => x.name);
+  const taken = new Set([...A.deals, ...A.port].map((x) => x.name));
+  A.deals = [];
+  for (let i = 0; i < n; i++) {
+    const st = cpick(c, [0, 0, 1, 1, 1, 2]);
+    const S0 = A_STAGE[st];
+    let name = cpick(c, CO_A) + cpick(c, CO_B);
+    for (let k = 0; k < 8 && taken.has(name); k++) name = cpick(c, CO_A) + cpick(c, CO_B);
+    taken.add(name);
+    const q = Math.pow(crand(c), 1.35);
+    const noise = clamp(0.3 - rep / 500 - (c.angel.port.length >= 5 ? 0.05 : 0), 0.12, 0.3);
+    const read = clamp(q + (crand(c) + crand(c) - 1) * noise * 1.6, 0, 1);
+    A.deals.push({ id: A.nid++, name, sector: cpick(c, secs), st, post: cri(c, S0.post[0], S0.post[1]) * 1e6, room: cri(c, S0.room[0] / 50, S0.room[1] / 50) * 50000, q, read, who: cpick(c, A_WHO), state: cpick(c, A_STATE), exp: c.week + cri(c, 5, 8) });
+  }
+}
+function angelView(P) {
+  const c = career(P);
+  angelRefresh(P);
+  const A = c.angel;
+  const out = [`ANGEL DEALS — your own money into other founders' companies. Most die; one in ten pays for all the rest. You have ${money(c.wealth)} outside your companies.`];
+  if (!A.deals.length) out.push(`  Nobody you know is raising this month. New rounds turn up every few weeks.`);
+  for (const d of A.deals) out.push(`  [${d.id}] ${d.name.padEnd(14)} ${d.sector} · ${A_STAGE[d.st].n} at ${money(d.post)} · room for up to ${money(d.room)} · ${d.who}, with ${d.state} · your read: ${readWord(d.read)} · closes in ${Math.max(1, d.exp - c.week)}w`);
+  if (A.deals.length) out.push(`  'angel <#> <amount>' writes the cheque (from ${money(ANGEL_MIN)}). Your read gets sharper with your reputation, and it is still only a read.`);
+  const live = A.port.filter((h) => h.alive);
+  if (A.port.length) {
+    out.push(`YOUR BOOK — ${money(A.in)} put in · ${money(A.back)} back in cash · ${money(live.reduce((x, h) => x + h.val, 0))} still on paper`);
+    for (const h of A.port.slice(-10)) out.push(`  ${h.alive ? '•' : h.out > 0 ? '✔' : '✗'} ${h.name.padEnd(14)} ${h.sector} · ${money(h.cost)} at ${A_STAGE[h.st0].n}${h.alive ? ` → now ${A_STAGE[Math.min(h.st, 2)].n}${h.st > 2 ? '+' : ''}, your ${h.pct.toFixed(2)}% ≈ ${money(h.val)}` : h.out > 0 ? ` → ${h.how}: ${money(h.out)} back (${(h.out / h.cost).toFixed(1)}×)` : ` → ${h.how}`}`);
+  }
+  return out;
+}
+function angelCmd(P, args) {
+  const c = career(P);
+  const A = c.angel;
+  angelRefresh(P);
+  if (!args.length) return angelView(P);
+  const d = A.deals.find((x) => x.id === parseInt(args[0], 10)) || A.deals.find((x) => x.name.toLowerCase().startsWith(String(args[0]).toLowerCase()));
+  if (!d) return [`No such round. 'angel' lists who is raising.`];
+  let amt = parseFloat(String(args[1] || '').replace(/[$,]/g, ''));
+  if (/k$/i.test(String(args[1]))) amt *= 1e3;
+  if (/m$/i.test(String(args[1]))) amt *= 1e6;
+  if (!(amt > 0)) return [`angel ${d.id} <amount> — ${d.name} is raising at ${money(d.post)}; there is room for up to ${money(d.room)}, and ${money(100000)} would buy you ${((100000 / d.post) * 100).toFixed(2)}%.`];
+  if (amt < ANGEL_MIN) return [`Nobody opens a round for less than ${money(ANGEL_MIN)}.`];
+  if (amt > c.wealth) return [`You have ${money(c.wealth)} of your own outside your companies.${active(P) ? ` (Your savings and ${active(P).co.name}'s cash are not angel money.)` : ''}`];
+  amt = Math.min(amt, d.room);
+  c.wealth -= amt;
+  A.in += amt;
+  const pct = (amt / d.post) * 100;
+  A.port.push({ id: d.id, name: d.name, sector: d.sector, st0: d.st, st: d.st, pct, cost: amt, val: amt, q: d.q, at: c.week, alive: true, out: 0, how: '' });
+  A.deals = A.deals.filter((x) => x !== d);
+  return [`🪙 You wire ${money(amt)} to ${d.name} for ${pct.toFixed(2)}% (${A_STAGE[d.st].n}, ${money(d.post)} post). The founders send a photo of the team holding the term sheet. Now you wait: years, usually. (${money(c.wealth)} left outside.)`];
+}
+// one week in the life of every company you backed
+function angelWeekly(P) {
+  const c = career(P);
+  const A = c.angel;
+  const out = [];
+  for (const h of A.port) {
+    if (!h.alive) continue;
+    if (crand(c) > 1 / 12) continue;
+    const r = crand(c);
+    // every round survived makes the next death less likely; nobody stays private for ever
+    const late = Math.max(0, h.st - 1);
+    const die = Math.max(0.04, (0.62 - 0.52 * h.q) * Math.pow(0.65, late));
+    const exit = h.st >= 4 ? 1 : h.st >= 1 ? 0.06 + 0.08 * h.q + 0.1 * late : 0;
+    const up = h.st >= 4 ? 0 : 0.16 + 0.42 * h.q;
+    if (r < die) {
+      h.alive = false;
+      h.val = 0;
+      h.how = cpick(c, ['ran out of money', 'the founders split up', 'shut down quietly', 'sold for parts; investors got nothing']);
+      out.push(`🪦 ${h.name}, which you backed with ${money(h.cost)}: ${h.how}. The founder calls you personally. It is a short call.`);
+    } else if (r < die + exit) {
+      const pay = Math.round(h.val * (0.6 + crand(c) * 1.0));
+      h.alive = false;
+      h.out = pay;
+      h.val = 0;
+      h.how = h.st >= 3 && crand(c) < 0.4 ? 'went public' : 'was acquired';
+      c.wealth += pay;
+      A.back += pay;
+      out.push(`💰 ${h.name} ${h.how}. Your ${money(h.cost)} comes back as ${money(pay)} (${(pay / h.cost).toFixed(1)}×), in cash, in your own account.`);
+    } else if (r < die + exit + up) {
+      h.st++;
+      const step = 1.25 + 1.45 * h.q + crand(c) * 0.7;
+      h.pct *= 0.8;
+      h.val = h.val * step * 0.8;
+      out.push(`🪙 ${h.name} raised its next round${h.st <= 2 ? ` (${A_STAGE[h.st].n})` : ''} at ${step.toFixed(1)}× the last price. Your ${money(h.cost)} is worth about ${money(h.val)} on paper.`);
+    } else if (crand(c) < 0.3) {
+      h.val *= 0.7;
+      out.push(`🪙 ${h.name} took a bridge round on bad terms. Your stake is marked down to ${money(h.val)}.`);
+    }
+  }
+  return out;
+}
+// a company just ended: what a founder with a free calendar can actually do next
+function whatNow(P, G, pay) {
+  const c = career(P);
+  const out = checkAmbitions(P);
+  const sides = liveSide(P).filter((x) => x !== G);
+  out.push(`━━ WHAT NOW ━━  ${G.co.name} is over. You are not: same world, same you${pay > 0 ? `, and ${money(pay)} just landed in your own account` : ''}.`);
+  out.push(`  • Found again ('new' lists the options): you pick a THESIS that rewrites the rules, the MVP takes 25% less work, and you race ${G.co.name}'s numbers week by week.${c.wealth >= 1e6 ? ` This time you can pay for it yourself — 'fund <$>' once it exists: no investors, no board, a team from week one.` : ''}`);
+  if (c.wealth >= ANGEL_MIN) out.push(`  • Back other founders: 'angel' shows who is raising this month. Most die; the one that does not pays for the rest.`);
+  if (sides.length) out.push(`  • ${sides.map((x) => x.co.name).join(' and ')} still run${sides.length === 1 ? 's' : ''} under ${sides.length === 1 ? 'its CEO' : 'their CEOs'}: 'end' lives a week as chairman, 'switch <name>' takes a chair back.`);
+  const near = AMB.map((a) => ({ a, v: a.v(P), t: c.amb[a.k] || 0 })).filter((x) => x.t < x.a.tiers.length).map((x) => ({ ...x, r: x.v / x.a.tiers[x.t] })).sort((x, y) => y.r - x.r).slice(0, 3);
+  if (near.length) out.push(`  • What a career can be about ('ambitions'): ${near.map((x) => `${x.a.n.toLowerCase()} ${fmt(x.a, x.v)} of ${fmt(x.a, x.a.tiers[x.t])}`).join(' · ')}.`);
+  return out;
+}
+
 // ───────────────────────── ambitions: nothing ends, so you choose what you are playing for ─────────────────────────
 const AMB = [
   { k: 'worth', n: 'Net worth', $: 1, tiers: [1e6, 1e7, 1e8, 1e9], lp: [3, 6, 12, 25], v: (P) => netWorth(P).total },
@@ -8386,6 +8577,7 @@ const AMB = [
   { k: 'jobs', n: 'People you employ', tiers: [25, 100, 500], lp: [2, 5, 10], v: (P) => allLive(P).reduce((a, g) => a + g.team.length, 0) },
   { k: 'handsoff', n: 'Monthly revenue of companies someone else runs for you', $: 1, tiers: [5e4, 5e5, 5e6], lp: [4, 8, 15], v: (P) => liveSide(P).reduce((a, g) => a + g.b.mrr, 0) },
   { k: 'exits', n: 'Companies sold or taken public', tiers: [1, 2, 4], lp: [2, 4, 8], v: (P) => (P.profile.runs || []).filter((r) => ['acquired', 'ipo'].includes(r.outcome)).length },
+  { k: 'angel', n: 'Cash returned by startups you backed', $: 1, tiers: [1e6, 1e7, 1e8], lp: [4, 8, 15], v: (P) => career(P).angel.back },
   { k: 'own', n: 'Revenue built with no outside money', $: 1, tiers: [2e4, 1e5, 5e5], lp: [4, 8, 15], v: (P) => Math.max(0, ...allLive(P).filter((g) => !g.st.raised).map((g) => g.b.mrr)) },
 ];
 const fmt = (a, x) => (a.$ ? money(x) : String(Math.round(x)));
@@ -8423,7 +8615,7 @@ function ambitionsView(P) {
 });
 
 // ── src/engine.js ──
-__def("src/engine.js", function (__m) { __exports(__m, {"VERSION": () => VERSION, "newProfile": () => newProfile, "newRun": () => newRun, "splitInput": () => splitInput, "deliver": () => deliver, "exec": () => exec, "summary": () => summary}); let SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ACHIEVEMENTS, FIRST, LAST, CO_A, CO_B, SMB_NAMES, ENT_NAMES, BIGCOS, MEDIA, ROUNDS, BETS, rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct, S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel, costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod, mxk, recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName, genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView, EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent, sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord, endRun, obituary, initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax, status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView, initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN, milestoneLP, mLP, actsWeekly, setMotion, ladderView, arcsWeekly, mechInit, mechWeekly, mechCmd, mechIntro, leakWeekly, leakCmd, pickCeoSafe, career, carryFounder, careerOnEnd, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (FEATURES = n.FEATURES), (n) => (SECTOR_FEATURES = n.SECTOR_FEATURES), (n) => (ROLES = n.ROLES), (n) => (STAGES = n.STAGES), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES), (n) => (PERKS = n.PERKS), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS), (n) => (FIRST = n.FIRST), (n) => (LAST = n.LAST), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B), (n) => (SMB_NAMES = n.SMB_NAMES), (n) => (ENT_NAMES = n.ENT_NAMES), (n) => (BIGCOS = n.BIGCOS), (n) => (MEDIA = n.MEDIA), (n) => (ROUNDS = n.ROUNDS), (n) => (BETS = n.BETS)]); __link("src/util.js", __m, [(n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (rf = n.rf), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (gauss = n.gauss), (n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (parseNum = n.parseNum), (n) => (shuffle = n.shuffle), (n) => (pct = n.pct)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (news = n.news), (n) => (later = n.later), (n) => (energy = n.energy), (n) => (eff = n.eff), (n) => (xp = n.xp), (n) => (rep = n.rep), (n) => (morale = n.morale), (n) => (avgMorale = n.avgMorale), (n) => (dept = n.dept), (n) => (deptOutput = n.deptOutput), (n) => (hasExec = n.hasExec), (n) => (effFit = n.effFit), (n) => (fitF = n.fitF), (n) => (qualF = n.qualF), (n) => (priceF = n.priceF), (n) => (margin = n.margin), (n) => (tam = n.tam), (n) => (climF = n.climF), (n) => (climLabel = n.climLabel), (n) => (costs = n.costs), (n) => (revenueW = n.revenueW), (n) => (netBurnW = n.netBurnW), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (valuation = n.valuation), (n) => (refPrice = n.refPrice), (n) => (addCash = n.addCash), (n) => (addCust = n.addCust), (n) => (unitN = n.unitN), (n) => (loseCust = n.loseCust), (n) => (losePct = n.losePct), (n) => (addLeads = n.addLeads), (n) => (recalcMrr = n.recalcMrr), (n) => (fitChange = n.fitChange), (n) => (qual = n.qual), (n) => (debt = n.debt), (n) => (brand = n.brand), (n) => (rivalPressure = n.rivalPressure), (n) => (fmtCust = n.fmtCust), (n) => (stageName = n.stageName), (n) => (dilute = n.dilute), (n) => (defaultAlive = n.defaultAlive), (n) => (gtm = n.gtm), (n) => (acqPrice = n.acqPrice), (n) => (adoptF = n.adoptF), (n) => (earlyPool = n.earlyPool), (n) => (mod = n.mod), (n) => (mxk = n.mxk)]); __link("src/team.js", __m, [(n) => (recruit = n.recruit), (n) => (interview = n.interview), (n) => (offer = n.offer), (n) => (fire = n.fire), (n) => (layoff = n.layoff), (n) => (oneOnOne = n.oneOnOne), (n) => (allHands = n.allHands), (n) => (hireBatch = n.hireBatch), (n) => (arriveHire = n.arriveHire), (n) => (teamWeekly = n.teamWeekly), (n) => (teamView = n.teamView), (n) => (candLine = n.candLine), (n) => (findPerson = n.findPerson), (n) => (personName = n.personName)]); __link("src/raise.js", __m, [(n) => (genInvestors = n.genInvestors), (n) => (openRound = n.openRound), (n) => (showRaise = n.showRaise), (n) => (pitch = n.pitch), (n) => (deck = n.deck), (n) => (accept = n.accept), (n) => (negotiate = n.negotiate), (n) => (cancelRaise = n.cancelRaise), (n) => (raiseWeekly = n.raiseWeekly), (n) => (capView = n.capView)]); __link("src/events.js", __m, [(n) => (EVENTS = n.EVENTS), (n) => (rollEvents = n.rollEvents), (n) => (fireEvent = n.fireEvent), (n) => (currentEvent = n.currentEvent), (n) => (resolveEvent = n.resolveEvent)]); __link("src/sectors.js", __m, [(n) => (sectorGeneric = n.sectorGeneric), (n) => (sectorCatalog = n.sectorCatalog), (n) => (featureByName = n.featureByName), (n) => (sectorQuote = n.sectorQuote), (n) => (launchCopy = n.launchCopy), (n) => (sectorWord = n.sectorWord)]); __link("src/endgame.js", __m, [(n) => (endRun = n.endRun), (n) => (obituary = n.obituary)]); __link("src/deals.js", __m, [(n) => (initDeals = n.initDeals), (n) => (newDeal = n.newDeal), (n) => (dealsView = n.dealsView), (n) => (findDeal = n.findDeal), (n) => (workDeal = n.workDeal), (n) => (dealCmd = n.dealCmd), (n) => (receiveDeal = n.receiveDeal), (n) => (dealsWeekly = n.dealsWeekly), (n) => (dealMax = n.dealMax)]); __link("src/render.js", __m, [(n) => (status = n.status), (n) => (dash = n.dash), (n) => (eventBlock = n.eventBlock), (n) => (tip = n.tip), (n) => (actionsList = n.actionsList), (n) => (roadmapView = n.roadmapView), (n) => (financeView = n.financeView), (n) => (rivalsView = n.rivalsView), (n) => (goalsView = n.goalsView), (n) => (helpText = n.helpText), (n) => (legacyView = n.legacyView), (n) => (newGameMenu = n.newGameMenu), (n) => (milestoneProgress = n.milestoneProgress), (n) => (whyView = n.whyView)]); __link("src/market.js", __m, [(n) => (initMarket = n.initMarket), (n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segBonus = n.segBonus), (n) => (wantPts = n.wantPts), (n) => (targetBonus = n.targetBonus), (n) => (chanMult = n.chanMult), (n) => (marketWeekly = n.marketWeekly), (n) => (findSeg = n.findSeg), (n) => (sePct = n.sePct), (n) => (segRead = n.segRead), (n) => (setTarget = n.setTarget), (n) => (segmentsView = n.segmentsView), (n) => (lossReasons = n.lossReasons), (n) => (expView = n.expView), (n) => (expStart = n.expStart), (n) => (expWeekly = n.expWeekly), (n) => (inboxAdd = n.inboxAdd), (n) => (inboxWeekly = n.inboxWeekly), (n) => (inboxView = n.inboxView), (n) => (inboxDo = n.inboxDo), (n) => (okrWeekly = n.okrWeekly), (n) => (CHAN = n.CHAN)]); __link("src/endgame.js", __m, [(n) => (milestoneLP = n.milestoneLP), (n) => (mLP = n.mLP)]); __link("src/acts.js", __m, [(n) => (actsWeekly = n.actsWeekly), (n) => (setMotion = n.setMotion), (n) => (ladderView = n.ladderView)]); __link("src/arcs.js", __m, [(n) => (arcsWeekly = n.arcsWeekly)]); __link("src/mech.js", __m, [(n) => (mechInit = n.mechInit), (n) => (mechWeekly = n.mechWeekly), (n) => (mechCmd = n.mechCmd), (n) => (mechIntro = n.mechIntro)]); __link("src/leak.js", __m, [(n) => (leakWeekly = n.leakWeekly), (n) => (leakCmd = n.leakCmd)]); __link("src/career.js", __m, [(n) => (pickCeoSafe = n.pickCeo), (n) => (career = n.career), (n) => (carryFounder = n.carryFounder), (n) => (careerOnEnd = n.careerOnEnd), (n) => (handoverCheck = n.handoverCheck), (n) => (doHandover = n.doHandover), (n) => (ceoDecide = n.ceoDecide), (n) => (ceoActs = n.ceoActs), (n) => (sideLine = n.sideLine), (n) => (switchIn = n.switchIn), (n) => (empireLine = n.empireLine), (n) => (careerView = n.careerView), (n) => (fund = n.fund), (n) => (findCo = n.findCo), (n) => (checkAmbitions = n.checkAmbitions), (n) => (ambitionsView = n.ambitionsView), (n) => (allLive = n.allLive), (n) => (netWorth = n.netWorth)]); // DEFAULT ALIVE — core engine: state, commands, weekly simulation.
+__def("src/engine.js", function (__m) { __exports(__m, {"VERSION": () => VERSION, "newProfile": () => newProfile, "newRun": () => newRun, "splitInput": () => splitInput, "deliver": () => deliver, "exec": () => exec, "summary": () => summary}); let SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ACHIEVEMENTS, FIRST, LAST, CO_A, CO_B, SMB_NAMES, ENT_NAMES, BIGCOS, MEDIA, ROUNDS, BETS, rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct, S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel, costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive, gtm, acqPrice, adoptF, earlyPool, mod, mxk, recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName, genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView, EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent, sectorGeneric, sectorCatalog, featureByName, sectorQuote, launchCopy, sectorWord, endRun, obituary, initDeals, newDeal, dealsView, findDeal, workDeal, dealCmd, receiveDeal, dealsWeekly, dealMax, status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView, initMarket, primary, servedSegs, segBonus, wantPts, targetBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN, milestoneLP, mLP, actsWeekly, setMotion, ladderView, arcsWeekly, mechInit, mechWeekly, mechCmd, mechIntro, leakWeekly, leakCmd, pickCeoSafe, career, carryFounder, careerOnEnd, angelCmd, angelWeekly, whatNow, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth; __link("src/data.js", __m, [(n) => (SECTORS = n.SECTORS), (n) => (BACKGROUNDS = n.BACKGROUNDS), (n) => (FEATURES = n.FEATURES), (n) => (SECTOR_FEATURES = n.SECTOR_FEATURES), (n) => (ROLES = n.ROLES), (n) => (STAGES = n.STAGES), (n) => (MILESTONES = n.MILESTONES), (n) => (SIDE_MILESTONES = n.SIDE_MILESTONES), (n) => (PERKS = n.PERKS), (n) => (ACHIEVEMENTS = n.ACHIEVEMENTS), (n) => (FIRST = n.FIRST), (n) => (LAST = n.LAST), (n) => (CO_A = n.CO_A), (n) => (CO_B = n.CO_B), (n) => (SMB_NAMES = n.SMB_NAMES), (n) => (ENT_NAMES = n.ENT_NAMES), (n) => (BIGCOS = n.BIGCOS), (n) => (MEDIA = n.MEDIA), (n) => (ROUNDS = n.ROUNDS), (n) => (BETS = n.BETS)]); __link("src/util.js", __m, [(n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (rf = n.rf), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (gauss = n.gauss), (n) => (clamp = n.clamp), (n) => (money = n.money), (n) => (parseNum = n.parseNum), (n) => (shuffle = n.shuffle), (n) => (pct = n.pct)]); __link("src/core.js", __m, [(n) => (S = n.S), (n) => (say = n.say), (n) => (story = n.story), (n) => (news = n.news), (n) => (later = n.later), (n) => (energy = n.energy), (n) => (eff = n.eff), (n) => (xp = n.xp), (n) => (rep = n.rep), (n) => (morale = n.morale), (n) => (avgMorale = n.avgMorale), (n) => (dept = n.dept), (n) => (deptOutput = n.deptOutput), (n) => (hasExec = n.hasExec), (n) => (effFit = n.effFit), (n) => (fitF = n.fitF), (n) => (qualF = n.qualF), (n) => (priceF = n.priceF), (n) => (margin = n.margin), (n) => (tam = n.tam), (n) => (climF = n.climF), (n) => (climLabel = n.climLabel), (n) => (costs = n.costs), (n) => (revenueW = n.revenueW), (n) => (netBurnW = n.netBurnW), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (valuation = n.valuation), (n) => (refPrice = n.refPrice), (n) => (addCash = n.addCash), (n) => (addCust = n.addCust), (n) => (unitN = n.unitN), (n) => (loseCust = n.loseCust), (n) => (losePct = n.losePct), (n) => (addLeads = n.addLeads), (n) => (recalcMrr = n.recalcMrr), (n) => (fitChange = n.fitChange), (n) => (qual = n.qual), (n) => (debt = n.debt), (n) => (brand = n.brand), (n) => (rivalPressure = n.rivalPressure), (n) => (fmtCust = n.fmtCust), (n) => (stageName = n.stageName), (n) => (dilute = n.dilute), (n) => (defaultAlive = n.defaultAlive), (n) => (gtm = n.gtm), (n) => (acqPrice = n.acqPrice), (n) => (adoptF = n.adoptF), (n) => (earlyPool = n.earlyPool), (n) => (mod = n.mod), (n) => (mxk = n.mxk)]); __link("src/team.js", __m, [(n) => (recruit = n.recruit), (n) => (interview = n.interview), (n) => (offer = n.offer), (n) => (fire = n.fire), (n) => (layoff = n.layoff), (n) => (oneOnOne = n.oneOnOne), (n) => (allHands = n.allHands), (n) => (hireBatch = n.hireBatch), (n) => (arriveHire = n.arriveHire), (n) => (teamWeekly = n.teamWeekly), (n) => (teamView = n.teamView), (n) => (candLine = n.candLine), (n) => (findPerson = n.findPerson), (n) => (personName = n.personName)]); __link("src/raise.js", __m, [(n) => (genInvestors = n.genInvestors), (n) => (openRound = n.openRound), (n) => (showRaise = n.showRaise), (n) => (pitch = n.pitch), (n) => (deck = n.deck), (n) => (accept = n.accept), (n) => (negotiate = n.negotiate), (n) => (cancelRaise = n.cancelRaise), (n) => (raiseWeekly = n.raiseWeekly), (n) => (capView = n.capView)]); __link("src/events.js", __m, [(n) => (EVENTS = n.EVENTS), (n) => (rollEvents = n.rollEvents), (n) => (fireEvent = n.fireEvent), (n) => (currentEvent = n.currentEvent), (n) => (resolveEvent = n.resolveEvent)]); __link("src/sectors.js", __m, [(n) => (sectorGeneric = n.sectorGeneric), (n) => (sectorCatalog = n.sectorCatalog), (n) => (featureByName = n.featureByName), (n) => (sectorQuote = n.sectorQuote), (n) => (launchCopy = n.launchCopy), (n) => (sectorWord = n.sectorWord)]); __link("src/endgame.js", __m, [(n) => (endRun = n.endRun), (n) => (obituary = n.obituary)]); __link("src/deals.js", __m, [(n) => (initDeals = n.initDeals), (n) => (newDeal = n.newDeal), (n) => (dealsView = n.dealsView), (n) => (findDeal = n.findDeal), (n) => (workDeal = n.workDeal), (n) => (dealCmd = n.dealCmd), (n) => (receiveDeal = n.receiveDeal), (n) => (dealsWeekly = n.dealsWeekly), (n) => (dealMax = n.dealMax)]); __link("src/render.js", __m, [(n) => (status = n.status), (n) => (dash = n.dash), (n) => (eventBlock = n.eventBlock), (n) => (tip = n.tip), (n) => (actionsList = n.actionsList), (n) => (roadmapView = n.roadmapView), (n) => (financeView = n.financeView), (n) => (rivalsView = n.rivalsView), (n) => (goalsView = n.goalsView), (n) => (helpText = n.helpText), (n) => (legacyView = n.legacyView), (n) => (newGameMenu = n.newGameMenu), (n) => (milestoneProgress = n.milestoneProgress), (n) => (whyView = n.whyView)]); __link("src/market.js", __m, [(n) => (initMarket = n.initMarket), (n) => (primary = n.primary), (n) => (servedSegs = n.servedSegs), (n) => (segBonus = n.segBonus), (n) => (wantPts = n.wantPts), (n) => (targetBonus = n.targetBonus), (n) => (chanMult = n.chanMult), (n) => (marketWeekly = n.marketWeekly), (n) => (findSeg = n.findSeg), (n) => (sePct = n.sePct), (n) => (segRead = n.segRead), (n) => (setTarget = n.setTarget), (n) => (segmentsView = n.segmentsView), (n) => (lossReasons = n.lossReasons), (n) => (expView = n.expView), (n) => (expStart = n.expStart), (n) => (expWeekly = n.expWeekly), (n) => (inboxAdd = n.inboxAdd), (n) => (inboxWeekly = n.inboxWeekly), (n) => (inboxView = n.inboxView), (n) => (inboxDo = n.inboxDo), (n) => (okrWeekly = n.okrWeekly), (n) => (CHAN = n.CHAN)]); __link("src/endgame.js", __m, [(n) => (milestoneLP = n.milestoneLP), (n) => (mLP = n.mLP)]); __link("src/acts.js", __m, [(n) => (actsWeekly = n.actsWeekly), (n) => (setMotion = n.setMotion), (n) => (ladderView = n.ladderView)]); __link("src/arcs.js", __m, [(n) => (arcsWeekly = n.arcsWeekly)]); __link("src/mech.js", __m, [(n) => (mechInit = n.mechInit), (n) => (mechWeekly = n.mechWeekly), (n) => (mechCmd = n.mechCmd), (n) => (mechIntro = n.mechIntro)]); __link("src/leak.js", __m, [(n) => (leakWeekly = n.leakWeekly), (n) => (leakCmd = n.leakCmd)]); __link("src/career.js", __m, [(n) => (pickCeoSafe = n.pickCeo), (n) => (career = n.career), (n) => (carryFounder = n.carryFounder), (n) => (careerOnEnd = n.careerOnEnd), (n) => (angelCmd = n.angelCmd), (n) => (angelWeekly = n.angelWeekly), (n) => (whatNow = n.whatNow), (n) => (handoverCheck = n.handoverCheck), (n) => (doHandover = n.doHandover), (n) => (ceoDecide = n.ceoDecide), (n) => (ceoActs = n.ceoActs), (n) => (sideLine = n.sideLine), (n) => (switchIn = n.switchIn), (n) => (empireLine = n.empireLine), (n) => (careerView = n.careerView), (n) => (fund = n.fund), (n) => (findCo = n.findCo), (n) => (checkAmbitions = n.checkAmbitions), (n) => (ambitionsView = n.ambitionsView), (n) => (allLive = n.allLive), (n) => (netWorth = n.netWorth)]); // DEFAULT ALIVE — core engine: state, commands, weekly simulation.
 // Pure: exec(P, input, world) mutates P = { profile, G } and returns text.
 
 
@@ -8648,6 +8840,7 @@ function doTalk(G, seg) {
   const was = seg.read;
   const wgt = was == null ? 1 : Math.max(0.3, n / seg.talks);
   seg.read = was == null ? r : was * (1 - wgt) + r * wgt;
+  seg.readAt = truth;
   readFit(G);
   xp(G, 'product', 1);
   say(G, `🗣  ${n} interviews with ${seg.n}. ${quoteFor(G, truth)} → PMF read ${segRead(seg)} “very disappointed”${was != null ? ` (was ${sePct(was)}%)` : ''}`);
@@ -8769,11 +8962,14 @@ function doSell(G) {
     G.dl.seen = true;
   }
 }
+// the same audience hears you a second and third time in one week: each further push lands softer
+const mktFatigue = (G) => 1 / (1 + 0.45 * (G.wk.mkt || 0));
 function doMarket(G) {
   const s = S(G);
   const crit = chance(G, 0.1);
   brand(G, (6 + G.f.skills.product * 0.8 + G.f.skills.sales * 0.4) * (crit ? 3 : 1));
-  const l = (3 + G.f.skills.product * 0.5 + Math.sqrt(G.co.brand) * 0.25) * s.scale * Math.pow(fitF(G), 0.3) * eff(G) * (crit ? 4 : 1) * Math.sqrt(chanMult(G, 'content')) * lever(G, 'marketing', 45) * gtm(G, 'market');
+  const l = (3 + G.f.skills.product * 0.5 + Math.sqrt(G.co.brand) * 0.25) * s.scale * Math.pow(fitF(G), 0.3) * eff(G) * (crit ? 4 : 1) * Math.sqrt(chanMult(G, 'content')) * lever(G, 'marketing', 45) * gtm(G, 'market') * (0.25 + 0.75 * adoptF(G)) * mktFatigue(G);
+  G.wk.mkt = (G.wk.mkt || 0) + 1;
   addLeads(G, l);
   say(G, crit ? `📣 Your post hits the front page of ${MEDIA.forum}! +${fmtCust(G, l)} leads, brand way up.` : `📣 You write, post, and work the community. +${fmtCust(G, l)} leads.`);
   xp(G, 'product', 0.5);
@@ -9261,6 +9457,14 @@ function endWeek(G, world) {
   marketWeekly(G);
   // real customers are a weekly survey: the more of them, the sharper the PMF read
   if (G.p.launched && G.b.cust >= 1) readFit(G, clamp(12 / Math.sqrt(G.b.cust / 4), 1.5, 9));
+  // the segments you serve are in your customer base: what changes for them shows in their read without a new round of interviews
+  if (G.p.launched && G.b.cust >= 1)
+    for (const sg of servedSegs(G))
+      if (sg.read != null && sg.readAt != null) {
+        const t = clamp(G.p.fit + segBonus(G, sg), 0, 100);
+        sg.read = clamp(sg.read + (t - sg.readAt), 0, 100);
+        sg.readAt = t;
+      }
   if (G.p.launched) fitChange(G, -0.06 - G.rivals.filter((r) => r.alive).length * 0.015);
   if ((G.flags.accel || 0) > G.week) {
     G.p.insight += 0.5;
@@ -9345,6 +9549,14 @@ function endWeek(G, world) {
     const churnW = (s.churn / 4.33) * clamp(1.9 - ff * 0.75, 0.3, 2.4) * G.m.churn * supF * clamp(Math.pow(pf, -0.6), 0.85, 2.4) * (W.support ? 0.7 : 1) * mod(G, 'churn') * mxk(G, 'churn');
     const lost = loseCust(G, prob(G, G.b.cust * churnW));
     if (lost > 0 && sc < 0.5) story(G, `💔 ${lost > 1 ? lost + ' accounts' : 'An account'} churned.`);
+    // a price raise on existing customers keeps costing until their renewals have come up
+    const ps = G.flags.priceShock;
+    if (ps) {
+      if (G.week > ps.until) {
+        delete G.flags.priceShock;
+        story(G, `💲 The renewals since your price increase are through: the customers who were going to leave over it have left${ps.lost ? ` (${fmtCust(G, ps.lost)} in all)` : ''}.`);
+      } else ps.lost = (ps.lost || 0) + loseCust(G, prob(G, G.b.cust * (ps.share || 1) * ps.k));
+    }
     recalcMrr(G);
     W.churnRate = churnW;
     W.conv = conv;
@@ -9741,6 +9953,9 @@ function runCmd0(P, line, world) {
       if (!to) return say(G, `partner <founder> — propose a co-marketing partnership with another player's company. If they accept ('do <#>' in their inbox) you both get 10 weeks of extra leads; bigger partners send more.`);
       if (!G.p.launched) return say(G, `Launch first — nobody partners with a slide deck.`);
       if ((G.flags.partnerUntil || 0) > G.week) return say(G, `You're already in a partnership (${G.flags.partnerUntil - G.week}w left).`);
+      // they already asked you: saying 'partner' back is a yes, not a second proposal
+      const theirs = (G.inbox || []).find((x) => x.k === 'ppartner' && x.d && String(x.d.from).toLowerCase() === to);
+      if (theirs) return runCmd0(P, `do ${theirs.id}`, world);
       if ((G.flags.partnerAsk || 0) > G.week) return say(G, `You proposed a partnership recently. Give it a few weeks.`);
       const aud = clamp(4 + Math.sqrt(G.b.cust / S(G).scale) * 1.2, 4, 40);
       if (world && world.others) {
@@ -9953,30 +10168,66 @@ function runCmd0(P, line, world) {
     }
     case 'price': {
       if (!G.p.launched) return say(G, `Nothing to price yet.`);
-      const v = parseNum(args[0]);
-      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). Raising the price on existing customers always costs you some of them (roughly a third of the increase, in % of customers) — more if they don't love the product yet, and almost double if you raised it within the last six months.`);
-      const old = G.b.price;
+      const gf0 = G.b.gf;
+      // 'price migrate': move the customers still on the old price up to the list price
+      const mig = /^(migrate|move)$/i.test(args[0] || '');
+      if (mig && !gf0) return say(G, `Nobody is on an old price: every customer pays ${money(G.b.price)}.`);
+      const v = mig ? G.b.price : parseNum(args[0]);
+      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}${gf0 ? ` for new customers; ${Math.round(gf0.f * 100)}% of the base still pays the old ${money(gf0.price)} ('price migrate' moves them up)` : ''}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). A raise can be for new customers only ('price <$> new': nobody cancels, the base keeps its old price) or for everyone ('price <$> all': the bill goes up for all of them, and some leave now and more at renewal). A price above what it is worth to them slows sales and raises churn.`);
+      const old = mig ? gf0.price : G.b.price;
       const ref = refPrice(G);
+      const mode = mig ? ((args[1] || '').toLowerCase() === 'confirm' ? 'all' : 'ask') : (args[1] || '').toLowerCase();
       const again = (G.flags.priceUpAt || -99) > G.week - 26;
-      // below what customers think it is worth, an increase costs few of them; at and above it, many
-      const lossP = v > old * 1.03 ? clamp(((v / old - 1) * (0.09 + 0.21 * clamp((v / ref - 0.9) / 0.25, 0, 1)) * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8) : 0;
-      // a change that costs real money today is shown before it happens
-      if (G.b.cust > 0 && (args[1] || '').toLowerCase() !== 'confirm') {
-        const exp = Math.round(G.b.cust * lossP);
+      const up = v / old - 1;
+      const share = mig ? gf0.f : 1; // who gets the new bill
+      // below what customers think it is worth, an increase costs few of them; at and above it, many — and one big jump costs more than the same raise in steps
+      const lossP = v > old * 1.03 ? clamp((up * (0.09 + 0.21 * clamp((v / ref - 0.9) / 0.25, 0, 1)) * (1 + Math.max(0, up - 0.2) * 2.2) * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8) : 0;
+      // the ones who stay grumble until their renewal comes up
+      const later = v > old * 1.1 ? clamp(up * 0.3 * (again ? 1.5 : 1) * (v > ref ? 1.8 : 1), 0, 0.35) : 0;
+      if (v > old * 1.03 && G.b.cust > 0) {
+        const hit = G.b.cust * share;
+        const exp = Math.round(hit * lossP);
+        const exp2 = Math.round((hit - exp) * later);
+        const mrrAll = (G.b.cust - exp - exp2) * v;
+        if (mig && mode === 'ask') {
+          say(G, `💲 Not changed yet. ${fmtCust(G, Math.round(hit))} of your ${fmtCust(G, G.b.cust)} ${S(G).unit} still pay ${money(old)}; new ones pay ${money(v)}. Moving them up: about ${fmtCust(G, Math.max(exp ? 1 : 0, exp))} cancel at once${exp2 ? ` and about ${fmtCust(G, exp2)} more leave over the next quarter as renewals come up` : ''}${v > ref ? ` (they value it at about ${money(ref)}, so ${money(v)} is more than it is worth to them)` : ''}. MRR ends up near ${money((G.b.cust - exp - exp2) * v)} (now ${money(G.b.mrr)}).`);
+          return say(G, `   'price migrate confirm' goes ahead. Leaving them where they are costs nothing but the ${money(hit * (v - old))} a month you are not billing.`);
+        }
+        if (!['all', 'new', 'confirm'].includes(mode)) {
+          say(G, `💲 Not changed yet — ${money(old)} → ${money(v)} is a ${Math.round(up * 100)}% raise, and there are two ways to do it:`);
+          say(G, `   'price ${Math.round(v)} new'  New customers pay ${money(v)}; your ${fmtCust(G, G.b.cust)} existing ${S(G).unit} keep ${money(old)}. Nobody cancels, MRR does not move today, and it rises as the base turns over. ('price migrate' moves the old ones up later.)`);
+          say(G, `   'price ${Math.round(v)} all'  Everyone gets the new bill. About ${fmtCust(G, Math.max(exp ? 1 : 0, exp))} cancel at once${exp2 ? ` and about ${fmtCust(G, exp2)} more leave over the next quarter as renewals come up` : ''}${v > ref ? ` (they value it at about ${money(ref)}, so ${money(v)} is more than it is worth to them)` : ''}${again ? ' — it is your second raise in six months, and they will say so in public' : ''}. MRR ends up near ${money(mrrAll)} (now ${money(G.b.mrr)}).`);
+          return say(G, `   They value it at ~${money(ref)}. ${up > 0.22 ? 'One big jump costs more than the same raise in two steps half a year apart.' : ''}`);
+        }
+        if (mode === 'new') {
+          // one grandfathered group: a second raise folds the earlier one into a blended old price
+          const f = gf0 ? gf0.f : 0;
+          G.b.gf = { f: 1, price: f > 0 ? gf0.price * f + old * (1 - f) : old, at: G.week };
+          G.b.price = v;
+          recalcMrr(G);
+          say(G, `💲 New customers now pay ${money(v)}; everyone already signed keeps ${money(G.b.gf.price)}. Nobody cancels. MRR ${money(G.b.mrr)} today, rising as new customers arrive.`);
+          return say(G, `   ${v > ref * 1.15 ? `${money(v)} is above what customers think it is worth (~${money(ref)}): expect slower sales.` : `'price migrate' moves the old customers up when you are ready to pay for it.`}`);
+        }
+        const lost = Math.min(G.b.cust, Math.round(hit * lossP));
+        if (lost > 0) loseCust(G, lost);
+        G.flags.priceUpAt = G.week;
+        if (later > 0) G.flags.priceShock = { until: G.week + 12, k: 1 - Math.pow(1 - later, 1 / 12), share: G.b.cust > 0 ? Math.max(0, hit - lost) / G.b.cust : 1, lost: 0 };
+        delete G.b.gf; // everyone is on the list price now
+        G.b.price = v;
+        recalcMrr(G);
+        say(G, `💲 ${mig ? `The old-price customers move from ${money(old)} to ${money(v)}` : `Price ${money(old)} → ${money(v)} for everyone`}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase' + (again ? ' — the second one in six months, and they say so publicly.' : '.') : 'Nobody blinks.'}${later > 0 ? ` The rest have the new bill in their inbox; expect more to go as renewals come up over the next quarter.` : ''}`);
+        if (again) brand(G, -6);
+        return say(G, `   MRR now ${money(G.b.mrr)}. ${v > ref * 1.15 ? `This is above what your customers think it's worth (~${money(ref)}) — expect much slower sales and higher churn.` : ''}`);
+      }
+      // a cut (or a first price): shown before it happens when it costs real money today
+      if (G.b.cust > 0 && mode !== 'confirm' && mode !== 'all') {
         const drop = v < old ? 1 - v / old : 0;
-        if ((lossP >= 0.12 && exp >= 1) || drop >= 0.12) {
-          const step = Math.round(Math.min(ref * 0.95, old * 1.2));
-          say(G, `💲 Not changed yet. ${v > old ? `Going from ${money(old)} to ${money(v)} would lose about ${fmtCust(G, Math.max(1, exp))} of your ${fmtCust(G, G.b.cust)} ${S(G).unit} at once (${v > ref ? `they value it at about ${money(ref)}, so ${money(v)} is above what it is worth to them` : 'everyone who signed at the old price gets the new bill'})${again ? ' — and it is your second increase in six months, which nearly doubles the damage' : ''}. MRR would go from ${money(G.b.mrr)} to roughly ${money((G.b.mrr * (v / old)) * (1 - lossP))}.` : `Dropping from ${money(old)} to ${money(v)} moves every existing customer to the lower price: MRR falls from ${money(G.b.mrr)} to about ${money((G.b.mrr * v) / old)} today, in exchange for easier sales later.`}`);
-          return say(G, `   'price ${Math.round(v)} confirm' goes ahead.${v > old && step > old * 1.03 && step < v ? ` A smaller step — 'price ${step}' — costs far fewer of them.` : ''} They currently value it at ~${money(ref)}.`);
+        if (drop >= 0.12) {
+          say(G, `💲 Not changed yet. Cutting from ${money(old)} to ${money(v)} takes MRR from ${money(G.b.mrr)} to about ${money(G.b.cust * v)} today — every customer pays less at once — in exchange for easier sales from here.`);
+          return say(G, `   'price ${Math.round(v)} confirm' goes ahead. They currently value it at ~${money(ref)}.`);
         }
       }
-      if (v > old * 1.03 && G.b.cust > 0) {
-        // existing customers signed up at the old price: an increase always costs some of them, a second one in a year costs more
-        const lost = losePct(G, lossP);
-        G.flags.priceUpAt = G.week;
-        say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase' + (again ? ' — the second one in six months, and they say so publicly.' : '.') : 'Nobody blinks.'}`);
-        if (again) brand(G, -6);
-      } else say(G, `💲 Price ${money(old)} → ${money(v)}.`);
+      say(G, `💲 Price ${money(old)} → ${money(v)}.`);
       G.b.price = v;
       recalcMrr(G);
       return say(G, `   MRR now ${money(G.b.mrr)}. ${v > ref * 1.15 ? `This is above what your customers think it's worth (~${money(ref)}) — expect much slower sales and higher churn.` : v < ref * 0.7 ? `You're leaving money on the table (they value it ~${money(ref)}), but it will sell easily.` : ''}`);
@@ -10012,7 +10263,7 @@ function runCmd0(P, line, world) {
       return layoff(G, n, args[1]);
     }
     case 'hire': {
-      if (G.co.stage < 2 && G.team.length < 6) return say(G, `Bulk hiring through recruiters opens up after a Seed round (or 6+ staff). Use 'recruit <role>' for now.`);
+      if (G.co.stage < 2 && G.team.length < 6 && G.co.cash < 1e6) return say(G, `Bulk hiring through recruiters opens up after a Seed round (or 6+ staff, or $1M in the bank). Use 'recruit <role>' for now.`);
       const n = parseInt(args[0], 10);
       const r = (args[1] || '').toLowerCase();
       if (isNaN(n) || n < 1 || !ROLES[r] || ROLES[r].exec) return say(G, `hire <n> <eng|design|sales|marketing|support|ops>`);
@@ -10164,8 +10415,7 @@ function finalize(P) {
   const afford = Object.entries(PERKS).filter(([k, p]) => !pr.perks.includes(k) && p.cost <= pr.lp);
   if (afford.length) out.push(`  You can afford: ${afford.slice(0, 5).map(([k, p]) => `${p.n} (${p.cost})`).join(' · ')} → 'legacy'`);
   out.push('');
-  out.push(`  ${G.co.name} is over. You are not: ${pay > 0 ? `${money(pay)} lands in your own account, and ` : ''}the same world goes on with the same you in it — your skills, your name${(P.side || []).some((x) => !x.over && x !== G) ? ', the companies a CEO runs for you' : ''}. 'companies' shows where you stand, 'ambitions' what a career can be about, and 'new' starts the next thing.`);
-  out.push(`  The next company is a different game: you pick a THESIS that rewrites its rules (bootstrapped, blitzscale, contrarian, hot market, open core), the MVP takes 25% less work${o.netWorth >= 1e6 ? ', you can put some of this money in' : ''}, and you race ${pr.ghost ? pr.ghost.co : 'this one'}'s numbers week by week.`);
+  out.push(...whatNow(P, G, pay));
   return out;
 }
 
@@ -10227,6 +10477,8 @@ function deliver(P, items) {
       if (G.p.launched) addLeads(G, 8 * S(G).scale);
       out.push(`🌍 THE SCENE passes ${money(it.total)} in combined MRR across ${it.n} companies. A journalist writes “the ${S(G).name} moment”; your name is in paragraph ${ri(G, 2, 9)}. +${it.lp} LP, brand up${G.p.launched ? ', inbound leads' : ''}. (A rising tide — help the others and it rises faster.)`);
     } else if (it.kind === 'partner_ok') {
+      // they said yes to your proposal: their own, crossed-in-the-mail proposal to you is now moot
+      G.inbox = (G.inbox || []).filter((x) => x.k !== 'ppartner');
       G.flags.partnerUntil = G.week + 10;
       G.flags.partnerAud = it.aud || 8;
       out.push(`🤝 ${it.co} (${it.from}) ACCEPTED your partnership. Co-marketing is live for 10 weeks.`);
@@ -10263,6 +10515,7 @@ function sideWeeks(P, world) {
     lines.push(sideLine(g, m0));
   }
   P.G = mine;
+  lines.push(...angelWeekly(P));
   lines.push(...checkAmbitions(P));
   return lines;
 }
@@ -10270,6 +10523,7 @@ function careerCmd(P, cmd, args) {
   const G = P.G && !P.G.over ? P.G : null;
   if (cmd === 'ambitions' || cmd === 'ambition') return [...checkAmbitions(P), ...ambitionsView(P)];
   if (cmd === 'fund') return fund(P, args);
+  if (cmd === 'angel' || cmd === 'invest') return angelCmd(P, args);
   if (cmd === 'handover') {
     const why = handoverCheck(G);
     if (why) return [why];
@@ -10323,13 +10577,13 @@ function exec(P, input, world) {
     const G = P.G;
     career(P);
     // the career: commands that are about the founder, not about one company
-    if (['companies', 'career', 'empire', 'portfolio', 'switch', 'handover', 'fund', 'ambitions', 'ambition', 'networth'].includes(cmd)) {
+    if (['companies', 'career', 'empire', 'portfolio', 'switch', 'handover', 'fund', 'ambitions', 'ambition', 'networth', 'angel', 'invest'].includes(cmd)) {
       out.push(...careerCmd(P, cmd, args));
       continue;
     }
-    if ((!G || G.over) && (P.side || []).some((x) => !x.over)) {
+    if ((!G || G.over) && ((P.side || []).some((x) => !x.over) || career(P).angel.port.some((h) => h.alive))) {
       if (/^(end|e|next|n)$/.test(cmd)) {
-        out.push(`━━ A week as chairman ━━`, ...sideWeeks(P, world), ...careerView(P));
+        out.push((P.side || []).some((x) => !x.over) ? `━━ A week as chairman ━━` : `━━ A week between companies ━━`, ...sideWeeks(P, world), ...careerView(P));
         continue;
       }
       if (/^(status|s|st|dashboard)$/.test(cmd)) {
@@ -10399,7 +10653,7 @@ function exec(P, input, world) {
         if (carried) out.push(`  · This is the same world and the same you: your skills came with you${career(P).wealth >= 1000 ? `, and ${money(career(P).wealth)} of your own money sits outside the company ('fund <$>' puts it in, no dilution)` : ''}.`);
         if ((P.side || []).some((x) => !x.over)) out.push(`  · ${P.side.filter((x) => !x.over).map((x) => x.co.name).join(' and ')} keep${P.side.filter((x) => !x.over).length === 1 ? 's' : ''} running under ${P.side.filter((x) => !x.over).length === 1 ? 'its CEO' : 'their CEOs'} while you build this ('companies').`);
       } else out.push(`You quit your job on a Friday. On Monday it's you, a laptop, ${money(G2.f.savings)} in savings${G2.cof ? ', and ' + G2.cof.name + ' — your cofounder' : ''}.`);
-      out.push(`The idea: a ${s.name.toLowerCase()} startup. You think it's brilliant. The market has not been consulted.`);
+      out.push(`The idea: ${/^[aeiou]/i.test(s.name) ? 'an' : 'a'} ${/^(AI|B2B)\b/.test(s.name) ? s.name.replace(/ (\w)/g, (m, c) => ' ' + c.toLowerCase()) : s.name.toLowerCase()} startup. You think it's brilliant. The market has not been consulted.`);
       out.push(`Three rivals are already out there: ${G2.rivals.map((r) => r.name).join(', ')}.`);
       out.push(...mechIntro(G2));
       out.push('');

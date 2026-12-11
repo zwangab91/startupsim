@@ -19,7 +19,7 @@ import { actsWeekly, setMotion, ladderView } from './acts.js';
 import { arcsWeekly } from './arcs.js';
 import { mechInit, mechWeekly, mechCmd, mechIntro } from './mech.js';
 import { leakWeekly, leakCmd } from './leak.js';
-import { pickCeo as pickCeoSafe, career, carryFounder, careerOnEnd, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth } from './career.js';
+import { pickCeo as pickCeoSafe, career, carryFounder, careerOnEnd, angelCmd, angelWeekly, whatNow, handoverCheck, doHandover, ceoDecide, ceoActs, sideLine, switchIn, empireLine, careerView, fund, findCo, checkAmbitions, ambitionsView, allLive, netWorth } from './career.js';
 
 export const VERSION = 2;
 
@@ -223,6 +223,7 @@ function doTalk(G, seg) {
   const was = seg.read;
   const wgt = was == null ? 1 : Math.max(0.3, n / seg.talks);
   seg.read = was == null ? r : was * (1 - wgt) + r * wgt;
+  seg.readAt = truth;
   readFit(G);
   xp(G, 'product', 1);
   say(G, `🗣  ${n} interviews with ${seg.n}. ${quoteFor(G, truth)} → PMF read ${segRead(seg)} “very disappointed”${was != null ? ` (was ${sePct(was)}%)` : ''}`);
@@ -344,11 +345,14 @@ function doSell(G) {
     G.dl.seen = true;
   }
 }
+// the same audience hears you a second and third time in one week: each further push lands softer
+const mktFatigue = (G) => 1 / (1 + 0.45 * (G.wk.mkt || 0));
 function doMarket(G) {
   const s = S(G);
   const crit = chance(G, 0.1);
   brand(G, (6 + G.f.skills.product * 0.8 + G.f.skills.sales * 0.4) * (crit ? 3 : 1));
-  const l = (3 + G.f.skills.product * 0.5 + Math.sqrt(G.co.brand) * 0.25) * s.scale * Math.pow(fitF(G), 0.3) * eff(G) * (crit ? 4 : 1) * Math.sqrt(chanMult(G, 'content')) * lever(G, 'marketing', 45) * gtm(G, 'market');
+  const l = (3 + G.f.skills.product * 0.5 + Math.sqrt(G.co.brand) * 0.25) * s.scale * Math.pow(fitF(G), 0.3) * eff(G) * (crit ? 4 : 1) * Math.sqrt(chanMult(G, 'content')) * lever(G, 'marketing', 45) * gtm(G, 'market') * (0.25 + 0.75 * adoptF(G)) * mktFatigue(G);
+  G.wk.mkt = (G.wk.mkt || 0) + 1;
   addLeads(G, l);
   say(G, crit ? `📣 Your post hits the front page of ${MEDIA.forum}! +${fmtCust(G, l)} leads, brand way up.` : `📣 You write, post, and work the community. +${fmtCust(G, l)} leads.`);
   xp(G, 'product', 0.5);
@@ -836,6 +840,14 @@ function endWeek(G, world) {
   marketWeekly(G);
   // real customers are a weekly survey: the more of them, the sharper the PMF read
   if (G.p.launched && G.b.cust >= 1) readFit(G, clamp(12 / Math.sqrt(G.b.cust / 4), 1.5, 9));
+  // the segments you serve are in your customer base: what changes for them shows in their read without a new round of interviews
+  if (G.p.launched && G.b.cust >= 1)
+    for (const sg of servedSegs(G))
+      if (sg.read != null && sg.readAt != null) {
+        const t = clamp(G.p.fit + segBonus(G, sg), 0, 100);
+        sg.read = clamp(sg.read + (t - sg.readAt), 0, 100);
+        sg.readAt = t;
+      }
   if (G.p.launched) fitChange(G, -0.06 - G.rivals.filter((r) => r.alive).length * 0.015);
   if ((G.flags.accel || 0) > G.week) {
     G.p.insight += 0.5;
@@ -920,6 +932,14 @@ function endWeek(G, world) {
     const churnW = (s.churn / 4.33) * clamp(1.9 - ff * 0.75, 0.3, 2.4) * G.m.churn * supF * clamp(Math.pow(pf, -0.6), 0.85, 2.4) * (W.support ? 0.7 : 1) * mod(G, 'churn') * mxk(G, 'churn');
     const lost = loseCust(G, prob(G, G.b.cust * churnW));
     if (lost > 0 && sc < 0.5) story(G, `💔 ${lost > 1 ? lost + ' accounts' : 'An account'} churned.`);
+    // a price raise on existing customers keeps costing until their renewals have come up
+    const ps = G.flags.priceShock;
+    if (ps) {
+      if (G.week > ps.until) {
+        delete G.flags.priceShock;
+        story(G, `💲 The renewals since your price increase are through: the customers who were going to leave over it have left${ps.lost ? ` (${fmtCust(G, ps.lost)} in all)` : ''}.`);
+      } else ps.lost = (ps.lost || 0) + loseCust(G, prob(G, G.b.cust * (ps.share || 1) * ps.k));
+    }
     recalcMrr(G);
     W.churnRate = churnW;
     W.conv = conv;
@@ -1316,6 +1336,9 @@ function runCmd0(P, line, world) {
       if (!to) return say(G, `partner <founder> — propose a co-marketing partnership with another player's company. If they accept ('do <#>' in their inbox) you both get 10 weeks of extra leads; bigger partners send more.`);
       if (!G.p.launched) return say(G, `Launch first — nobody partners with a slide deck.`);
       if ((G.flags.partnerUntil || 0) > G.week) return say(G, `You're already in a partnership (${G.flags.partnerUntil - G.week}w left).`);
+      // they already asked you: saying 'partner' back is a yes, not a second proposal
+      const theirs = (G.inbox || []).find((x) => x.k === 'ppartner' && x.d && String(x.d.from).toLowerCase() === to);
+      if (theirs) return runCmd0(P, `do ${theirs.id}`, world);
       if ((G.flags.partnerAsk || 0) > G.week) return say(G, `You proposed a partnership recently. Give it a few weeks.`);
       const aud = clamp(4 + Math.sqrt(G.b.cust / S(G).scale) * 1.2, 4, 40);
       if (world && world.others) {
@@ -1528,30 +1551,66 @@ function runCmd0(P, line, world) {
     }
     case 'price': {
       if (!G.p.launched) return say(G, `Nothing to price yet.`);
-      const v = parseNum(args[0]);
-      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). Raising the price on existing customers always costs you some of them (roughly a third of the increase, in % of customers) — more if they don't love the product yet, and almost double if you raised it within the last six months.`);
-      const old = G.b.price;
+      const gf0 = G.b.gf;
+      // 'price migrate': move the customers still on the old price up to the list price
+      const mig = /^(migrate|move)$/i.test(args[0] || '');
+      if (mig && !gf0) return say(G, `Nobody is on an old price: every customer pays ${money(G.b.price)}.`);
+      const v = mig ? G.b.price : parseNum(args[0]);
+      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}${gf0 ? ` for new customers; ${Math.round(gf0.f * 100)}% of the base still pays the old ${money(gf0.price)} ('price migrate' moves them up)` : ''}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). A raise can be for new customers only ('price <$> new': nobody cancels, the base keeps its old price) or for everyone ('price <$> all': the bill goes up for all of them, and some leave now and more at renewal). A price above what it is worth to them slows sales and raises churn.`);
+      const old = mig ? gf0.price : G.b.price;
       const ref = refPrice(G);
+      const mode = mig ? ((args[1] || '').toLowerCase() === 'confirm' ? 'all' : 'ask') : (args[1] || '').toLowerCase();
       const again = (G.flags.priceUpAt || -99) > G.week - 26;
-      // below what customers think it is worth, an increase costs few of them; at and above it, many
-      const lossP = v > old * 1.03 ? clamp(((v / old - 1) * (0.09 + 0.21 * clamp((v / ref - 0.9) / 0.25, 0, 1)) * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8) : 0;
-      // a change that costs real money today is shown before it happens
-      if (G.b.cust > 0 && (args[1] || '').toLowerCase() !== 'confirm') {
-        const exp = Math.round(G.b.cust * lossP);
+      const up = v / old - 1;
+      const share = mig ? gf0.f : 1; // who gets the new bill
+      // below what customers think it is worth, an increase costs few of them; at and above it, many — and one big jump costs more than the same raise in steps
+      const lossP = v > old * 1.03 ? clamp((up * (0.09 + 0.21 * clamp((v / ref - 0.9) / 0.25, 0, 1)) * (1 + Math.max(0, up - 0.2) * 2.2) * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8) : 0;
+      // the ones who stay grumble until their renewal comes up
+      const later = v > old * 1.1 ? clamp(up * 0.3 * (again ? 1.5 : 1) * (v > ref ? 1.8 : 1), 0, 0.35) : 0;
+      if (v > old * 1.03 && G.b.cust > 0) {
+        const hit = G.b.cust * share;
+        const exp = Math.round(hit * lossP);
+        const exp2 = Math.round((hit - exp) * later);
+        const mrrAll = (G.b.cust - exp - exp2) * v;
+        if (mig && mode === 'ask') {
+          say(G, `💲 Not changed yet. ${fmtCust(G, Math.round(hit))} of your ${fmtCust(G, G.b.cust)} ${S(G).unit} still pay ${money(old)}; new ones pay ${money(v)}. Moving them up: about ${fmtCust(G, Math.max(exp ? 1 : 0, exp))} cancel at once${exp2 ? ` and about ${fmtCust(G, exp2)} more leave over the next quarter as renewals come up` : ''}${v > ref ? ` (they value it at about ${money(ref)}, so ${money(v)} is more than it is worth to them)` : ''}. MRR ends up near ${money((G.b.cust - exp - exp2) * v)} (now ${money(G.b.mrr)}).`);
+          return say(G, `   'price migrate confirm' goes ahead. Leaving them where they are costs nothing but the ${money(hit * (v - old))} a month you are not billing.`);
+        }
+        if (!['all', 'new', 'confirm'].includes(mode)) {
+          say(G, `💲 Not changed yet — ${money(old)} → ${money(v)} is a ${Math.round(up * 100)}% raise, and there are two ways to do it:`);
+          say(G, `   'price ${Math.round(v)} new'  New customers pay ${money(v)}; your ${fmtCust(G, G.b.cust)} existing ${S(G).unit} keep ${money(old)}. Nobody cancels, MRR does not move today, and it rises as the base turns over. ('price migrate' moves the old ones up later.)`);
+          say(G, `   'price ${Math.round(v)} all'  Everyone gets the new bill. About ${fmtCust(G, Math.max(exp ? 1 : 0, exp))} cancel at once${exp2 ? ` and about ${fmtCust(G, exp2)} more leave over the next quarter as renewals come up` : ''}${v > ref ? ` (they value it at about ${money(ref)}, so ${money(v)} is more than it is worth to them)` : ''}${again ? ' — it is your second raise in six months, and they will say so in public' : ''}. MRR ends up near ${money(mrrAll)} (now ${money(G.b.mrr)}).`);
+          return say(G, `   They value it at ~${money(ref)}. ${up > 0.22 ? 'One big jump costs more than the same raise in two steps half a year apart.' : ''}`);
+        }
+        if (mode === 'new') {
+          // one grandfathered group: a second raise folds the earlier one into a blended old price
+          const f = gf0 ? gf0.f : 0;
+          G.b.gf = { f: 1, price: f > 0 ? gf0.price * f + old * (1 - f) : old, at: G.week };
+          G.b.price = v;
+          recalcMrr(G);
+          say(G, `💲 New customers now pay ${money(v)}; everyone already signed keeps ${money(G.b.gf.price)}. Nobody cancels. MRR ${money(G.b.mrr)} today, rising as new customers arrive.`);
+          return say(G, `   ${v > ref * 1.15 ? `${money(v)} is above what customers think it is worth (~${money(ref)}): expect slower sales.` : `'price migrate' moves the old customers up when you are ready to pay for it.`}`);
+        }
+        const lost = Math.min(G.b.cust, Math.round(hit * lossP));
+        if (lost > 0) loseCust(G, lost);
+        G.flags.priceUpAt = G.week;
+        if (later > 0) G.flags.priceShock = { until: G.week + 12, k: 1 - Math.pow(1 - later, 1 / 12), share: G.b.cust > 0 ? Math.max(0, hit - lost) / G.b.cust : 1, lost: 0 };
+        delete G.b.gf; // everyone is on the list price now
+        G.b.price = v;
+        recalcMrr(G);
+        say(G, `💲 ${mig ? `The old-price customers move from ${money(old)} to ${money(v)}` : `Price ${money(old)} → ${money(v)} for everyone`}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase' + (again ? ' — the second one in six months, and they say so publicly.' : '.') : 'Nobody blinks.'}${later > 0 ? ` The rest have the new bill in their inbox; expect more to go as renewals come up over the next quarter.` : ''}`);
+        if (again) brand(G, -6);
+        return say(G, `   MRR now ${money(G.b.mrr)}. ${v > ref * 1.15 ? `This is above what your customers think it's worth (~${money(ref)}) — expect much slower sales and higher churn.` : ''}`);
+      }
+      // a cut (or a first price): shown before it happens when it costs real money today
+      if (G.b.cust > 0 && mode !== 'confirm' && mode !== 'all') {
         const drop = v < old ? 1 - v / old : 0;
-        if ((lossP >= 0.12 && exp >= 1) || drop >= 0.12) {
-          const step = Math.round(Math.min(ref * 0.95, old * 1.2));
-          say(G, `💲 Not changed yet. ${v > old ? `Going from ${money(old)} to ${money(v)} would lose about ${fmtCust(G, Math.max(1, exp))} of your ${fmtCust(G, G.b.cust)} ${S(G).unit} at once (${v > ref ? `they value it at about ${money(ref)}, so ${money(v)} is above what it is worth to them` : 'everyone who signed at the old price gets the new bill'})${again ? ' — and it is your second increase in six months, which nearly doubles the damage' : ''}. MRR would go from ${money(G.b.mrr)} to roughly ${money((G.b.mrr * (v / old)) * (1 - lossP))}.` : `Dropping from ${money(old)} to ${money(v)} moves every existing customer to the lower price: MRR falls from ${money(G.b.mrr)} to about ${money((G.b.mrr * v) / old)} today, in exchange for easier sales later.`}`);
-          return say(G, `   'price ${Math.round(v)} confirm' goes ahead.${v > old && step > old * 1.03 && step < v ? ` A smaller step — 'price ${step}' — costs far fewer of them.` : ''} They currently value it at ~${money(ref)}.`);
+        if (drop >= 0.12) {
+          say(G, `💲 Not changed yet. Cutting from ${money(old)} to ${money(v)} takes MRR from ${money(G.b.mrr)} to about ${money(G.b.cust * v)} today — every customer pays less at once — in exchange for easier sales from here.`);
+          return say(G, `   'price ${Math.round(v)} confirm' goes ahead. They currently value it at ~${money(ref)}.`);
         }
       }
-      if (v > old * 1.03 && G.b.cust > 0) {
-        // existing customers signed up at the old price: an increase always costs some of them, a second one in a year costs more
-        const lost = losePct(G, lossP);
-        G.flags.priceUpAt = G.week;
-        say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase' + (again ? ' — the second one in six months, and they say so publicly.' : '.') : 'Nobody blinks.'}`);
-        if (again) brand(G, -6);
-      } else say(G, `💲 Price ${money(old)} → ${money(v)}.`);
+      say(G, `💲 Price ${money(old)} → ${money(v)}.`);
       G.b.price = v;
       recalcMrr(G);
       return say(G, `   MRR now ${money(G.b.mrr)}. ${v > ref * 1.15 ? `This is above what your customers think it's worth (~${money(ref)}) — expect much slower sales and higher churn.` : v < ref * 0.7 ? `You're leaving money on the table (they value it ~${money(ref)}), but it will sell easily.` : ''}`);
@@ -1587,7 +1646,7 @@ function runCmd0(P, line, world) {
       return layoff(G, n, args[1]);
     }
     case 'hire': {
-      if (G.co.stage < 2 && G.team.length < 6) return say(G, `Bulk hiring through recruiters opens up after a Seed round (or 6+ staff). Use 'recruit <role>' for now.`);
+      if (G.co.stage < 2 && G.team.length < 6 && G.co.cash < 1e6) return say(G, `Bulk hiring through recruiters opens up after a Seed round (or 6+ staff, or $1M in the bank). Use 'recruit <role>' for now.`);
       const n = parseInt(args[0], 10);
       const r = (args[1] || '').toLowerCase();
       if (isNaN(n) || n < 1 || !ROLES[r] || ROLES[r].exec) return say(G, `hire <n> <eng|design|sales|marketing|support|ops>`);
@@ -1739,8 +1798,7 @@ function finalize(P) {
   const afford = Object.entries(PERKS).filter(([k, p]) => !pr.perks.includes(k) && p.cost <= pr.lp);
   if (afford.length) out.push(`  You can afford: ${afford.slice(0, 5).map(([k, p]) => `${p.n} (${p.cost})`).join(' · ')} → 'legacy'`);
   out.push('');
-  out.push(`  ${G.co.name} is over. You are not: ${pay > 0 ? `${money(pay)} lands in your own account, and ` : ''}the same world goes on with the same you in it — your skills, your name${(P.side || []).some((x) => !x.over && x !== G) ? ', the companies a CEO runs for you' : ''}. 'companies' shows where you stand, 'ambitions' what a career can be about, and 'new' starts the next thing.`);
-  out.push(`  The next company is a different game: you pick a THESIS that rewrites its rules (bootstrapped, blitzscale, contrarian, hot market, open core), the MVP takes 25% less work${o.netWorth >= 1e6 ? ', you can put some of this money in' : ''}, and you race ${pr.ghost ? pr.ghost.co : 'this one'}'s numbers week by week.`);
+  out.push(...whatNow(P, G, pay));
   return out;
 }
 
@@ -1802,6 +1860,8 @@ export function deliver(P, items) {
       if (G.p.launched) addLeads(G, 8 * S(G).scale);
       out.push(`🌍 THE SCENE passes ${money(it.total)} in combined MRR across ${it.n} companies. A journalist writes “the ${S(G).name} moment”; your name is in paragraph ${ri(G, 2, 9)}. +${it.lp} LP, brand up${G.p.launched ? ', inbound leads' : ''}. (A rising tide — help the others and it rises faster.)`);
     } else if (it.kind === 'partner_ok') {
+      // they said yes to your proposal: their own, crossed-in-the-mail proposal to you is now moot
+      G.inbox = (G.inbox || []).filter((x) => x.k !== 'ppartner');
       G.flags.partnerUntil = G.week + 10;
       G.flags.partnerAud = it.aud || 8;
       out.push(`🤝 ${it.co} (${it.from}) ACCEPTED your partnership. Co-marketing is live for 10 weeks.`);
@@ -1838,6 +1898,7 @@ function sideWeeks(P, world) {
     lines.push(sideLine(g, m0));
   }
   P.G = mine;
+  lines.push(...angelWeekly(P));
   lines.push(...checkAmbitions(P));
   return lines;
 }
@@ -1845,6 +1906,7 @@ function careerCmd(P, cmd, args) {
   const G = P.G && !P.G.over ? P.G : null;
   if (cmd === 'ambitions' || cmd === 'ambition') return [...checkAmbitions(P), ...ambitionsView(P)];
   if (cmd === 'fund') return fund(P, args);
+  if (cmd === 'angel' || cmd === 'invest') return angelCmd(P, args);
   if (cmd === 'handover') {
     const why = handoverCheck(G);
     if (why) return [why];
@@ -1898,13 +1960,13 @@ export function exec(P, input, world) {
     const G = P.G;
     career(P);
     // the career: commands that are about the founder, not about one company
-    if (['companies', 'career', 'empire', 'portfolio', 'switch', 'handover', 'fund', 'ambitions', 'ambition', 'networth'].includes(cmd)) {
+    if (['companies', 'career', 'empire', 'portfolio', 'switch', 'handover', 'fund', 'ambitions', 'ambition', 'networth', 'angel', 'invest'].includes(cmd)) {
       out.push(...careerCmd(P, cmd, args));
       continue;
     }
-    if ((!G || G.over) && (P.side || []).some((x) => !x.over)) {
+    if ((!G || G.over) && ((P.side || []).some((x) => !x.over) || career(P).angel.port.some((h) => h.alive))) {
       if (/^(end|e|next|n)$/.test(cmd)) {
-        out.push(`━━ A week as chairman ━━`, ...sideWeeks(P, world), ...careerView(P));
+        out.push((P.side || []).some((x) => !x.over) ? `━━ A week as chairman ━━` : `━━ A week between companies ━━`, ...sideWeeks(P, world), ...careerView(P));
         continue;
       }
       if (/^(status|s|st|dashboard)$/.test(cmd)) {
@@ -1974,7 +2036,7 @@ export function exec(P, input, world) {
         if (carried) out.push(`  · This is the same world and the same you: your skills came with you${career(P).wealth >= 1000 ? `, and ${money(career(P).wealth)} of your own money sits outside the company ('fund <$>' puts it in, no dilution)` : ''}.`);
         if ((P.side || []).some((x) => !x.over)) out.push(`  · ${P.side.filter((x) => !x.over).map((x) => x.co.name).join(' and ')} keep${P.side.filter((x) => !x.over).length === 1 ? 's' : ''} running under ${P.side.filter((x) => !x.over).length === 1 ? 'its CEO' : 'their CEOs'} while you build this ('companies').`);
       } else out.push(`You quit your job on a Friday. On Monday it's you, a laptop, ${money(G2.f.savings)} in savings${G2.cof ? ', and ' + G2.cof.name + ' — your cofounder' : ''}.`);
-      out.push(`The idea: a ${s.name.toLowerCase()} startup. You think it's brilliant. The market has not been consulted.`);
+      out.push(`The idea: ${/^[aeiou]/i.test(s.name) ? 'an' : 'a'} ${/^(AI|B2B)\b/.test(s.name) ? s.name.replace(/ (\w)/g, (m, c) => ' ' + c.toLowerCase()) : s.name.toLowerCase()} startup. You think it's brilliant. The market has not been consulted.`);
       out.push(`Three rivals are already out there: ${G2.rivals.map((r) => r.name).join(', ')}.`);
       out.push(...mechIntro(G2));
       out.push('');

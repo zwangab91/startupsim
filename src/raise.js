@@ -154,7 +154,9 @@ export function openRound(G, type, amount, post) {
     const inv = G.inv.find((x) => x.id === ci.id);
     if (inv && !list.some((e) => e.id === inv.id) && R.types.includes(inv.type)) list.push({ id: inv.id, st: 1, status: 'open', stalls: 0, note: 'existing investor' });
   }
-  G.raise = { type, target: amount, post, list, deck: 0, started: G.week, got: 0 };
+  // the deck you prepared before opening the round is the deck you walk in with
+  G.raise = { type, target: amount, post, list, deck: Math.min(9, G.flags.deckPrep || 0), started: G.week, got: 0 };
+  G.flags.deckPrep = 0;
   if (R.safe) G.flags['did_' + type] = true;
   G.st.rounds = (G.st.rounds || 0) + 1;
   say(G, `📣 You're officially raising: ${R.name} — ${money(amount)} at ${money(post)} post-money${R.safe ? ' cap (SAFE, rolling close)' : ' (priced round, needs a lead)'}.`);
@@ -197,7 +199,7 @@ export function showRaise(G) {
     return;
   }
   const R = ROUNDS[r.type];
-  say(G, `── ${R.name}: raising ${money(r.target)} at ${money(r.post)} post${R.safe ? ' cap' : ''} · week ${G.week - r.started + 1} of process · deck ${'★'.repeat(Math.round(r.deck / 3))}${'☆'.repeat(3 - Math.round(r.deck / 3))} · wired so far ${money(r.got)}`);
+  say(G, `── ${R.name}: raising ${money(r.target)} at ${money(r.post)} post${R.safe ? ' cap' : ''} · week ${G.week - r.started + 1} of process · pitch ${'★'.repeat(Math.round(r.deck / 3))}${'☆'.repeat(3 - Math.round(r.deck / 3))} ${r.deck.toFixed(1)}/9 · wired so far ${money(r.got)}`);
   if (r.closing) say(G, `  ⏳ CLOSING with lead in ${r.closing.at - G.week}w — lawyers are papering it.`);
   for (const e of r.list) say(G, invLine(G, e));
 }
@@ -228,7 +230,7 @@ export function pitch(G, key) {
     if (inv.quirk === 'shark') d = 1;
     e.status = 'waiting';
     e.next = G.week + d;
-    say(G, `You ${e.st === 1 ? 'present to the partnership at' : e.st === 2 ? 'open the data room for' : 'push for a decision from'} ${inv.name}. They'll get back to you in ~${d}w.`);
+    say(G, `You ${e.st === 1 ? (inv.type === 'angel' ? 'walk through the whole story over a long coffee with' : 'present to the partnership at') : e.st === 2 ? (inv.type === 'angel' ? 'send your numbers and three customer references to' : 'open the data room for') : 'push for a decision from'} ${inv.name}. They'll get back to you in ~${d}w.`);
   }
   return true;
 }
@@ -288,7 +290,7 @@ function resolvePitch(G, e, inv, live) {
         inv.warm = true;
         rep(G, 1);
         energy(G, 4);
-        say(G, prefix + `“We're in.” 💸 ${money(amt)} SAFE at ${money(r.post)} cap wired. (${pctSold.toFixed(2)}% of the company)`);
+        say(G, prefix + `“We're in.” 💸 ${money(amt)} SAFE at ${money(r.post)} cap wired. (${pctSold.toFixed(2)}% of the company)${r.got > r.target * 1.001 ? ` The round is now oversubscribed: ${money(r.got)} in against the ${money(r.target)} you set out to raise — you chose to take it.` : ''}`);
         story(G, `${inv.name} invested ${money(amt)}.`);
         if (G.st.raised === amt) news(G, `${G.co.name} lands its first outside check: ${money(amt)} from ${inv.name}`);
         return;
@@ -351,7 +353,7 @@ export function deck(G) {
   const r = G.raise;
   if (!r) {
     G.flags.deckPrep = Math.min(6, (G.flags.deckPrep || 0) + 2 + G.f.skills.raise * 0.2);
-    say(G, `You polish your pitch deck and practice the story. It'll help when you raise. (prep ${G.flags.deckPrep.toFixed(0)}/6)`);
+    say(G, `You polish your pitch deck and practice the story. You will open your next round with it (pitch quality ${G.flags.deckPrep.toFixed(1)}/9; before a round you can get it to 6, the rest comes from reworking it against real objections).`);
   } else {
     const gain = Math.max(0.5, (3 + G.f.skills.raise * 0.3) * (1 - r.deck / 9));
     r.deck = Math.min(9, r.deck + gain);

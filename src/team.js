@@ -4,8 +4,12 @@ import { rnd, ri, pick, chance, gauss, clamp, sigmoid, money } from './util.js';
 import { say, story, news, energy, xp, morale, valuation, runwayWeeks, growthMo, dept, spanIssue, effFit, addCash, dilute, debt, later, rep, costs, deptOutput, netBurnW, selfFunded, personalBurnW, empOutput } from './core.js';
 
 export function personName(G) {
-  for (let i = 0; i < 20; i++) {
-    const n = pick(G, FIRST) + ' ' + pick(G, LAST);
+  // two Gretas in a company of twelve is one too many: first names stay unique for as long as the list allows
+  const firsts = new Set([...G.team, ...G.cands, ...(G.cof ? [G.cof] : [])].map((e) => e.name.split(' ')[0]));
+  for (let i = 0; i < 30; i++) {
+    const f = pick(G, FIRST);
+    if (i < 22 && firsts.has(f)) continue;
+    const n = f + ' ' + pick(G, LAST);
     if (!G.team.some((e) => e.name === n) && !G.cands.some((c) => c.name === n) && (!G.cof || G.cof.name !== n)) return n;
   }
   return pick(G, FIRST) + ' ' + pick(G, LAST);

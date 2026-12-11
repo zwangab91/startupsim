@@ -29,7 +29,8 @@ export function milestoneProgress(G, m) {
   }
   return v;
 }
-const aliveNow = (G) => (G.flags.da == null ? defaultAlive(G) : G.flags.da);
+// the weekly verdict is cached, but money that arrived mid-week (a round, a sale) settles it at once
+const aliveNow = (G) => netBurnW(G) <= 0 || runwayWeeks(G) >= 156 || (G.flags.da == null ? defaultAlive(G) : G.flags.da);
 // How much PMF (in displayed %) a feature is expected to add, as far as the founder can tell.
 export function pmfGain(G, f) {
   if (!f.known) return null;
@@ -129,7 +130,7 @@ export function status(G, world) {
   const cashStr = selfFund ? (G.co.cash < 1000 ? `Savings ${money(f.savings)} (self-funded)` : `Cash ${money(G.co.cash)} + savings ${money(f.savings)} (self-funded)`) : `Cash ${money(G.co.cash)}`;
   const nb = (netBurnW(G) + (selfFund ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
   const alive = G.b.mrr > 500 || G.co.cash > 0 ? (aliveNow(G) ? ' · DEFAULT ALIVE ✓' : ' · default dead ✗') : '';
-  out.push(`💰 ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) + '/mo' : 'profit ' + money(-nb) + '/mo'} · runway ${runwayStr(G)}${alive}`);
+  out.push(`💰 ${cashStr} · ${nb > 0 ? 'net burn ' + money(nb) + '/mo' : 'profit ' + money(-nb) + '/mo'} · runway ${runwayStr(G)}${alive}`);
   if (G.p.launched) {
     const g = growthMo(G);
     const h = G.h.mrr.slice(-12);
@@ -183,7 +184,7 @@ export function dash(G, world, profile) {
   const nb = (netBurnW(G) + (selfFund ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
   const cashStr = selfFund ? (G.co.cash < 1000 ? `savings ${money(f.savings)}` : `cash ${money(G.co.cash)} + savings ${money(f.savings)}`) : `cash ${money(G.co.cash)}`;
   const alive = G.p.launched && G.b.mrr > 500 && runwayWeeks(G) !== Infinity ? (aliveNow(G) ? ' · default alive ✓' : ' · default dead ✗') : '';
-  out.push(`═ ${G.co.name} · ${actName(G).split(' · ')[0].replace('ACT', 'Act')} · ${stageName(G)} · W${G.week} · market ${climLabel(G)} ═ ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) : 'profit ' + money(-nb)}/mo · runway ${runwayStr(G)}${alive}`);
+  out.push(`═ ${G.co.name} · ${actName(G).split(' · ')[0].replace('ACT', 'Act')} · ${stageName(G)} · W${G.week} · market ${climLabel(G)} ═ ${cashStr} · ${nb > 0 ? 'net burn ' + money(nb) : 'profit ' + money(-nb)}/mo · runway ${runwayStr(G)}${alive}`);
   let build;
   if (!G.p.launched) build = G.p.built >= G.p.need ? "MVP READY → 'launch'" : null;
   else if (G.p.cur === 'refactor') build = `refactoring (debt ${Math.round(G.p.debt)}%)`;
@@ -276,7 +277,7 @@ export function whyView(G) {
   if (!p) lv.push("pick a segment ('segments', 'target <#>')");
   else if (wantsDone < 2) lv.push(p.kw.includes(false) ? `find ${p.n}' must-haves ('talk ${p.i}', 'support')` : `build their must-haves ('roadmap')`);
   if (priceF(G) < 0.85) lv.push(`you're priced above perceived value — lower price or find a segment that pays more`);
-  if (priceF(G) > 1.2) lv.push(`room to raise price: customers value it at ~${money(refPrice(G))} ('price ${Math.round(Math.min(refPrice(G) * 0.95, G.b.price * 1.25))}' is a step they will accept; big jumps lose some of them)`);
+  if (priceF(G) > 1.2) lv.push(`room to raise price: customers value it at ~${money(refPrice(G))} ('price ${Math.round(Math.min(refPrice(G) * 0.95, G.b.price * 1.2))}' shows what a step costs: for new customers only, or for everyone)`);
   if (G.p.quality < 55) lv.push("quality is hurting conversion ('build polish', designers)");
   if (gap > 8) lv.push('a rival out-classes you (quality)');
   if (G.mk.exp.run.length < expSlots(G)) lv.push("run a growth experiment ('exp')");
@@ -466,7 +467,8 @@ export function financeView(G) {
     out.push(`Unit economics: price ${money(G.b.price)}/mo · churn ${churnMo.toFixed(1)}%/mo · LTV ~${money(ltv)}${G.lastW.cac ? ' · blended CAC ~' + money(G.lastW.cac) + ' → LTV/CAC ' + (ltv / G.lastW.cac > 20 ? '20x+ (you are barely spending to acquire customers)' : (ltv / G.lastW.cac).toFixed(1) + 'x') : ''}`);
     out.push(`Funnel last week: ${fmtCust(G, G.lastW.leadsIn || 0)} new leads (word-of-mouth ${fmtCust(G, G.lastW.wom || 0)}, content ${fmtCust(G, G.lastW.content || 0)}, ads ${fmtCust(G, G.lastW.adLeads || 0)}, outbound ${fmtCust(G, G.lastW.outbound || 0)}) → ${fmtCust(G, G.lastW.newC)} won · conversion ${(100 * (G.lastW.conv || 0)).toFixed(1)}%`);
     const ref = refPrice(G);
-    out.push(`Pricing read: your current customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? `You are priced BELOW perceived value. New customers would pay more without blinking; existing ones signed at ${money(G.b.price)}, so raise in steps — 'price ${Math.round(Math.min(ref * 0.95, G.b.price * 1.25))}' now (the command shows what it costs before anything changes), the next step in six months.` : 'Price is about right.'}`);
+    if (G.b.gf) out.push(`Old pricing: ${Math.round(G.b.gf.f * 100)}% of your ${S(G).unit} still pay ${money(G.b.gf.price)} instead of ${money(G.b.price)} — about ${money(G.b.cust * G.b.gf.f * (G.b.price - G.b.gf.price))} a month you are not billing. 'price migrate' shows what moving them up would cost.`);
+    out.push(`Pricing read: your current customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? `You are priced BELOW perceived value. New customers would pay more without blinking; existing ones signed at ${money(G.b.price)} — 'price ${Math.round(Math.min(ref * 0.95, G.b.price * 1.2))}' shows both ways to raise it (new customers only, or everyone) and what each costs before anything changes.` : 'Price is about right.'}`);
   }
   out.push(`History: MRR ${spark(G.h.mrr.slice(-26))}  cash ${spark(G.h.cash.slice(-26))}`);
   return out;
@@ -510,7 +512,7 @@ export function helpText(topic) {
       'THE GOAL: find who needs it (segments) → product-market fit → revenue → funding → scale → exit (sale or IPO). Every run ends; your LEGACY carries on.',
       '  Repeat yourself less:  `again` redoes last week\'s focus actions · `run` plays that same week up to 4 times in a row (`run 2` for two) and stops when a decision needs you.',
       'If a decision pops up mid-chain, the rest of the line is paused — `choose <n>` answers it and picks the line back up; `go` runs anything still waiting.',
-      'THE CAREER: no company is the end of the game. Sell one, lose one, or `handover` one to a CEO and it keeps running while you found the next — same world, same you, same money. `companies` shows everything you own; `ambitions` is what you are playing for.',
+      'THE CAREER: no company is the end of the game. Sell one, lose one, or `handover` one to a CEO and it keeps running while you found the next — same world, same you, same money. `companies` shows everything you own; `fund <$>` puts your own money into a company and `angel` backs other founders with it; `ambitions` is what you are playing for.',
       'THE STORY: a company grows through four ACTS, each opening with its own decision and new things to do. The `📅 Coming up` line in `status` is your calendar: everything already scheduled that will need you.',
       '',
       'Topics: help product · help growth · help team · help money · help founder · help world · help sector',

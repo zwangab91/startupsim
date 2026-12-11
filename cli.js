@@ -454,7 +454,7 @@ if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
     let ends = 0;
     for (let i = 0; i < cmds.length; i++) {
       const c = cmds[i];
-      const live = (P.G && !P.G.over) || (P.side || []).some((x) => !x.over);
+      const live = (P.G && !P.G.over) || (P.side || []).some((x) => !x.over) || (((P.profile.career || {}).angel || {}).port || []).some((h) => h.alive);
       if (isEnd(c) && live && !(P.G && !P.G.over && P.G.evq && P.G.evq.length)) {
         if (ends >= 4) {
           emit(`(the world clock allows 4 weeks per command line — not run: ${cmds.slice(i).join(', ')})`);

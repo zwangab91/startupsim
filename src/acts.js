@@ -309,7 +309,7 @@ EVENTS.yearend = {
   setup: (G) => {
     const h = G.h.mrr;
     const then = h.length > 52 ? h[h.length - 53] : 0;
-    return { yr: Math.max(1, Math.round(G.week / 52)), then, now: G.b.mrr, cust: G.b.cust, team: G.team.length };
+    return { yr: Math.max(1, Math.round(G.week / 52)), then, now: G.b.mrr, cust: G.b.cust, team: G.team.length, gx: planMult(Math.round(growthMo(G)), 3) };
   },
   title: (G, d) => `Year ${d.yr} in Review`,
   text: (G, d) => {
@@ -318,7 +318,7 @@ EVENTS.yearend = {
     return `Fifty-two weeks. You close the laptop and do the maths nobody else will: MRR ${money(d.then)} → ${money(d.now)}${x ? ` (×${x.toFixed(1)})` : ''}, ${fmtCust(G, d.cust)} ${S(G).unit}, ${d.team ? 'a team of ' + d.team : 'still no team'}, and you own ${G.cap.founder.toFixed(0)}% of it. ${verdict}\nWhat is next year about? Pick one thing; you will be held to it at the next review.`;
   },
   choices: [
-    { l: (G, d) => `Growth: triple it — ${money(Math.max(d.now, 1000) * 3)} MRR by week ${G.week + 52}. (+8 LP)`, r: (G, d) => { G.res = { k: 'grow', t: Math.max(d.now, 1000) * 3, by: G.week + 52 }; G.m.leads = Math.min(1.8, G.m.leads * 1.05); return `It goes on the wall, in numbers too big to ignore. The team takes the hint (leads +5%).`; } },
+    { l: (G, d) => `Growth: ${TIMES[d.gx || 3] || (d.gx || 3) + ' times'} it — ${money(Math.max(d.now, 1000) * (d.gx || 3))} MRR by week ${G.week + 52}${(d.gx || 3) > 3 ? ` (at your current pace, “triple” would be coasting)` : ''}. (+8 LP)`, r: (G, d) => { G.res = { k: 'grow', t: Math.max(d.now, 1000) * (d.gx || 3), by: G.week + 52 }; G.m.leads = Math.min(1.8, G.m.leads * 1.05); return `It goes on the wall, in numbers too big to ignore. The team takes the hint (leads +5%).`; } },
     { l: () => `Discipline: be profitable at the next review. (+6 LP)`, r: (G) => { G.res = { k: 'profit', by: G.week + 52 }; morale(G, 2); return `Default alive, on purpose. You cancel three subscriptions before lunch.`; } },
     { l: () => `Craft: quality 80+ and a 50%+ PMF read by the next review. (+6 LP)`, r: (G) => { G.res = { k: 'product', by: G.week + 52 }; qual(G, 3); return `You open the product as a stranger would and write down everything that makes you wince. It is a long list (quality +3).`; } },
     { l: () => `You: never let your energy fall under 25, all year. (+5 LP)`, r: (G) => { G.res = { k: 'life', by: G.week + 52 }; G.f.energy = Math.min(100, G.f.energy + 20); return `You book a holiday and put it in the shared calendar where everyone can see it (energy +20).`; } },
@@ -411,17 +411,25 @@ EVENTS.update1 = {
   ],
 };
 const PLAN = { 3: { lp: 4, conf: 10, x: 1.06, miss: 8, lo: 0.92 }, 5: { lp: 8, conf: 15, x: 1.14, miss: 14, lo: 0.86 }, 10: { lp: 15, conf: 25, x: 1.28, miss: 22, lo: 0.78 } };
+// the number an investor will believe starts from the pace you are already on: nobody accepts a plan that assumes you slow to a crawl
+const PLAN_PACE = { 3: [0.5, 3, 8], 5: [0.72, 5, 16], 10: [0.95, 10, 40] };
+function planMult(g, k) {
+  const [share, lo, hi] = PLAN_PACE[k];
+  return clamp(Math.round(Math.pow(1 + (clamp(g, 0, 45) / 100) * share, 12)), lo, hi);
+}
+const TIMES = { 2: 'double', 3: 'triple', 4: 'quadruple' };
 EVENTS.act3 = {
   id: 'act3', w: 0, cd: 40,
-  setup: (G) => { const lead = (G.cap.inv || []).slice().sort((a, b) => b.amount - a.amount)[0]; return { who: lead ? lead.name : 'your lead investor', m: Math.max(G.b.mrr, 3000), again: !!G.flags.plans12, hot: !!G.flags.planHot }; },
+  setup: (G) => { const lead = (G.cap.inv || []).slice().sort((a, b) => b.amount - a.amount)[0]; const g = Math.round(growthMo(G)); return { who: lead ? lead.name : 'your lead investor', m: Math.max(G.b.mrr, 3000), again: !!G.flags.plans12, hot: !!G.flags.planHot, g, x: { 3: planMult(g, 3), 5: planMult(g, 5), 10: planMult(g, 10) } }; },
   title: (G, d) => (d.again ? 'The Next Twelve Months' : G.co.stage >= 2 ? `ACT III — Other People's Money` : 'ACT III — The Climb'),
-  text: (G, d) => `${d.again ? `${G.cap.inv.length ? 'The board wants' : 'The team wants'} next year's number.` : G.co.stage >= 2 ? `The wire from ${d.who} clears on a Tuesday. On Wednesday their partner calls: “Congratulations. Now — what do I tell my partnership the next twelve months look like?”` : `${money(G.b.mrr)} a month, and you got here mostly on customers' money. The all-hands goes quiet when someone asks the obvious question: “So what does next year look like?”`}\nYou are at ${money(G.b.mrr)} MRR. ${d.hot ? 'You beat the last plan with quarters to spare, so nobody in the room will accept “triple” again. ' : ''}Whatever you say goes onto a slide you will see again in exactly one year. ${G.cap.inv.length ? 'Investors price the next round off the plan you sell — and they remember the one you miss.' : 'The people who work here will plan their lives around it — and the next investor you meet will ask whether you hit it.'}`,
+  text: (G, d) => `${d.again ? `${G.cap.inv.length ? 'The board wants' : 'The team wants'} next year's number.` : G.co.stage >= 2 ? `The wire from ${d.who} clears on a Tuesday. On Wednesday their partner calls: “Congratulations. Now — what do I tell my partnership the next twelve months look like?”` : `${money(G.b.mrr)} a month, and you got here mostly on customers' money. The all-hands goes quiet when someone asks the obvious question: “So what does next year look like?”`}\nYou are at ${money(G.b.mrr)} MRR${d.g > 0 ? `, growing about ${d.g}% a month` : ''}. ${d.hot ? 'You beat the last plan with quarters to spare, so nobody in the room will accept the careful number again. ' : d.g >= 20 ? 'At that pace nobody in the room will believe a number that assumes you slow to a crawl: the lowest plan they will hear is half your current pace, held for a year. ' : ''}Whatever you say goes onto a slide you will see again in exactly one year. ${G.cap.inv.length ? 'Investors price the next round off the plan you sell — and they remember the one you miss.' : 'The people who work here will plan their lives around it — and the next investor you meet will ask whether you hit it.'}`,
   choices: [3, 5, 10].map((k) => ({
-    l: (G, d) => `${k === 3 ? '“We triple it.”' : k === 5 ? '“Five times.”' : '“Ten times. Go big.”'} ${money(d.m * k)} MRR by week ${G.week + 52}.`,
-    if: (G, d) => k !== 3 || !d.hot,
+    l: (G, d) => { const x = (d.x && d.x[k]) || k; return `${k === 3 ? `“We ${TIMES[x] || `grow ${x} times`}.”` : k === 5 ? `“${x} times.”` : `“${x} times. Go big.”`} ${money(d.m * x)} MRR by week ${G.week + 52} (${Math.round((Math.pow(x, 1 / 12) - 1) * 100)}% a month).`; },
+    if: (G, d) => (k !== 3 || !d.hot) && (k === 3 || !d.x || d.x[k] > d.x[k === 5 ? 3 : 5]),
     r: (G, d) => {
+      const x = (d.x && d.x[k]) || k;
       G.flags.planHot = 0;
-      G.plan = { k, t: d.m * k, base: G.b.mrr, at: G.week, by: G.week + 52 };
+      G.plan = { k, x, t: d.m * x, base: G.b.mrr, at: G.week, by: G.week + 52 };
       G.flags.plans12 = (G.flags.plans12 || 0) + 1;
       agendaAdd(G, G.plan.by, 'the plan you sold comes due', 'plan');
       agendaAdd(G, G.week + 13, 'plan check-in, quarter 1 of 4', 'plancheck');
@@ -433,7 +441,7 @@ EVENTS.act3 = {
       if (!G.arc && G.arcNext != null) G.arcNext = Math.min(G.arcNext, G.week + 2);
       if (k === 5) rep(G, 2);
       if (k === 10) (rep(G, 4), brand(G, 15));
-      const need = (Math.pow(k, 1 / 12) - 1) * 100;
+      const need = (Math.pow(x, 1 / 12) - 1) * 100;
       return `“${k === 3 ? 'Sensible' : k === 5 ? 'Ambitious. Good' : 'That is a fund-returning number'}.” It's on the slide: ${money(G.plan.t)} MRR by week ${G.plan.by} — about ${Math.round(need)}% a month, every month. Hit it and the next round prices ${Math.round((PLAN[k].x - 1) * 100)}% higher; miss it badly and it prices ${Math.round((1 - PLAN[k].lo) * 100)}% lower. ('status' tracks it.)`;
     },
   })),
@@ -486,7 +494,7 @@ function actsFlow(G) {
         rep(G, 2);
         story(G, `📌 THE PLAN, BEATEN EARLY — you promised ${money(p.t)} MRR by week ${p.by}; it is week ${G.week} and you are at ${money(G.b.mrr)}. ${G.cap.inv.length ? 'Your lead investor forwards the update to the whole partnership with one line: “told you.”' : 'The team prints the slide and tapes it to the wall.'} The next round prices ${Math.round((K.x - 1) * 100)}% higher for 30 weeks (+${K.lp} LP) — and a plan you beat in ${w / 13 === 1 ? 'one quarter' : w / 13 + ' quarters'} was not a plan. They want a new number.`);
         G.flags.planHot = 1;
-        news(G, `${G.co.name} beats its ${p.k}× plan ${Math.round((p.by - G.week) / 4.33)} months early`);
+        news(G, `${G.co.name} beats its ${p.x || p.k}× plan ${Math.round((p.by - G.week) / 4.33)} months early`);
       } else if (r >= 1) {
         G.okrLp = (G.okrLp || 0) + K.lp;
         G.board.conf = clamp(G.board.conf + K.conf, 0, 100);
@@ -494,7 +502,7 @@ function actsFlow(G) {
         for (const i of G.inv || []) if (i.type === 'vc' || i.type === 'growth') i.warm = true;
         rep(G, 3);
         story(G, `📌 THE PLAN — you said ${money(p.t)} MRR by week ${p.by}, and you are at ${money(G.b.mrr)}. The slide goes up at the partner meeting with a green tick. Every investor you know is suddenly warm, the next round prices ${Math.round((K.x - 1) * 100)}% higher for the next 30 weeks, and the board trusts your numbers. (+${K.lp} LP)`);
-        news(G, `${G.co.name} hits its ${p.k}× year`);
+        news(G, `${G.co.name} hits its ${p.x || p.k}× year`);
       } else if (r >= 0.7) {
         G.board.conf = clamp(G.board.conf - 3, 0, 100);
         story(G, `📌 THE PLAN — you said ${money(p.t)} MRR; you landed at ${money(G.b.mrr)} (${Math.round(r * 100)}%). Close enough that nobody is angry, far enough that everybody noticed.`);

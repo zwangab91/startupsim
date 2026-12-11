@@ -2,7 +2,10 @@
 
 A startup founder simulator. Quit your job, build a product, find product-market fit,
 raise money, hire a team, and try to reach an exit before the cash runs out.
-Every company ends. Your legacy carries into the next one.
+
+The game is a founder's career, not one company. Nothing ends it: a company can be
+sold, lost, or handed to a CEO while you found the next one in the same world, with the
+same skills, reputation and money. You decide what the career is about.
 
 ## Play
 
@@ -46,7 +49,27 @@ world is first created) and one game week takes 20 real seconds for every founde
 else stays instant. If a decision interrupts a command line, `choose <n>` answers it and
 runs the interrupted commands up to the next `end`; `go` runs whatever is still waiting.
 
+## The career
+
+- `handover` gives a launched company to a CEO (your cofounder, an executive, or your best
+  person). It keeps living one week for each of yours; offers to buy it still come to you
+  as chairman, and `switch <name>` takes the chair back.
+- `start …` founds another company while the first keeps running. A second company gets
+  a thesis that rewrites its rules, a faster MVP and the founder you have become.
+- Money from a sale is yours: `fund <$>` puts it into a company with no dilution, and
+  `angel` backs other founders with it — most of those bets die, a few return the book.
+- `companies` shows everything you own and run; `ambitions` lists open-ended goals (net
+  worth, companies alive at once, revenue someone else runs for you, revenue built with
+  no outside money, angel returns …). Each rung pays legacy points once; none is an ending.
+- `end` with no company of your own lives a week as chairman or investor.
+
 ## What is simulated
+
+- Pricing with consequences: a raise can apply to new customers only (the base is
+  grandfathered until you `price migrate` it) or to everyone, which costs cancellations
+  now and more at renewal; one big jump costs more than the same raise in steps
+- Investor plans that start from the pace you are already on, and acquisition diligence
+  that prices in whatever you left unresolved
 
 - Five customer segments per sector, each with hidden fit, two must-have features,
   willingness to pay, size and a channel that works — discovered through interviews
@@ -97,7 +120,7 @@ runs the interrupted commands up to the next `end`; `go` runs whatever is still 
 
 ## Layout
 
-- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `acts.js`, `arcs.js`, `leak.js`, `mech.js`, `sectors.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
+- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `deals.js`, `acts.js`, `arcs.js`, `leak.js`, `career.js`, `mech.js`, `sectors.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
 - `cli.js`, `play` — terminal client and the file-backed shared world
 - `web/`, `src/view.js`, `server.js` — browser client, its view models and a static dev server
 - `tools/build-web.js` — bundles the browser client into `dist/default-alive.html`
