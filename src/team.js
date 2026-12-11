@@ -72,7 +72,7 @@ export function genCand(G, role, bonus = 0) {
     id: G.nid++, name: personName(G), role, skill, shown,
     lo: clamp(shown - 2 + off, 1, 10), hi: clamp(shown + 2 + off, 1, 10),
     traits, seen: traits.filter((t) => TRAITS[t].vis), interviewed: false,
-    expires: G.week + 4,
+    expires: G.week + 6,
   };
   const ask = defaultAsk(G, c);
   c.ask = ask.salary;
@@ -172,7 +172,7 @@ export function offer(G, c, salary, eq) {
     return false;
   }
   const a = attract(G, c, salary, eq);
-  const p = sigmoid((a - 1.0) * 9);
+  const p = sigmoid((a - 1.06) * 11);
   const r = rnd(G);
   if (r < p || (salary >= c.ask && eq >= c.askEq)) {
     const e = addEmployee(G, c, salary, eq);

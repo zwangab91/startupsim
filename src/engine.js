@@ -4,22 +4,24 @@ import { SECTORS, BACKGROUNDS, FEATURES, SECTOR_FEATURES, ROLES, STAGES, MILESTO
 import { rnd, ri, rf, pick, chance, gauss, clamp, money, parseNum, shuffle, pct } from './util.js';
 import {
   S, say, story, news, later, energy, eff, xp, rep, morale, avgMorale, dept, deptOutput, hasExec, effFit, fitF, qualF, priceF, margin, tam, climF, climLabel,
-  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive,
+  costs, revenueW, netBurnW, runwayWeeks, growthMo, valuation, refPrice, addCash, addCust, unitN, loseCust, losePct, addLeads, recalcMrr, fitChange, qual, debt, brand, rivalPressure, fmtCust, stageName, dilute, defaultAlive,
 } from './core.js';
 import { recruit, interview, offer, fire, layoff, oneOnOne, allHands, hireBatch, arriveHire, teamWeekly, teamView, candLine, findPerson, personName } from './team.js';
 import { genInvestors, openRound, showRaise, pitch, deck, accept, negotiate, cancelRaise, raiseWeekly, capView } from './raise.js';
 import { EVENTS, rollEvents, fireEvent, currentEvent, resolveEvent } from './events.js';
 import { endRun, obituary } from './endgame.js';
-import { status, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress } from './render.js';
+import { status, dash, eventBlock, tip, actionsList, roadmapView, financeView, rivalsView, goalsView, helpText, legacyView, newGameMenu, milestoneProgress, whyView } from './render.js';
+import { initMarket, primary, servedSegs, segBonus, chanMult, marketWeekly, findSeg, sePct, segRead, setTarget, segmentsView, lossReasons, expView, expStart, expWeekly, inboxAdd, inboxWeekly, inboxView, inboxDo, okrWeekly, CHAN } from './market.js';
+import { milestoneLP } from './endgame.js';
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 export function newProfile(name) {
   return { name, lp: 0, lpTotal: 0, perks: [], ach: {}, runs: [], best: 0 };
 }
 
 function mkFeature(G, t) {
-  const cx = 1 + Math.min(G.p.shipped.length, 30) * 0.035;
+  const cx = 1 + Math.min(G.p.shipped.length, 40) * 0.06;
   return { id: G.p.fid++, n: t.n, cost: Math.round((t.cost * cx) / 5) * 5, fx: t.fx, need: clamp(Math.round(gauss(G, t.base, 2.2)), 0, 10), known: 0, est: 0, done: 0 };
 }
 function featurePool(G) {
@@ -31,8 +33,11 @@ function addIdea(G) {
   if (!pool.length) {
     // late game: sequels
     const base = pick(G, FEATURES);
-    const gen = (G.p.gen = (G.p.gen || 1) + 1);
-    const f = mkFeature(G, { n: `${base.n} ${gen}.0`, cost: Math.round(base.cost * 1.5), fx: base.fx, base: base.base - 0.5 });
+    const vers = (G.p.vers = G.p.vers || {});
+    let gen = (vers[base.n] || 1) + 1;
+    while (G.p.backlog.some((x) => x.n === `${base.n} v${gen}`) || G.p.shipped.includes(`${base.n} v${gen}`)) gen++;
+    vers[base.n] = gen;
+    const f = mkFeature(G, { n: `${base.n} v${gen}`, cost: Math.round(base.cost * 1.5), fx: base.fx, base: base.base - 0.5 });
     G.p.backlog.push(f);
     return f;
   }
@@ -58,7 +63,7 @@ export function newRun(profile, o) {
     cof: null,
     p: { need: s.mvp, built: 0, launched: false, launchWeek: null, quality: 30, debt: 0, fit: 0, fitCap: 0, insight: 0, interviews: 0, fitRead: null, reads: 0, mode: 'balanced', backlog: [], queue: [], cur: null, shipped: [], fid: 1 },
     b: { cust: 0, mrr: 0, price: s.arpa, ref: 1, leads: 0, ads: 0, lois: 0, pipe: [] },
-    m: { margin: 0, tam: 1, viral: 0, churn: 1, conv: 1, leads: 1, hype: 0 },
+    m: { margin: 0, tam: 1, viral: 0, churn: 1, conv: 1, leads: 1, hype: 0, out: 1, content: 1, adEff: 1 },
     team: [], cands: [], nid: 1,
     cap: { founder: 100, cof: 0, emp: 0, pool: 0, inv: [] },
     board: { f: 1, i: 0, ind: 0, conf: 70 },
@@ -71,6 +76,7 @@ export function newRun(profile, o) {
     st: { raised: 0, hires: 0, fired: 0, pivots: 0, passes: 0, peakVal: 0, peakMrr: 0, peakTeam: 0, profitWeeks: 0 },
     wk: null, lastW: { newC: 0, lostC: 0 },
     out: [], outbox: [], log: [], tips: true,
+    inbox: [], nib: 0, okr: null, okrLp: 0, lpPaid: 0, mail: [],
   };
   resetWeek(G);
   const f = G.f;
@@ -85,8 +91,10 @@ export function newRun(profile, o) {
   if (G.perks.includes('known')) f.rep += 15;
   // the idea
   const adj = { consumer: -8, marketplace: -5, ai: -3, enterprise: 3 }[o.sector] || 0;
-  G.p.fitCap = clamp(Math.round(gauss(G, 68, 14)) + Math.round(adj / 2), 40, 97);
-  G.p.fit = clamp(ri(G, 10, 30) + (b.fitBonus || 0) + f.skills.product + adj, 5, G.p.fitCap - 8);
+  G.p.fitCap = clamp(Math.round(gauss(G, 54, 8)) + Math.round(adj / 2), 38, 72);
+  G.p.fit = clamp(ri(G, 8, 22) + (b.fitBonus || 0) + f.skills.product + adj, 5, G.p.fitCap - 8);
+  initMarket(G);
+  if (G.perks.includes('headstart')) G.p.built = Math.round(G.p.need * 0.5);
   for (let i = 0; i < 5; i++) addIdea(G);
   G.clim.v = clamp(gauss(G, 0.05, 0.3), -0.6, 0.7);
   if (G.hard) G.clim.v = -0.7;
@@ -130,47 +138,89 @@ const QUOTES = {
   mid: ['“I like it. I\'d be a little annoyed if it disappeared.”', '“It saves me maybe an hour a week.”', '“Pretty good. Missing a couple of things we need.”', '“We use it. Not everyone on the team does.”'],
   high: ['“If you shut this down I will personally riot.”', '“I\'ve told six people about it this month.”', '“Take my money. Seriously, can I pay annually?”', '“This is the first thing I open every morning.”'],
 };
-const quote = (G) => pick(G, QUOTES[effFit(G) >= 62 ? 'high' : effFit(G) >= 40 ? 'mid' : 'low']);
+const quoteFor = (G, fit) => pick(G, QUOTES[fit >= 70 ? 'high' : fit >= 45 ? 'mid' : 'low']);
+const quote = (G) => quoteFor(G, effFit(G));
+const lever = (G, d, k) => 1 + Math.min(2, deptOutput(G, d) / k);
 
 function doCode(G) {
   const crit = chance(G, 0.08);
-  const pts = (3 + G.f.skills.tech * 0.85) * eff(G) * (crit ? 2 : 1);
+  const lev = lever(G, 'eng', 70);
+  const pts = (3 + G.f.skills.tech * 0.85) * eff(G) * (crit ? 2 : 1) * lev;
   G.wk.codePts += pts;
   xp(G, 'tech', 1);
-  say(G, `⌨  You put your head down and code. +${pts.toFixed(0)} build points${crit ? ' — deep flow state, double output!' : ''}.`);
+  say(G, `⌨  ${lev > 1.3 ? 'You unblock the team\'s hardest problem' : 'You put your head down and code'}. +${pts.toFixed(0)} build pts${crit ? ' — flow state, double output!' : ''}`);
 }
 function readFit(G) {
-  const sd = G.perks.includes('scars') ? 4.5 : 9;
-  const r = clamp(G.p.fit + gauss(G, 0, sd), 0, 100);
-  G.p.fitRead = G.p.fitRead == null ? r : G.p.fitRead * 0.55 + r * 0.45;
+  const sd = G.perks.includes('scars') ? 4 : 7;
+  const r = clamp(G.p.fit + G.mk.bonus + gauss(G, 0, sd), 0, 100);
+  const a = Math.max(0.3, 1 / (G.p.reads + 1));
+  G.p.fitRead = G.p.fitRead == null ? r : G.p.fitRead * (1 - a) + r * a;
   G.p.reads++;
 }
-function doTalk(G) {
+function ensureIdea(G, name, seg) {
+  if (G.p.shipped.includes(name)) return null;
+  let f = G.p.backlog.find((x) => x.n === name);
+  if (!f) {
+    const t = [...FEATURES, ...(SECTOR_FEATURES[G.co.sector] || [])].find((x) => x.n === name);
+    if (!t) return null;
+    f = mkFeature(G, t);
+    G.p.backlog.push(f);
+  }
+  f.need = Math.max(f.need, 6);
+  f.known = 2;
+  f.est = f.need;
+  if (seg) f.seg = seg.i;
+  return f;
+}
+function doTalk(G, seg) {
+  const mk = G.mk;
+  if (!seg) seg = primary(G) || mk.segs.slice().sort((x, y) => x.talks - y.talks || x.i - y.i)[0];
   const n = ri(G, 2, 4);
   G.p.interviews += n;
+  seg.talks += n;
   G.p.insight += 1 + G.f.skills.product * 0.15;
   fitChange(G, ((0.12 + G.f.skills.product * 0.03) * eff(G)) / (1 + G.p.interviews / 60));
+  const truth = clamp(G.p.fit + segBonus(G, seg), 0, 100);
+  const sd = (G.perks.includes('scars') ? 5 : 9) / Math.sqrt(1 + seg.talks / 10);
+  const r = clamp(truth + gauss(G, 0, sd), 0, 100);
+  const was = seg.read;
+  const wgt = was == null ? 1 : Math.max(0.3, n / seg.talks);
+  seg.read = was == null ? r : was * (1 - wgt) + r * wgt;
   readFit(G);
   xp(G, 'product', 1);
-  say(G, `🗣  You talk to ${n} ${G.p.launched ? 'users' : 'potential customers'}. ${quote(G)}`);
-  // reveal demand
-  const unknown = shuffle(G, G.p.backlog.filter((f) => f.known < 2)).slice(0, 2);
+  say(G, `🗣  ${n} interviews with ${seg.n}. ${quoteFor(G, truth)} → PMF read ${segRead(seg)} “very disappointed”${was != null ? ` (was ${sePct(was)}%)` : ''}`);
+  const learned = [];
+  const pr = 0.36 + G.f.skills.product * 0.025;
+  const wi = seg.kw.indexOf(false);
+  if (wi >= 0 && chance(G, pr + (wi === 0 ? 0.14 : -0.04))) {
+    seg.kw[wi] = true;
+    const f = ensureIdea(G, seg.wants[wi], seg);
+    learned.push(`MUST-HAVE for them: “${seg.wants[wi]}”${f ? ` (roadmap #${f.id})` : ' ✔ shipped'}`);
+  }
+  if (!seg.kp && chance(G, pr)) (seg.kp = true), learned.push(`they'd pay ~${seg.wtp}× list price`);
+  if (!seg.kc && chance(G, pr)) (seg.kc = true), learned.push(`they find tools via ${CHAN[seg.chan]}`);
+  if (!seg.ks && chance(G, pr)) (seg.ks = true), learned.push(`${seg.size >= 0.24 ? 'large' : seg.size >= 0.17 ? 'medium' : 'niche'} segment (${Math.round(seg.size * 100)}% of the market)`);
+  if (learned.length) say(G, `   · learned: ${learned.join(' · ')}`);
+  const unknown = shuffle(G, G.p.backlog.filter((f) => f.known < 2)).slice(0, 1);
   for (const f of unknown) {
     f.known++;
     f.est = f.known === 2 ? f.need : clamp(f.need + ri(G, -2, 2), 0, 10);
     const st = '★'.repeat(Math.round(f.est / 2)) + '☆'.repeat(5 - Math.round(f.est / 2));
-    say(G, `   · On “${f.n}”: ${f.est >= 7 ? 'eyes light up' : f.est >= 4 ? 'polite interest' : 'shrugs'} — demand ${st}${f.known === 1 ? ' (rough)' : ' (confirmed)'}`);
+    say(G, `   · on “${f.n}” (#${f.id}): ${f.est >= 7 ? 'eyes light up' : f.est >= 4 ? 'polite interest' : 'shrugs'} — general demand ${st}${f.known === 1 ? ' (rough)' : ' (confirmed)'}`);
   }
-  if (chance(G, 0.35) || G.p.backlog.length < 3) {
+  if (chance(G, 0.3) || G.p.backlog.length < 3) {
     const f = addIdea(G);
-    say(G, `   · New idea from the conversations: “${f.n}” added to the roadmap.`);
+    say(G, `   · new idea: “${f.n}” added to the roadmap (#${f.id}).`);
   }
   if (!G.p.launched && chance(G, 0.4)) {
     addLeads(G, ri(G, 1, 2) * S(G).scale);
-    say(G, `   · One of them asks to be told the moment it launches. (waitlist +)`);
+    say(G, `   · one of them wants to know the moment it launches. (waitlist +)`);
   }
-  if (G.p.fit >= G.p.fitCap - 4 && G.p.interviews >= 8 && G.p.fitCap < 70) say(G, `   · A nagging pattern: people LIKE it, nobody NEEDS it. This idea may have a ceiling. (A 'pivot' re-rolls the market.)`);
-  say(G, `   PMF read: ${G.p.fitRead >= 72 ? 'strong pull' : G.p.fitRead >= 58 ? 'real interest' : G.p.fitRead >= 42 ? 'lukewarm' : 'weak'} · ${Math.round(clamp(G.p.fitRead * 0.6, 0, 100))}% would be “very disappointed” without it (40%+ = product-market fit).`);
+  if (!primary(G) && G.p.interviews >= 8 && !G.flags.tgtHint) {
+    G.flags.tgtHint = true;
+    say(G, `   💡 Different kinds of customers react very differently. 'segments' shows what you've learned; 'talk <#>' digs into one; 'target <#>' commits to it.`);
+  }
+  if (G.p.fit >= G.p.fitCap - 4 && G.p.interviews >= 12 && primary(G) && segBonus(G, primary(G)) < 8) say(G, `   · A nagging pattern: this crowd LIKES it, nobody NEEDS it. Try another segment — or a 'pivot'.`);
 }
 function doSell(G) {
   const s = S(G);
@@ -186,16 +236,16 @@ function doSell(G) {
     return;
   }
   const conv = baseConv(G);
-  const tries = (2 + sk * 0.6) * s.scale * eff(G);
+  const tries = (4 + sk) * s.scale * eff(G) * lever(G, 'sales', 45) * (G.mk.vol || 1);
   const used = Math.min(G.b.leads, tries);
-  const rate = clamp(conv * 2.2 + sk * 0.02, 0.02, 0.8);
+  const rate = clamp(conv * 4 * Math.sqrt(chanMult(G, 'sales')) + sk * 0.022, 0.03, 0.8);
   let won = used * rate;
   let msg = '';
   if (used < tries) {
     const cold = (tries - used) * 0.5;
     won += cold * rate * 0.5;
     addLeads(G, cold * 0.5);
-    msg = ' (pipeline was thin — you spent time cold-calling)';
+    msg = " (pipeline is thin — mostly cold calls; 'market' or experiments fill it)";
   }
   G.b.leads -= used;
   const n = prob(G, won);
@@ -208,13 +258,13 @@ function doSell(G) {
       recalcMrr(G);
       say(G, `📞 You sell. Closed ${fmtCust(G, n)} new ${unitN(G, n)} (+${money(n * G.b.price)} MRR).${msg}`);
     }
-  } else say(G, `📞 You sell all day. Lots of “maybe next quarter.” Nothing closed.${msg}`);
+  } else say(G, `📞 You sell all day. Nothing closed — ${G.wk.lossWhy || lossReasons(G).list[0] || '“maybe next quarter”'}.${msg}`);
 }
 function doMarket(G) {
   const s = S(G);
   const crit = chance(G, 0.1);
   brand(G, (6 + G.f.skills.product * 0.8 + G.f.skills.sales * 0.4) * (crit ? 3 : 1));
-  const l = (3 + G.f.skills.product * 0.5 + Math.sqrt(G.co.brand) * 0.25) * s.scale * Math.pow(fitF(G), 0.3) * eff(G) * (crit ? 4 : 1);
+  const l = (3 + G.f.skills.product * 0.5 + Math.sqrt(G.co.brand) * 0.25) * s.scale * Math.pow(fitF(G), 0.3) * eff(G) * (crit ? 4 : 1) * Math.sqrt(chanMult(G, 'content')) * lever(G, 'marketing', 45);
   addLeads(G, l);
   say(G, crit ? `📣 Your post hits the front page of ${MEDIA.forum}! +${fmtCust(G, l)} leads, brand way up.` : `📣 You write, post, and work the community. +${fmtCust(G, l)} leads.`);
   xp(G, 'product', 0.5);
@@ -226,7 +276,13 @@ function doSupport(G) {
   qual(G, 1);
   fitChange(G, 0.3);
   readFit(G);
-  const f = G.p.backlog.filter((x) => x.known < 2)[0];
+  let f = G.p.backlog.filter((x) => x.known < 2)[0];
+  const pseg = primary(G);
+  if (pseg && pseg.kw.includes(false) && chance(G, 0.5)) {
+    const wi = pseg.kw.indexOf(false);
+    pseg.kw[wi] = true;
+    f = ensureIdea(G, pseg.wants[wi], pseg) || f;
+  }
   if (f) {
     f.known = 2;
     f.est = f.need;
@@ -312,7 +368,7 @@ function prob(G, x) {
 }
 function baseConv(G) {
   const compF = 1 - clamp((rivalPressure(G) - G.p.quality) / 250, 0, 0.3);
-  return clamp(0.03 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * compF, 0.002, 0.16);
+  return clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * compF, 0.002, 0.09);
 }
 
 // ───────────────────────── build ─────────────────────────
@@ -321,7 +377,7 @@ function shipFeature(G, f) {
   G.p.shipped.push(f.n);
   const ins = 1 + Math.min(G.p.insight, 25) * 0.02;
   const room = clamp((G.p.fitCap - G.p.fit) / 35, 0.12, 1);
-  const gain = ((f.need - 2) * 0.7 * ins + (f.fx === 'fit' ? 1 : 0)) * (f.need > 2 ? room : 1);
+  const gain = ((f.need - 2) * 0.5 * ins + (f.fx === 'fit' ? 1 : 0)) * (f.need > 2 ? room : 1);
   const before = G.p.fit;
   fitChange(G, gain);
   const m = G.m;
@@ -341,7 +397,13 @@ function shipFeature(G, f) {
   qual(G, { ship: -1.5, balanced: 0.5, craft: 2.5 }[G.p.mode]);
   G.flags.shipSince = (G.flags.shipSince || 0) + 1;
   if (G.p.launched && G.flags.shipSince >= 4 && G.week - (G.flags.lastLaunch || 0) >= 26) G.flags.canRelaunch = true;
-  const react = f.need >= 7 ? 'Users are thrilled — this is what they wanted.' : f.need >= 4 ? 'A solid, appreciated improvement.' : 'Crickets. Nobody asked for this.';
+  let react = f.need >= 7 ? 'Users are thrilled — this is what they wanted.' : f.need >= 4 ? 'A solid, appreciated improvement.' : 'Crickets. Nobody asked for this.';
+  const fans = G.mk.segs.filter((x) => x.wants.includes(f.n));
+  for (const x of fans) x.kw[x.wants.indexOf(f.n)] = true;
+  const sv = fans.filter((x) => G.mk.served.includes(x.i));
+  if (sv.length) react = `🎯 A must-have for ${sv.map((x) => x.n).join(' & ')} — their PMF jumps (+8 fit).`;
+  else if (fans.length) react += ` (${fans.map((x) => x.n).join(' & ')} would love this — you're not targeting them.)`;
+  G.wk.fitGain = (G.wk.fitGain || 0) + gain;
   const capped = before + gain > G.p.fitCap + 0.5 ? ' (PMF is near this idea\'s ceiling.)' : '';
   story(G, `🚢 Shipped “${f.n}”. ${react}${f.fx === 'arpa' ? ' Customers now see more value — room to raise price.' : ''}${capped}`);
 }
@@ -365,7 +427,7 @@ function applyBuild(G, pts) {
     return;
   }
   if (p.cur === 'polish') {
-    qual(G, pts / 9);
+    qual(G, pts / 7);
     if (p.quality >= 96) {
       story(G, 'The product is polished to a mirror shine.');
       p.cur = p.queue.shift() ?? null;
@@ -396,10 +458,12 @@ function applyBuild(G, pts) {
 }
 
 // ───────────────────────── world tick ─────────────────────────
-function worldTick(G) {
+function worldTick(G, world) {
   const before = climLabel(G);
-  G.clim.v = clamp(G.clim.v + gauss(G, 0, 0.045) - G.clim.v * 0.012, -1, 1);
-  if (chance(G, 0.012)) {
+  const shared = world && typeof world.clim === 'number' && !G.hard;
+  if (shared) G.clim.v = clamp(world.clim, -1, 1);
+  else G.clim.v = clamp(G.clim.v + gauss(G, 0, 0.045) - G.clim.v * 0.012, -1, 1);
+  if (!shared && chance(G, 0.012)) {
     if (chance(G, 0.55)) {
       G.clim.v = clamp(G.clim.v - rf(G, 0.4, 0.7), -1, 1);
       story(G, `📉 MARKETS: ${pick(G, ['Rate hikes spook investors.', 'A famous unicorn implodes; VCs freeze.', 'Tech stocks shed 30% in a month.', 'LPs pull back. Funds stop deploying.'])} Funding climate → ${climLabel(G)}.`);
@@ -407,11 +471,11 @@ function worldTick(G) {
       G.clim.v = clamp(G.clim.v + rf(G, 0.3, 0.6), -1, 1);
       story(G, `📈 MARKETS: ${pick(G, ['A blockbuster IPO reopens the window.', 'Mega-funds announce record raises.', 'FOMO is back. Term sheets in 48 hours.'])} Funding climate → ${climLabel(G)}.`);
     }
-  } else if (before !== climLabel(G)) story(G, `Funding climate shifts: ${before} → ${climLabel(G)}.`);
+  } else if (before !== climLabel(G)) story(G, `${shared && Math.abs(G.clim.v) > 0.5 ? '📰 MARKETS: ' : ''}Funding climate shifts: ${before} → ${climLabel(G)}.`);
   if (G.clim.v < -0.55) G.flags.sawWinter = true;
   for (const r of G.rivals) {
     if (!r.alive) continue;
-    r.str = clamp(r.str + rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5), 5, 95);
+    r.str = clamp(r.str + rf(G, -0.1, 0.55) + Math.min(r.funding / 5e7, 0.5) + (G.b.mrr > 40000 ? 0.25 : 0), 5, 97);
     if (chance(G, 0.014 * climF(G))) {
       const amt = Math.round((r.funding * rf(G, 1.5, 4) + rf(G, 1e6, 6e6)) / 1e5) * 1e5;
       r.funding += amt;
@@ -457,6 +521,15 @@ function processPending(G) {
         addCash(G, p.d.amt);
         story(G, `${p.d.why}: ${money(p.d.amt)}.`);
         break;
+      case 'note':
+        story(G, p.d.text);
+        break;
+      case 'banker': {
+        G.flags.banker = 0;
+        const hot = growthMo(G) > 8 ? 1.25 : 1;
+        fireEvent(G, 'acqoffer', { co: pick(G, BIGCOS), price: Math.round((valuation(G) * rf(G, 0.9, 1.5) * hot) / 1e5) * 1e5 });
+        break;
+      }
       case 'believer': {
         const pctSold = (100000 / 4e6) * 100;
         dilute(G, pctSold / 100);
@@ -537,7 +610,7 @@ function checkMilestones(G) {
 }
 
 // ───────────────────────── the week ─────────────────────────
-function endWeek(G) {
+function endWeek(G, world) {
   const s = S(G);
   const sc = s.scale;
   const W = G.wk;
@@ -548,7 +621,7 @@ function endWeek(G) {
   const engOut = deptOutput(G, 'eng', 'eng');
   const desOut = deptOutput(G, 'eng', 'design');
   pts += engOut + desOut * 0.3;
-  if (G.cof && G.cof.role === 'tech') pts += G.cof.skill * 1.3 * (0.6 + G.cof.conviction / 250);
+  if (G.cof && G.cof.role === 'tech') pts += G.cof.skill * 3.4 * (0.6 + G.cof.conviction / 250);
   if (G.flags.contractWeeks > 0) {
     pts += 13;
     debt(G, 1.2);
@@ -560,8 +633,10 @@ function endWeek(G) {
     else (G.flags.buildPenalty = null), (G.flags.buildPenaltyWeeks = 0);
   }
   if ((G.flags.distracted || 0) > G.week) mult *= 0.5;
+  W.build = { you: W.codePts, team: pts - W.codePts, mult, total: pts * mult };
   applyBuild(G, pts * mult);
-  qual(G, desOut * 0.1 - G.p.debt / 220 + (G.p.mode === 'craft' ? 0.15 : 0));
+  qual(G, desOut * 0.04 - G.p.debt / 220 + (G.p.mode === 'craft' ? 0.15 : 0));
+  marketWeekly(G);
   if (G.p.launched) fitChange(G, -0.06 - G.rivals.filter((r) => r.alive).length * 0.015);
   if ((G.flags.accel || 0) > G.week) {
     G.p.insight += 0.5;
@@ -571,18 +646,23 @@ function endWeek(G) {
   // growth
   if (G.p.launched) {
     const ff = fitF(G), qf = qualF(G), pf = priceF(G);
-    const sat = clamp(1 - G.b.cust / (tam(G) * 0.5), 0.03, 1);
-    const conv = baseConv(G);
-    const wom = G.b.cust * (s.viral + G.m.viral) * ff * qf * sat;
+    const sat = clamp(1 - Math.pow(G.b.cust / (tam(G) * 0.5), 0.6), 0.03, 1); // early adopters run out long before the market does
+    const h2h = world && world.others && primary(G) ? world.others().filter((o) => o.sector === G.co.sector && o.seg === primary(G).n && o.mrr > 0) : [];
+    if (h2h.length && (G.flags.h2hSaid || 0) <= G.week) {
+      G.flags.h2hSaid = G.week + 12;
+      story(G, `⚔ ${h2h.map((o) => `${o.co} (${o.player})`).join(' and ')} ${h2h.length > 1 ? 'are' : 'is'} also selling to ${primary(G).n}. Deals are getting competitive.`);
+    }
+    const conv = baseConv(G) * Math.max(0.8, 1 - 0.07 * h2h.length);
+    const wom = G.b.cust * (s.viral + G.m.viral) * ff * qf * sat * chanMult(G, 'viral');
     const mkOut = deptOutput(G, 'marketing');
-    G.co.brand *= 0.985;
-    brand(G, mkOut * 1.1);
-    const content = Math.pow(G.co.brand, 0.85) * 0.07 * sc * Math.pow(ff, 0.4) * sat;
-    const satScale = (2500 + G.co.brand * 6) * (1 + G.co.stage * 0.6) * Math.sqrt(G.m.tam);
-    const adLeads = G.b.ads > 0 ? (G.b.ads / ((s.leadCost * (1 + G.b.ads / satScale) * (1 + Math.max(0, G.clim.v) * 0.2)) / (1 + mkOut * 0.02))) * sat : 0;
-    const salesOut = deptOutput(G, 'sales') + (G.cof && G.cof.role === 'biz' ? G.cof.skill * 1.2 * (0.6 + G.cof.conviction / 250) : 0);
-    const outbound = salesOut * 0.35 * sc * sat;
-    const partner = (G.flags.partnerUntil || 0) > G.week ? (8 + G.b.cust * 0.012 / sc) * sc : 0;
+    G.co.brand *= 0.975;
+    brand(G, mkOut * 0.6);
+    const content = (Math.pow(G.co.brand, 0.85) * 0.07 * sc * Math.pow(ff, 0.4) * chanMult(G, 'content') * (G.m.content || 1) + mkOut * 0.2 * sc) * sat;
+    const satScale = (2500 + G.co.brand * 6) * (1 + G.co.stage * 0.6) * Math.sqrt(G.m.tam) * (G.mk.vol || 1);
+    const adLeads = G.b.ads > 0 ? (G.b.ads / ((s.leadCost * (1 + G.b.ads / satScale) * (1 + Math.max(0, G.clim.v) * 0.2)) / (1 + mkOut * 0.008))) * sat * chanMult(G, 'ads') * (G.m.adEff || 1) : 0;
+    const salesOut = deptOutput(G, 'sales') + (G.cof && G.cof.role === 'biz' ? G.cof.skill * 3.2 * (0.6 + G.cof.conviction / 250) : 0);
+    const outbound = salesOut * 0.45 * sc * sat * chanMult(G, 'sales') * (G.m.out || 1);
+    const partner = (G.flags.partnerUntil || 0) > G.week ? (6 + (G.flags.partnerAud || 8) + (G.b.cust * 0.012) / sc) * sc : 0;
     addLeads(G, content + adLeads + outbound + partner);
     const pool = G.b.leads;
     const cap = salesOut * 1.2 * sc;
@@ -613,14 +693,14 @@ function endWeek(G) {
     if (got > 0 && sc < 0.5) story(G, `✍ Signed ${got > 1 ? got + ' new accounts' : pick(G, ENT_NAMES)}! (+${money(got * G.b.price)} MRR)`);
     // churn
     const supOut = deptOutput(G, 'support');
-    const supCap = 8000 + supOut * 18000 + (W.support ? 15000 : 0);
+    const supCap = 8000 + supOut * 7000 + (W.support ? 15000 : 0);
     const load = G.b.mrr / supCap;
     const supF = load > 1 ? 1 + Math.min(0.6, (load - 1) * 0.12) : load < 0.7 ? 0.92 : 1;
     if (load > 1.5 && !G.flags.supWarn) {
       G.flags.supWarn = G.week;
       story(G, `🎧 Support is drowning — tickets go unanswered and churn is rising. ('recruit support')`);
     }
-    const churnW = (s.churn / 4.33) * clamp(1.9 - ff * 0.75, 0.3, 2.4) * G.m.churn * supF * Math.pow(pf, -0.5) * (W.support ? 0.7 : 1);
+    const churnW = (s.churn / 4.33) * clamp(1.9 - ff * 0.75, 0.3, 2.4) * G.m.churn * supF * clamp(Math.pow(pf, -0.6), 0.85, 2.4) * (W.support ? 0.7 : 1);
     const lost = loseCust(G, prob(G, G.b.cust * churnW));
     if (lost > 0 && sc < 0.5) story(G, `💔 ${lost > 1 ? lost + ' accounts' : 'An account'} churned.`);
     recalcMrr(G);
@@ -631,6 +711,16 @@ function endWeek(G) {
     W.adLeads = adLeads;
     W.outbound = outbound;
     W.leadsIn = content + adLeads + outbound + partner;
+    W.partner = partner;
+    W.worked = pool;
+    const lr = lossReasons(G);
+    W.loss = lr.list;
+    if (lr.reveal && primary(G)) {
+      ensureIdea(G, lr.reveal, primary(G));
+      story(G, `💡 Lost-deal notes keep saying it: ${primary(G).n} need “${lr.reveal}”. (It's on the roadmap now.)`);
+    }
+    // stagnation tracking
+    if (G.b.mrr > (G.flags.flatPeak || 0) * 1.1) (G.flags.flatPeak = G.b.mrr), (G.flags.flatSince = G.week);
     const spend = G.b.ads + ((dept(G, 'marketing').reduce((a, e) => a + e.salary, 0) + dept(G, 'sales').reduce((a, e) => a + e.salary, 0)) * 1.2) / 52;
     W.cac = spend > 0 && W.newC > 0 ? spend / Math.max(W.newC - wom, 1) : 0;
   } else if (G.cof && G.cof.role === 'biz' && chance(G, 0.25)) {
@@ -657,7 +747,7 @@ function endWeek(G) {
   teamWeekly(G);
   G.st.peakTeam = Math.max(G.st.peakTeam, G.team.length);
   raiseWeekly(G);
-  worldTick(G);
+  worldTick(G, world);
 
   // board
   if (G.co.stage >= 3) {
@@ -679,6 +769,15 @@ function endWeek(G) {
   G.st.peakMrr = Math.max(G.st.peakMrr, G.b.mrr);
 
   processPending(G);
+  if (!G.over) {
+    expWeekly(G);
+    inboxWeekly(G);
+    okrWeekly(G);
+    if (G.st.raised > 0 && G.p.launched && G.co.stage <= 2 && G.week - (G.flags.flatSince ?? G.week) >= 30 && (G.flags.zombieAt || 0) <= G.week) {
+      G.flags.zombieAt = G.week + 26;
+      fireEvent(G, 'zombie');
+    }
+  }
   if (G.co.stage >= 3 && G.flags.nextBoard && G.flags.nextBoard <= G.week && !G.over) {
     G.flags.nextBoard = G.week + 13;
     fireEvent(G, 'boardmeeting');
@@ -725,21 +824,31 @@ function endWeek(G) {
   if (G.log.length > 60) G.log = G.log.slice(-60);
   G.lastW = W;
   resetWeek(G);
-  say(G, `━━━ Week ${G.week - 1} is over ━━━`);
-  for (const l of lines.slice(0, 12)) say(G, ' • ' + l);
-  if (lines.length > 12) say(G, ` • …and ${lines.length - 12} more ('log')`);
-  if (G.lastW.idle && G.p.launched) say(G, ` • Engineers had nothing assigned and puttered on cleanup. ('build <#>')`);
-  if (G.p.launched && chance(G, 0.3) && !G.over) say(G, ` 💬 Customer email: ${quote(G)}`);
+  const prevM = G.h.mrr.length >= 2 ? G.h.mrr[G.h.mrr.length - 2] : 0;
+  const dM = G.b.mrr - prevM;
+  let head;
+  if (G.p.launched) head = `+${fmtCust(G, W.newC)} −${fmtCust(G, W.lostC)} ${s.unit} · MRR ${money(G.b.mrr)} (${dM >= 0 ? '+' : '−'}${money(Math.abs(dM))})`;
+  else head = `MVP ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}%${W.build && W.build.total > 0 ? ` (+${Math.round(W.build.total)} pts)` : ''}`;
+  say(G, `━━ Week ${G.week - 1} ━━ ${head}`);
+  for (const l of lines.slice(0, 10)) say(G, ' • ' + l);
+  if (lines.length > 10) say(G, ` • …and ${lines.length - 10} more ('log')`);
+  if (G.p.launched && W.leadsIn != null) {
+    const src = [['content', W.content], ['ads', W.adLeads], ['outbound', W.outbound], ['word-of-mouth', W.wom], ['partners', W.partner]].filter((x) => x[1] >= 0.5).sort((x, y) => y[1] - x[1]).map((x) => `${x[0]} ${fmtCust(G, x[1])}`);
+    say(G, ` funnel: ${src.length ? src.join(' · ') : 'no inbound leads'} → ${fmtCust(G, W.newC)} won${W.loss && W.loss.length ? ' · lost deals say: ' + W.loss.join(', ') : ''}`);
+  }
+  if (G.p.launched && W.build && W.build.total > 0.5 && W.build.mult < 0.8) say(G, ` build: ${Math.round(W.build.you + W.build.team)} pts × ${W.build.mult.toFixed(2)} (tech debt ${Math.round(G.p.debt)}%${G.p.mode !== 'balanced' ? ', ' + G.p.mode + ' mode' : ''}) = ${Math.round(W.build.total)}`);
+  if (G.lastW.idle && G.p.launched) say(G, ` • Engineering has nothing assigned — cleanup only. ('build <#>')`);
+  if (G.p.launched && chance(G, 0.18) && !G.over) say(G, ` 💬 Customer email: ${quote(G)}`);
   if (max === 0 && !G.over) say(G, ` 🏖  You're away this week. The company runs without you. ('end' to continue)`);
 }
 
 // ───────────────────────── command dispatch ─────────────────────────
-const ALIASES = { s: 'status', st: 'status', a: 'actions', e: 'end', next: 'end', n: 'end', c: 'choose', ch: 'choose', fin: 'finance', money: 'finance', t: 'team', r: 'roadmap', product: 'roadmap', backlog: 'roadmap', candidates: 'cands', investors: 'raise', market: 'market', rivals: 'rivals', competitors: 'rivals', goals: 'goals', milestones: 'goals', '1:1': '1on1', oneonone: '1on1', '?': 'help', h: 'help', sleep: 'rest', vacation: 'rest', interviews: 'talk', dev: 'code', sales: 'sell', mkt: 'market', lb: 'rank', leaderboard: 'rank', chat: 'say', achievements: 'legacy', captable: 'cap' };
-const INFO = new Set(['status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?']);
+const ALIASES = { s: 'status', st: 'status', a: 'actions', e: 'end', next: 'end', n: 'end', c: 'choose', ch: 'choose', fin: 'finance', money: 'finance', t: 'team', r: 'roadmap', product: 'roadmap', backlog: 'roadmap', candidates: 'cands', investors: 'raise', market: 'market', rivals: 'rivals', competitors: 'rivals', goals: 'goals', milestones: 'goals', '1:1': '1on1', oneonone: '1on1', '?': 'help', h: 'help', sleep: 'rest', vacation: 'rest', interviews: 'talk', dev: 'code', sales: 'sell', mkt: 'market', lb: 'rank', leaderboard: 'rank', chat: 'say', achievements: 'legacy', captable: 'cap', seg: 'segments', segs: 'segments', segment: 'segments', who: 'segments', experiment: 'exp', experiments: 'exp', growth: 'exp', opp: 'inbox', opps: 'inbox', mail: 'inbox', funnel: 'why', diagnose: 'why', explain: 'why', sellco: 'banker', mna: 'acquire', message: 'dm', whisper: 'dm', profile: 'look', dashboard: 'status' };
+const INFO = new Set(['status', 'actions', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'help', 'tips', 'rank', 'feed', 'say', 'hall', 'legacy', 'raise?', 'segments', 'inbox', 'why', 'look', 'dm']);
 
 function needFocus(G, n = 1) {
   if (G.focus.left < n) {
-    say(G, G.focus.max === 0 ? `You're out this week — no focus. 'end' to continue.` : `No focus left this week (${G.focus.max} max). 'end' the week, or make free decisions ('actions').`);
+    say(G, G.focus.max === 0 ? `(no focus this week — you're out)` : `(out of focus for this week — skipped)`);
     return false;
   }
   return true;
@@ -770,9 +879,20 @@ function runCmd(P, line, world) {
     return;
   }
   if (cmd === 'say') {
-    const msg = args.join(' ').slice(0, 240);
+    const msg = args.join(' ').slice(0, 400);
     if (!msg) return say(G, `Usage: say <message> — posts to the founder chat everyone sees in 'feed'.`);
     for (const l of world && world.say ? world.say(msg) : ['(offline)']) say(G, l);
+    return;
+  }
+  if (cmd === 'dm') {
+    const to = (args[0] || '').toLowerCase();
+    const msg = args.slice(1).join(' ').slice(0, 300);
+    if (!to || !msg) return say(G, `Usage: dm <founder> <message> — a private note only they see.`);
+    for (const l of world && world.send ? world.send(to, { kind: 'dm', text: msg }) || [`✉ Sent to ${to}.`] : ['(offline)']) say(G, l);
+    return;
+  }
+  if (cmd === 'look') {
+    for (const l of world && world.look ? world.look((args[0] || '').toLowerCase()) : ['(offline)']) say(G, l);
     return;
   }
   if (cmd === 'legacy') return legacyView(P.profile).forEach((l) => say(G, l));
@@ -806,6 +926,102 @@ function runCmd(P, line, world) {
       return;
     case 'actions':
       return actionsList(G).forEach((l) => say(G, l));
+    case 'segments':
+      return segmentsView(G).forEach((l) => say(G, l));
+    case 'target': {
+      const add = (args[0] || '').toLowerCase() === 'add';
+      return setTarget(G, add ? args[1] : args[0], add);
+    }
+    case 'why':
+      return whyView(G).forEach((l) => say(G, l));
+    case 'inbox':
+      return inboxView(G).forEach((l) => say(G, l));
+    case 'do':
+    case 'take': {
+      const r = inboxDo(G, args[0]);
+      if (r.cand) {
+        const [c] = recruit(G, r.cand, true).slice(0, 1);
+        if (c) {
+          c.skill = Math.min(10, c.skill + 1);
+          c.lo = Math.min(10, c.lo + 1);
+          c.hi = Math.min(10, c.hi + 1);
+          say(G, `📥 They're interested — now a candidate:`);
+          say(G, candLine(G, c));
+        }
+      }
+      if (r.special) {
+        const it = r.special;
+        G.inbox = G.inbox.filter((x) => x !== it);
+        if (it.k === 'ppartner') {
+          G.flags.partnerUntil = G.week + 10;
+          G.flags.partnerAud = it.d.aud || 8;
+          const aud = clamp(4 + Math.sqrt(G.b.cust / S(G).scale) * 1.2, 4, 40);
+          if (world && world.send) world.send(it.d.from, { kind: 'partner_ok', co: G.co.name, aud });
+          say(G, `🤝 Partnership with ${it.d.co} is live: co-marketing for 10 weeks. Their audience will see you (and yours, them).`);
+          news(G, `🤝 ${G.co.name} and ${it.d.co} announce a partnership`);
+        }
+      }
+      return;
+    }
+    case 'skip': {
+      const it = (G.inbox || []).find((x) => x.id === parseInt(args[0], 10));
+      if (!it) return say(G, `Skip which inbox item?`);
+      G.inbox = G.inbox.filter((x) => x !== it);
+      return say(G, `Archived.`);
+    }
+    case 'partner': {
+      const to = (args[0] || '').toLowerCase();
+      if (!to) return say(G, `partner <founder> — propose a co-marketing partnership with another player's company. If they accept ('do <#>' in their inbox) you both get 10 weeks of extra leads; bigger partners send more.`);
+      if (!G.p.launched) return say(G, `Launch first — nobody partners with a slide deck.`);
+      if ((G.flags.partnerUntil || 0) > G.week) return say(G, `You're already in a partnership (${G.flags.partnerUntil - G.week}w left).`);
+      if ((G.flags.partnerAsk || 0) > G.week) return say(G, `You proposed a partnership recently. Give it a few weeks.`);
+      const aud = clamp(4 + Math.sqrt(G.b.cust / S(G).scale) * 1.2, 4, 40);
+      const res = world && world.send ? world.send(to, { kind: 'partner_req', co: G.co.name, aud }) : ['(offline)'];
+      if (res && res.length) return res.forEach((l) => say(G, l));
+      G.flags.partnerAsk = G.week + 4;
+      return say(G, `🤝 Partnership proposal sent to ${to}. If they accept, you both get partner leads for 10 weeks.`);
+    }
+    case 'exp': {
+      if (!args.length) return expView(G).forEach((l) => say(G, l));
+      if (!G.p.launched) return say(G, `Growth experiments unlock after launch.`);
+      if (!needFocus(G)) return;
+      if (expStart(G, args[0])) spend(G, 'deck');
+      return;
+    }
+    case 'banker': {
+      if (G.flags.banker) return say(G, `Your banker is running a sale process: offers expected in ~${Math.max(1, G.flags.banker - G.week)}w.`);
+      if (!G.p.launched || G.b.mrr < 15000) return say(G, `No banker will take the mandate yet (you need $15k+ MRR). Acquirers show up when there's something to buy.`);
+      const fee = Math.max(20000, Math.round((valuation(G) * 0.004) / 1000) * 1000);
+      if ((args[0] || '').toLowerCase() !== 'confirm') return say(G, `EXPLORE A SALE: a banker shops ${G.co.name} to strategic buyers. Retainer ${money(fee)} now; a real offer arrives in 5–9 weeks (your valuation is ~${money(valuation(G))}; strong growth and a warm market raise the bid). You can still say no. → 'banker confirm'`);
+      if (G.co.cash < fee) return say(G, `The retainer is ${money(fee)}. You have ${money(G.co.cash)}.`);
+      addCash(G, -fee);
+      const n = ri(G, 5, 9);
+      G.flags.banker = G.week + n;
+      later(G, n, 'banker', {});
+      return say(G, `🏦 You hire a banker. They build a list of 40 buyers and a deck that makes you sound inevitable. Offers in ~${n} weeks. (Try to have a great quarter.)`);
+    }
+    case 'acquire': {
+      const alive = G.rivals.filter((r) => r.alive);
+      if (G.co.stage < 3) return say(G, `M&A opens up at Series A. (You need a balance sheet to buy companies.)`);
+      const r = alive.find((x) => x.name.toLowerCase().startsWith((args[0] || '~').toLowerCase())) || alive[parseInt(args[0], 10) - 1];
+      const price = (x) => Math.round((Math.max(2e6, x.funding * 0.5 + x.str * 120e3) * climF(G)) / 1e5) * 1e5;
+      if (!r) return say(G, `acquire <rival> — buy a competitor for their customers and team. Targets: ${alive.map((x, i) => `${i + 1}) ${x.name} ~${money(price(x))}`).join(' · ') || 'none alive'}`);
+      const pr = price(r);
+      if ((args[1] || '').toLowerCase() !== 'confirm') return say(G, `Acquire ${r.name} for ~${money(pr)}? You'd absorb their customers (+15–30%) and some of their engineers; integration will hurt morale and add tech debt for a while. → 'acquire ${r.name} confirm'`);
+      if (G.co.cash < pr) return say(G, `${r.name} wants ${money(pr)}. You have ${money(G.co.cash)}.`);
+      addCash(G, -pr);
+      r.alive = false;
+      r.fate = `acquired by ${G.co.name}, week ${G.week}`;
+      const got = addCust(G, Math.max(20 * S(G).scale, G.b.cust * rf(G, 0.15, 0.3)));
+      recalcMrr(G);
+      debt(G, 9);
+      morale(G, -5);
+      qual(G, 2);
+      for (let i = 0; i < 3; i++) later(G, 2, 'hire', { role: 'eng' });
+      G.st.acq = (G.st.acq || 0) + 1;
+      news(G, `💼 ${G.co.name} acquires rival ${r.name} for ${money(pr)}`);
+      return say(G, `💼 DEAL. ${G.co.name} acquires ${r.name} for ${money(pr)}. +${fmtCust(G, got)} ${S(G).unit}, three of their engineers join in two weeks, and two codebases now need to become one.`);
+    }
     case 'team':
       say(G, `TEAM — ${G.team.length} employees`);
       return teamView(G).forEach((l) => say(G, l));
@@ -839,8 +1055,13 @@ function runCmd(P, line, world) {
     case 'network':
     case 'rest': {
       if ((cmd === 'market' || cmd === 'support') && !G.p.launched) return say(G, `You need a launched product first.`);
+      let seg = null;
+      if (cmd === 'talk' && args[0]) {
+        seg = findSeg(G, args.join(' '));
+        if (!seg) return say(G, `No segment '${args.join(' ')}'. 'segments' lists them (1–${G.mk.segs.length}).`);
+      }
       for (let i = 0; i < reps; i++) {
-        if (!needFocus(G)) return 'stop';
+        if (!needFocus(G)) return;
         if (cmd === 'rest') {
           G.focus.left--;
           G.wk.rested++;
@@ -850,7 +1071,7 @@ function runCmd(P, line, world) {
           continue;
         }
         spend(G, cmd);
-        ({ code: doCode, talk: doTalk, sell: doSell, market: doMarket, support: doSupport, network: doNetwork })[cmd](G);
+        ({ code: doCode, talk: doTalk, sell: doSell, market: doMarket, support: doSupport, network: doNetwork })[cmd](G, seg);
         if (G.evq.length) break;
       }
       return;
@@ -858,7 +1079,7 @@ function runCmd(P, line, world) {
     case 'launch':
       if (G.p.launched && !G.flags.canRelaunch) return say(G, `Already launched. (A relaunch unlocks after shipping 4+ features, 6 months apart.)`);
       if (G.p.built < G.p.need) return say(G, `The MVP isn't done (${Math.round((G.p.built / G.p.need) * 100)}%). Keep building.`);
-      if (!needFocus(G)) return 'stop';
+      if (!needFocus(G)) return;
       spend(G, 'launch');
       return doLaunch(G);
     case 'apply':
@@ -866,7 +1087,7 @@ function runCmd(P, line, world) {
       if (G.flags.accelDone || G.flags.accel) return say(G, `You already went through ${MEDIA.accel}.`);
       if (G.flags.applied > G.week) return say(G, `Application pending.`);
       if ((G.flags.accelRetry || 0) > G.week) return say(G, `${MEDIA.accel} applications reopen for you in ${G.flags.accelRetry - G.week}w.`);
-      if (!needFocus(G)) return 'stop';
+      if (!needFocus(G)) return;
       spend(G, 'apply');
       return doApply(G);
     case 'recruit': {
@@ -876,7 +1097,7 @@ function runCmd(P, line, world) {
       if (!ROLES[r]) return say(G, `Recruit which role? eng · design · sales · marketing · support · ops${G.co.stage >= 2 ? ' · cto · vpsales · cmo · coo · cfo' : ''}`);
       if (ROLES[r].exec && G.co.stage < 2 && G.team.length < 8) return say(G, `No serious exec will join before you've raised a Seed. Build the team first.`);
       if (ROLES[r].exec && hasExec(G, r)) return say(G, `You already have a ${ROLES[r].name}.`);
-      if (!needFocus(G)) return 'stop';
+      if (!needFocus(G)) return;
       spend(G, 'recruit');
       xp(G, 'lead', 1);
       return void recruit(G, r);
@@ -885,25 +1106,25 @@ function runCmd(P, line, world) {
       const c = findPerson(G.cands, args[0]);
       if (!c) return say(G, `Interview whom? ('cands' lists candidates)`);
       if (c.interviewed) return say(G, `You already interviewed ${c.name}.`);
-      if (!needFocus(G)) return 'stop';
+      if (!needFocus(G)) return;
       spend(G, 'interview');
       return interview(G, c);
     }
     case '1on1': {
       const e = findPerson(G.team, args[0]);
       if (!e) return say(G, `1:1 with whom? ('team' lists people)`);
-      if (!needFocus(G)) return 'stop';
+      if (!needFocus(G)) return;
       spend(G, '1on1');
       return oneOnOne(G, e);
     }
     case 'allhands':
       if (G.team.length < 2) return say(G, `An all-hands of one is just talking to yourself.`);
-      if (!needFocus(G)) return 'stop';
+      if (!needFocus(G)) return;
       spend(G, 'allhands');
       return allHands(G);
     case 'pitch': {
       if (!G.raise) return say(G, `You're not raising. 'raise' shows your options.`);
-      if (!needFocus(G)) return 'stop';
+      if (!needFocus(G)) return;
       const before = G.focus.left;
       spend(G, 'pitch');
       if (!pitch(G, args[0])) {
@@ -911,12 +1132,12 @@ function runCmd(P, line, world) {
         G.focus.left = before;
         G.wk.acted--;
         energy(G, ECOST.pitch / (G.f.costMult || 1) * (G.f.costMult || 1));
-        return 'stop';
+        return;
       }
       return;
     }
     case 'deck':
-      if (!needFocus(G)) return 'stop';
+      if (!needFocus(G)) return;
       spend(G, 'deck');
       return deck(G);
 
@@ -930,10 +1151,11 @@ function runCmd(P, line, world) {
         if (k === 'refactor' || k === 'polish') picks.push(k);
         else {
           const f = G.p.backlog.find((x) => x.id === parseInt(k, 10)) || G.p.backlog.find((x) => x.n.toLowerCase().includes(k));
-          if (!f) return say(G, `No feature '${a}' on the roadmap. ('roadmap')`);
-          picks.push(f.id);
+          if (!f) say(G, `(no feature '${a}' on the roadmap — skipped)`);
+          else if (!picks.includes(f.id)) picks.push(f.id);
         }
       }
+      if (!picks.length) return roadmapView(G).forEach((l) => say(G, l));
       G.p.cur = picks[0];
       G.p.queue = picks.slice(1);
       const nm = (x) => (typeof x === 'number' ? '“' + G.p.backlog.find((f) => f.id === x).n + '”' : x);
@@ -948,17 +1170,17 @@ function runCmd(P, line, world) {
     case 'price': {
       if (!G.p.launched) return say(G, `Nothing to price yet.`);
       const v = parseNum(args[0]);
-      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Customers value it at roughly ${money(S(G).arpa * G.b.ref)}.`);
+      if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target).`);
       const old = G.b.price;
-      const ref = S(G).arpa * G.b.ref;
+      const ref = refPrice(G);
       if (v > old * 1.03 && G.b.cust > 0) {
-        const lossP = clamp(((v / old - 1) * 0.35 * Math.max(1, v / ref)) / fitF(G), 0, 0.7);
+        const lossP = clamp(((v / old - 1) * 0.4 * Math.pow(Math.max(1, v / ref), 1.5)) / Math.max(0.5, fitF(G)), 0, 0.8);
         const lost = losePct(G, lossP);
         say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase.' : 'Nobody blinks.'}`);
       } else say(G, `💲 Price ${money(old)} → ${money(v)}.`);
       G.b.price = v;
       recalcMrr(G);
-      return say(G, `   MRR now ${money(G.b.mrr)}. ${v > ref * 1.3 ? 'This is well above what customers think it\'s worth — expect slower sales and more churn.' : v < ref * 0.7 ? 'You\'re leaving money on the table, but it will sell easily.' : ''}`);
+      return say(G, `   MRR now ${money(G.b.mrr)}. ${v > ref * 1.15 ? `This is above what your customers think it's worth (~${money(ref)}) — expect much slower sales and higher churn.` : v < ref * 0.7 ? `You're leaving money on the table (they value it ~${money(ref)}), but it will sell easily.` : ''}`);
     }
     case 'ads': {
       if (!G.p.launched) return say(G, `Launch first.`);
@@ -1025,7 +1247,7 @@ function runCmd(P, line, world) {
       if (!G.p.launched && G.week < 8) return say(G, `You haven't even tested this idea yet. Talk to customers first.`);
       if ((G.flags.pivotCd || 0) > G.week) return say(G, `You pivoted ${20 - (G.flags.pivotCd - G.week)} weeks ago. The team needs ${G.flags.pivotCd - G.week} more weeks before another one.`);
       if ((args[0] || '').toLowerCase() !== 'confirm') {
-        return say(G, `PIVOT: new problem, same team. Re-rolls product-market fit (your ${Math.round(G.p.insight)} insight carries over as a bonus), wipes the feature roadmap, and you'll lose ~60% of customers. Type 'pivot confirm'.`);
+        return say(G, `PIVOT: new problem, same team. You get a NEW idea — usually a better one, because your ${Math.round(G.p.insight)} insight carries over (higher starting fit and ceiling) — with fresh segments to explore. Cost: the roadmap is wiped, ~60% of customers leave, morale dips. (Cheaper first: try a different segment with 'target'.) → 'pivot confirm'`);
       }
       return doPivot(G);
     }
@@ -1055,10 +1277,9 @@ function runCmd(P, line, world) {
       return;
     }
     case 'end':
-      endWeek(G);
+      endWeek(G, world);
       if (!G.over) {
-        say(G, '');
-        status(G, world).forEach((l) => say(G, l));
+        dash(G, world).forEach((l) => say(G, l));
         eventBlock(G).forEach((l) => say(G, l));
         const t = tip(G);
         if (t) say(G, t);
@@ -1080,8 +1301,8 @@ function openRoundCmd(G, key, amt, post) {
 function doPivot(G) {
   const p = G.p;
   const adj = { consumer: -8, marketplace: -5, ai: -3, enterprise: 3 }[G.co.sector] || 0;
-  p.fitCap = clamp(Math.round(gauss(G, 74, 12)) + Math.round(adj / 2) + (G.flags.pivotBonus ? 6 : 0), 50, 97);
-  p.fit = clamp(ri(G, 16, 34) + Math.min(p.insight, 25) * 0.6 + (G.flags.pivotBonus || 0) + adj, 8, p.fitCap - 5);
+  p.fitCap = clamp(Math.round(gauss(G, 62, 8)) + Math.round(adj / 2) + (G.flags.pivotBonus ? 5 : 0), 48, 82);
+  p.fit = clamp(ri(G, 20, 32) + Math.min(p.insight, 25) * 0.6 + (G.flags.pivotBonus || 0) + adj, 12, p.fitCap - 5);
   G.flags.pivotBonus = 0;
   p.insight *= 0.5;
   p.fitRead = null;
@@ -1090,6 +1311,7 @@ function doPivot(G) {
   p.queue = [];
   p.cur = null;
   p.shipped = [];
+  initMarket(G);
   for (let i = 0; i < 5; i++) addIdea(G);
   debt(G, 10);
   const lost = G.p.launched ? losePct(G, 0.6) : 0;
@@ -1112,8 +1334,10 @@ function finalize(P) {
   if (!o || o.recorded) return [];
   o.recorded = true;
   const pr = P.profile;
-  pr.lp += o.lp;
-  pr.lpTotal += o.lp;
+  const dlp = Math.max(0, o.lp - (G.lpPaid || 0));
+  pr.lp += dlp;
+  pr.lpTotal += dlp;
+  G.lpPaid = o.lp;
   pr.best = Math.max(pr.best || 0, o.netWorth);
   pr.runs.push({ co: G.co.name, sector: G.co.sector, outcome: o.outcome, title: o.title, week: o.week, peakMrr: o.peakMrr, peakVal: o.peakVal, netWorth: o.netWorth, lp: o.lp });
   if (o.outcome === 'acquired' || o.outcome === 'acquihire') G.ach.exit = G.week;
@@ -1136,9 +1360,50 @@ function finalize(P) {
   return out;
 }
 
+// Split a command line on commas/semicolons — except that chat text (say/dm) runs to the end of the line.
+export function splitInput(input) {
+  const raw = String(input || '');
+  const m = /(^|[,;\n])\s*(say|chat|dm|message|whisper)\s/i.exec(raw);
+  const head = m ? raw.slice(0, m.index) : raw;
+  const cmds = head.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+  if (m) cmds.push(raw.slice(m.index).replace(/^[,;\n\s]+/, '').replace(/\s+/g, ' ').trim());
+  return cmds;
+}
+function bankLP(P) {
+  const G = P.G;
+  if (!G) return;
+  const banked = milestoneLP(G);
+  const d = banked - (G.lpPaid || 0);
+  if (d > 0) {
+    P.profile.lp += d;
+    P.profile.lpTotal += d;
+    G.lpPaid = banked;
+  }
+}
+// Messages from other players (delivered by the host).
+export function deliver(P, items) {
+  const out = [];
+  const G = P.G && !P.G.over ? P.G : null;
+  for (const it of items || []) {
+    if (it.kind === 'dm') out.push(`✉ ${it.from}: ${it.text}`);
+    else if (!G) continue;
+    else if (it.kind === 'partner_req') {
+      if ((G.flags.partnerUntil || 0) > G.week || !G.p.launched) continue;
+      const x = inboxAdd(G, 'ppartner', { from: it.from, co: it.co, aud: it.aud, title: `🤝 ${it.co} (${it.from}) proposes a co-marketing partnership — 10 weeks of shared leads` }, 8);
+      out.push(`📥 ${it.co} (${it.from}) proposes a partnership → 'do ${x.id}' to accept.`);
+    } else if (it.kind === 'partner_ok') {
+      G.flags.partnerUntil = G.week + 10;
+      G.flags.partnerAud = it.aud || 8;
+      out.push(`🤝 ${it.co} (${it.from}) ACCEPTED your partnership. Co-marketing is live for 10 weeks.`);
+    }
+  }
+  return out;
+}
+
 export function exec(P, input, world) {
   const out = [];
-  const cmds = String(input || '').split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+  P.halt = false;
+  const cmds = splitInput(input);
   if (!cmds.length) cmds.push('status');
   for (let ci = 0; ci < cmds.length; ci++) {
     const line = cmds[ci];
@@ -1177,6 +1442,10 @@ export function exec(P, input, world) {
         break;
       }
       const name = nm.join(' ').slice(0, 24) || 'Untitled Startup';
+      if (world && world.nameTaken && world.nameTaken(name)) {
+        out.push(`There's already a company called “${name}” in this world. Pick another name.`);
+        break;
+      }
       const seed = (world && world.seed ? world.seed() : Math.floor(Math.random() * 2 ** 31)) | 0;
       P.G = newRun(P.profile, { sector: sec.toLowerCase(), bg: bg.toLowerCase(), cof: mode.toLowerCase() === 'cofounder', name, seed });
       const G2 = P.G;
@@ -1223,12 +1492,14 @@ export function exec(P, input, world) {
     const r = runCmd(P, line, world);
     out.push(...G.out);
     G.out = [];
+    bankLP(P);
     if (G.over && !G.over.recorded) {
       out.push(...finalize(P));
       break;
     }
     if (r === 'stop') {
-      if (ci < cmds.length - 1) out.push(`(skipped: ${cmds.slice(ci + 1).join(', ')})`);
+      P.halt = true;
+      if (ci < cmds.length - 1) out.push(`(not run: ${cmds.slice(ci + 1).join(', ')} — ${G.evq.length ? 'decide first, then re-send' : 'fix the command above'})`);
       break;
     }
   }
@@ -1242,6 +1513,6 @@ export function summary(P) {
   return {
     player: P.profile.name, co: G.co.name, sector: G.co.sector, stage: STAGES[G.co.stage], week: G.week, mrr: G.b.mrr, val: G.over ? 0 : valuation(G),
     cash: G.co.cash, team: G.team.length, over: G.over ? G.over.title : null, lpTotal: P.profile.lpTotal, runs: P.profile.runs.length, best: P.profile.best || 0,
-    quality: G.p.quality, own: G.cap.founder,
+    quality: G.p.quality, own: G.cap.founder, seg: G.mk && primary(G) ? primary(G).n : null, cust: G.b.cust, launched: G.p.launched, lp: P.profile.lp,
   };
 }

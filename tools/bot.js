@@ -3,7 +3,8 @@
 //   node tools/bot.js fuzz [runs=30]                       random commands
 import { exec, newProfile } from '../src/engine.js';
 import { SECTORS, BACKGROUNDS, ROUNDS } from '../src/data.js';
-import { runwayWeeks, growthMo, valuation, costs } from '../src/core.js';
+import { runwayWeeks, growthMo, valuation, costs, refPrice } from '../src/core.js';
+import { primary } from '../src/market.js';
 import { availableRounds, traction } from '../src/raise.js';
 import { currentEvent } from '../src/events.js';
 import { money } from '../src/util.js';
@@ -28,7 +29,7 @@ export function botWeek(P, world, log) {
     if (e.id === 'acqoffer' || e.id === 'acqoffer2') n = Math.random() < 0.25 ? 1 : e.choices.length;
     if (e.id === 'joboffer') n = 1;
     if (e.id === 'acquihire' || e.id === 'acquihire2') n = runwayWeeks(P.G) < 10 ? 1 : e.choices.length;
-    if (e.id === 'boardfire') n = 1;
+    if (e.id === 'boardfire' || e.id === 'okr' || e.id === 'zombie') n = 1;
     run('choose ' + n);
   }
   if (G.over) return;
@@ -41,10 +42,34 @@ export function botWeek(P, world, log) {
       focus--;
     }
   };
+  const rw = runwayWeeks(G);
   if (f.energy < 30) use('rest');
   if (f.energy < 18) use('rest');
-  const rw = runwayWeeks(G);
   const hasEng = G.team.some((e) => e.role === 'eng') || (G.cof && G.cof.role === 'tech');
+  // who is it for?
+  const mk = G.mk;
+  const known = mk.segs.filter((x) => x.talks >= 3 && x.read != null).sort((a, b) => b.read - a.read);
+  if (!(mk.cd > G.week)) {
+    const cur = primary(G);
+    if (!cur && known.length >= 4) run('target ' + known[0].i);
+    else if (cur && known[0] && known[0] !== cur && known[0].talks >= 6 && known[0].read > (cur.read ?? 0) + 9) run('target ' + known[0].i);
+  }
+  const talkCmd = () => {
+    const cur = primary(G);
+    if (!cur) return 'talk';
+    const other = mk.segs.filter((x) => x !== cur).sort((a, b) => a.talks - b.talks)[0];
+    return cur.talks >= 10 && other.talks < 6 && Math.random() < 0.4 ? 'talk ' + other.i : 'talk';
+  };
+  // inbox + experiments
+  for (const it of (G.inbox || []).slice(0, 1)) if (Math.random() < 0.7) run('do ' + it.id), (focus = G.focus.left);
+  if (G.p.launched && G.mk.exp.run.length === 0 && G.week % 2 === 0 && focus > 0 && rw > 12) {
+    const o = run('exp');
+    const m = G.mk.exp.menu;
+    if (m.length) {
+      const best = m.map((x, i) => ({ i, g: x.gut })).sort((a, b) => b.g - a.g)[0];
+      if (best.g > 0.35) run('exp ' + (best.i + 1)), (focus = G.focus.left);
+    }
+  }
   // free decisions
   if (!G.p.launched && f.skills.tech < 4 && !hasEng && !G.flags.contractWeeks) run('contract on');
   if (G.flags.contractWeeks && (hasEng && G.team.filter((e) => e.role === 'eng').length >= 1)) run('contract off');
@@ -76,19 +101,24 @@ export function botWeek(P, world, log) {
   if (!G.p.launched) {
     if (G.p.built >= G.p.need) use('launch');
     else {
-      if (G.p.interviews < 10) use('talk');
+      if (G.p.interviews < 16) use(talkCmd());
+      if (G.p.interviews < 8) use(talkCmd());
       if (G.co.stage <= 1 && !G.flags.accel && !G.flags.accelDone && !(G.flags.applied > G.week) && !(G.flags.accelRetry > G.week) && G.week > 3) use('apply');
-      while (focus > 0) use(f.skills.tech >= 4 ? 'code' : G.p.interviews < 14 ? 'talk' : 'sell');
+      while (focus > 0) use(f.skills.tech >= 4 ? 'code' : G.p.interviews < 20 ? talkCmd() : 'sell');
     }
   } else {
     // roadmap
     if (G.p.cur == null && G.p.backlog.length) {
-      const b = G.p.backlog.slice().sort((a, c) => (c.known ? c.est : 4.5) / c.cost - (a.known ? a.est : 4.5) / a.cost);
+      const cur = primary(G);
+      const val = (x) => ((x.known ? x.est : 4.5) + (cur && cur.wants.includes(x.n) && cur.kw[cur.wants.indexOf(x.n)] ? 14 : 0)) / x.cost;
+      const b = G.p.backlog.slice().sort((a, c) => val(c) - val(a));
       if (G.p.debt > 45) run('build refactor');
       else run('build ' + b.slice(0, 2).map((x) => x.id).join(' '));
     }
     if (G.p.cur === 'refactor' && G.p.debt < 15) run('build ' + (G.p.backlog[0] ? G.p.backlog[0].id : 'polish'));
-    if (G.p.backlog.some((x) => x.known < 2) || G.week % 4 === 0) use('talk');
+    if (G.p.backlog.some((x) => x.known < 2) || G.week % 4 === 0 || (primary(G) && primary(G).kw.includes(false))) use(talkCmd());
+    if (primary(G) && primary(G).kp && Math.abs(G.b.price / refPrice(G) - 0.95) > 0.2 && G.week % 6 === 0) run('price ' + Math.max(1, Math.round(refPrice(G) * 0.95)));
+    if (G.week > 230 && G.b.mrr >= 15000 && !G.flags.banker && Math.random() < 0.03) run('banker confirm');
     // hiring plan
     const heads = G.team.length;
     const payroll = costs(G).total;
@@ -140,7 +170,7 @@ if (!isMain) {
   // imported as a library
 } else if (args[0] === 'fuzz') {
   const N = parseInt(args[1] || '30', 10);
-  const CMDS = ['code', 'talk', 'sell', 'market', 'support', 'network', 'rest', 'launch', 'apply', 'recruit eng', 'recruit sales', 'recruit marketing', 'recruit cto', 'recruit cfo', 'interview 1', 'interview 3', 'offer 1', 'offer 2', 'offer 3 100 1', 'offer 5', '1on1 1', '1on1 4', 'allhands', 'pitch 1', 'pitch 3', 'pitch 13', 'pitch 22', 'pitch 25', 'deck', 'build 1', 'build 2 3', 'build refactor', 'build polish', 'mode ship', 'mode craft', 'price 99', 'price 300', 'ads 2000', 'ads 0', 'salary 90', 'fire 1', 'layoff 2', 'hire 3 eng', 'hire 2 sales', 'raise', 'raise angel', 'raise preseed', 'raise seed', 'raise a', 'raise b 30m', 'raise c', 'raise d', 'raise cancel', 'accept', 'accept 13', 'negotiate 13 valuation', 'contract on', 'contract off', 'crunch on', 'office on', 'pivot confirm', 'expand', 'ipo', 'status', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'actions', 'legacy', 'choose 1', 'choose 2', 'choose 3', 'end', 'end', 'end', 'end', 'end', 'end', 'help', 'rank', 'feed', 'say hi', 'buy nestegg', 'code x3', 'xyzzy'];
+  const CMDS = ['code', 'talk', 'sell', 'market', 'support', 'network', 'rest', 'launch', 'apply', 'recruit eng', 'recruit sales', 'recruit marketing', 'recruit cto', 'recruit cfo', 'interview 1', 'interview 3', 'offer 1', 'offer 2', 'offer 3 100 1', 'offer 5', '1on1 1', '1on1 4', 'allhands', 'pitch 1', 'pitch 3', 'pitch 13', 'pitch 22', 'pitch 25', 'deck', 'build 1', 'build 2 3', 'build refactor', 'build polish', 'mode ship', 'mode craft', 'price 99', 'price 300', 'ads 2000', 'ads 0', 'salary 90', 'fire 1', 'layoff 2', 'hire 3 eng', 'hire 2 sales', 'raise', 'raise angel', 'raise preseed', 'raise seed', 'raise a', 'raise b 30m', 'raise c', 'raise d', 'raise cancel', 'accept', 'accept 13', 'negotiate 13 valuation', 'contract on', 'contract off', 'crunch on', 'office on', 'pivot confirm', 'expand', 'ipo', 'status', 'team', 'cands', 'roadmap', 'finance', 'cap', 'rivals', 'goals', 'log', 'actions', 'legacy', 'choose 1', 'choose 2', 'choose 3', 'end', 'end', 'end', 'end', 'end', 'end', 'help', 'rank', 'feed', 'say hi', 'buy nestegg', 'code x3', 'xyzzy', 'segments', 'target 1', 'target 3', 'target add 2', 'target add 4', 'target all', 'talk 2', 'talk 5', 'talk 9', 'exp', 'exp 1', 'exp 2', 'exp 3', 'inbox', 'do 1', 'do 2', 'do 3', 'do', 'do 5', 'skip 1', 'why', 'why', 'banker', 'banker confirm', 'acquire', 'acquire 1 confirm', 'partner bob', 'dm bob hi', 'look bob', 'say hi, there', 'buy headstart'];
   let crashes = 0, steps = 0;
   for (let i = 0; i < N; i++) {
     const P = { profile: newProfile('fuzz'), G: null };

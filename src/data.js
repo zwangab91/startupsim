@@ -222,6 +222,7 @@ export const PERKS = {
   marathon: { n: 'Marathoner', cost: 10, d: 'Work costs 25% less energy.' },
   known: { n: 'Known Quantity', cost: 14, d: '+15 starting reputation. Investors and candidates take the call.' },
   believer: { n: 'First Believer', cost: 12, d: 'An old boss wires a $100k SAFE in week 1.' },
+  headstart: { n: 'Weekend Prototype', cost: 6, d: 'Every company starts with the MVP already half built.' },
   fintech: { n: 'Unlock: Fintech', cost: 10, d: 'New sector. Regulated, slow, defensible.', unlock: true },
   hardware: { n: 'Unlock: Hardware / Deep Tech', cost: 14, d: 'New sector. Atoms are hard.', unlock: true },
   dropout: { n: 'Unlock: College Dropout', cost: 5, d: 'New founder background. Nothing to lose.', unlock: true },
@@ -240,7 +241,7 @@ export const BIGCOS = ['Omnicore', 'Vertex Systems', 'Lumina', 'Atlas Cloud', 'Q
 
 export const VC_A = ['Redwood', 'Halcyon', 'Tidewater', 'Northlight', 'Basecamp', 'Foundry Row', 'Ironbark', 'Greylock Bay', 'Summit Line', 'Kindling', 'Long Arc', 'Open Door', 'Signal Fire', 'Blue Heron', 'Parallax', 'Cornerstone', 'Wavefront', 'First Light', 'Stonepine', 'Compound Hill', 'Lattice', 'Mainsail', 'Outpost', 'Trailhead', 'Zenith'];
 export const VC_B = { angel: ['(angel)'], seed: ['Seed', 'Ventures', 'Capital', 'Labs'], vc: ['Ventures', 'Partners', 'Capital'], growth: ['Growth', 'Global', 'Equity Partners'] };
-export const ANGEL_BIOS = ['ex-CTO of a payments unicorn', 'sold her last company to Omnicore', 'early employee at Lumina', 'runs a 40k-subscriber newsletter', 'retired hedge-fund quant', 'your old manager, now rich', 'operator-angel, 80 checks written', 'podcast host with opinions', 'second-generation real estate money', 'former VP Sales, knows everyone'];
+export const ANGEL_BIOS = ['two exits, both “learning experiences”', 'early Omnicore engineer, employee #14', 'dentist who reads a lot of tech blogs', 'ex-partner at a fund she now calls “the old shop”', 'crypto winnings, mostly intact', 'ran growth at Bluewave', 'founder of a company you have actually heard of', 'family office, very polite, very slow', 'ex-CTO of a payments unicorn', 'sold her last company to Omnicore', 'early employee at Lumina', 'runs a 40k-subscriber newsletter', 'retired hedge-fund quant', 'your old manager, now rich', 'operator-angel, 80 checks written', 'podcast host with opinions', 'second-generation real estate money', 'former VP Sales, knows everyone'];
 
 export const MEDIA = { launch: 'LaunchBoard', forum: 'Hacker Digest', pub: 'The Ledger', letter: 'The Burn Rate', accel: 'Catapult' };
 
@@ -251,7 +252,9 @@ export const MILESTONES = [
   { id: 'launch', n: 'Launch publicly', lp: 2, kind: 'launched', t: 1 },
   { id: 'first', n: 'First paying customer', lp: 2, kind: 'mrr', t: 1 },
   { id: 'mrr1k', n: '$1k MRR', lp: 3, kind: 'mrr', t: 1000 },
+  { id: 'mrr3k', n: '$3k MRR', lp: 2, kind: 'mrr', t: 3000 },
   { id: 'mrr10k', n: '$10k MRR', lp: 5, kind: 'mrr', t: 10000 },
+  { id: 'mrr25k', n: '$25k MRR', lp: 5, kind: 'mrr', t: 25000 },
   { id: 'mrr50k', n: '$50k MRR', lp: 8, kind: 'mrr', t: 50000 },
   { id: 'arr1m', n: '$1M ARR', lp: 12, kind: 'mrr', t: 83334 },
   { id: 'arr3m', n: '$3M ARR', lp: 14, kind: 'mrr', t: 250000 },
@@ -260,6 +263,9 @@ export const MILESTONES = [
   { id: 'arr100m', n: '$100M ARR', lp: 40, kind: 'mrr', t: 8333334 },
 ];
 export const SIDE_MILESTONES = [
+  { id: 'pmf', n: 'Product-market fit (40%+ read)', lp: 6, kind: 'pmf', t: 40 },
+  { id: 'exp3', n: '3 winning growth experiments', lp: 4, kind: 'exp', t: 3 },
+  { id: 'okr4', n: 'Hit 4 quarterly objectives', lp: 5, kind: 'okr', t: 4 },
   { id: 'hire1', n: 'First hire', lp: 2, kind: 'team', t: 1 },
   { id: 'team10', n: '10 employees', lp: 5, kind: 'team', t: 10 },
   { id: 'team50', n: '50 employees', lp: 10, kind: 'team', t: 50 },

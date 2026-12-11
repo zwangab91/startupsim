@@ -1,21 +1,36 @@
 #!/usr/bin/env node
 // DEFAULT ALIVE — terminal client + shared multiplayer world (file-backed).
 // Usage: ./play <founder-name> <commands...>     e.g.  ./play ada talk, code x2, end
+//
+// World settings live in <world>/config.json:
+//   { "tick": 20 }   real-time world: one game week per 20 seconds (0 = untimed, for solo play)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { exec, newProfile, summary } from './src/engine.js';
+import { exec, newProfile, summary, splitInput, deliver } from './src/engine.js';
+import { MILESTONES, SIDE_MILESTONES } from './src/data.js';
 import { money } from './src/util.js';
 
 const ROOT = process.env.DA_WORLD || path.join(path.dirname(fileURLToPath(import.meta.url)), 'world');
-const dirs = ['players', 'sum'];
-for (const d of dirs) fs.mkdirSync(path.join(ROOT, d), { recursive: true });
+for (const d of ['players', 'sum', 'mail']) fs.mkdirSync(path.join(ROOT, d), { recursive: true });
 const F = {
   player: (n) => path.join(ROOT, 'players', n + '.json'),
+  lock: (n) => path.join(ROOT, 'players', n + '.lock'),
   sum: (n) => path.join(ROOT, 'sum', n + '.json'),
+  mail: (n) => path.join(ROOT, 'mail', n + '.jsonl'),
   feed: path.join(ROOT, 'feed.jsonl'),
   hall: path.join(ROOT, 'hall.jsonl'),
   sessions: path.join(ROOT, 'sessions.jsonl'),
+  config: path.join(ROOT, 'config.json'),
+  clock: path.join(ROOT, 'clock.json'),
+  firsts: path.join(ROOT, 'firsts.json'),
+};
+const readJson = (f, d) => {
+  try {
+    return JSON.parse(fs.readFileSync(f, 'utf8'));
+  } catch {
+    return d;
+  }
 };
 const readLines = (f) => {
   try {
@@ -25,6 +40,22 @@ const readLines = (f) => {
   }
 };
 const append = (f, obj) => fs.appendFileSync(f, JSON.stringify(obj) + '\n');
+const writeJson = (f, obj) => {
+  const tmp = f + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj));
+  fs.renameSync(tmp, f);
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+
+let CFG = readJson(F.config, null);
+if (!CFG) {
+  CFG = { tick: Math.max(0, Number(process.env.DA_TICK || 0)), created: Date.now() };
+  writeJson(F.config, CFG);
+}
+const TICK = Math.max(0, Number(CFG.tick) || 0) * 1000;
+const NOTE = TICK
+  ? `⏱  This world runs in real time: one week every ${TICK / 1000} seconds, for everyone. 'end' locks in your week and returns when Monday arrives (at most 4 weeks per command line). Everything else is instant.`
+  : null;
 
 const argv = process.argv.slice(2);
 if (argv.length < 1 || argv[0] === '--help' || argv[0] === '-h') {
@@ -36,7 +67,7 @@ if (argv.length < 1 || argv[0] === '--help' || argv[0] === '-h') {
   ./play <your-name> logoff          end your session
 
 Your name is your account: progress, legacy points and unlocks persist under it.
-Other founders share this world — see 'rank' and 'feed', talk with 'say <msg>'.`);
+Other founders share this world — see 'rank' and 'feed', talk with 'say <msg>'.${NOTE ? '\n\n' + NOTE : ''}`);
   process.exit(0);
 }
 const name = argv[0].toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 16);
@@ -46,12 +77,62 @@ if (!name) {
 }
 const input = argv.slice(1).join(' ').trim();
 
-let P;
-try {
-  P = JSON.parse(fs.readFileSync(F.player(name), 'utf8'));
-} catch {
-  P = { profile: newProfile(name), G: null, meta: { feedSeen: 0, sessions: 0, firstSeen: Date.now() } };
+// ── one command line at a time per founder (parallel invocations queue up)
+let locked = false;
+function lockIsStale() {
+  const dir = F.lock(name);
+  try {
+    const pid = Number(fs.readFileSync(path.join(dir, 'pid'), 'utf8'));
+    try {
+      process.kill(pid, 0);
+      return false;
+    } catch (e) {
+      return e.code === 'ESRCH';
+    }
+  } catch {
+    try {
+      return Date.now() - fs.statSync(dir).mtimeMs > 5000;
+    } catch {
+      return false;
+    }
+  }
 }
+async function lock() {
+  const t0 = Date.now();
+  for (;;) {
+    try {
+      fs.mkdirSync(F.lock(name));
+      fs.writeFileSync(path.join(F.lock(name), 'pid'), String(process.pid));
+      locked = true;
+      return;
+    } catch {
+      if (lockIsStale()) {
+        try {
+          fs.rmSync(F.lock(name), { recursive: true, force: true });
+        } catch {}
+        continue;
+      }
+      if (Date.now() - t0 > 300e3) {
+        console.error('Another command for this founder is still running. Try again in a moment.');
+        process.exit(1);
+      }
+      await sleep(150);
+    }
+  }
+}
+function unlock() {
+  if (!locked) return;
+  locked = false;
+  try {
+    fs.rmSync(F.lock(name), { recursive: true, force: true });
+  } catch {}
+}
+process.on('exit', unlock);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(130));
+await lock();
+
+let P = readJson(F.player(name), null);
+if (!P) P = { profile: newProfile(name), G: null, meta: { feedSeen: 0, sessions: 0, firstSeen: Date.now() } };
 P.meta = P.meta || { feedSeen: 0 };
 const now = Date.now();
 append(F.sessions, { p: name, t: now, c: input.slice(0, 80) || 'status' });
@@ -69,25 +150,80 @@ P.meta.cmds = (P.meta.cmds || 0) + 1;
 function allSums() {
   const out = [];
   for (const f of fs.readdirSync(path.join(ROOT, 'sum'))) {
-    try {
-      out.push(JSON.parse(fs.readFileSync(path.join(ROOT, 'sum', f), 'utf8')));
-    } catch {}
+    const s = readJson(path.join(ROOT, 'sum', f), null);
+    if (s) out.push(s);
   }
   return out;
 }
 const SECT = { saas: 'B2B SaaS', enterprise: 'Enterprise', consumer: 'Consumer', marketplace: 'Marketplace', ai: 'AI Tools', fintech: 'Fintech', hardware: 'Hardware' };
+
+// ── the shared economy: one funding climate for everyone, advancing with the world clock
+function mulberry(a) {
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function sharedClimate() {
+  if (!TICK) return undefined;
+  let c = readJson(F.clock, null);
+  if (!c) c = { epoch: Date.now(), seed: (Math.random() * 2 ** 31) | 0, w: 0, v: 0.05 };
+  const ww = Math.floor((Date.now() - c.epoch) / TICK);
+  if (ww > c.w) {
+    let v = c.v;
+    for (let w = c.w + 1; w <= ww; w++) {
+      const r = mulberry(c.seed + w * 7919);
+      const g = Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
+      v = Math.max(-1, Math.min(1, v + g * 0.045 - v * 0.012));
+      if (r() < 0.012 && ww - w < 3) {
+        const down = r() < 0.55;
+        v = Math.max(-1, Math.min(1, v + (down ? -(0.4 + r() * 0.3) : 0.3 + r() * 0.3)));
+        append(F.feed, { kind: 'news', p: '', t: Date.now(), text: down ? '📉 MARKETS: a famous unicorn implodes and VCs freeze. Funding just got harder for everyone.' : '📈 MARKETS: a blockbuster IPO reopens the window. Term sheets are flying again.' });
+      }
+    }
+    c.w = ww;
+    c.v = v;
+    writeJson(F.clock, c);
+  }
+  return c.v;
+}
+
 const world = {
   seed: () => (Math.floor(Math.random() * 2 ** 31) ^ now) | 0,
+  clim: sharedClimate(),
+  note: NOTE,
+  others: () => allSums().filter((s) => s.player !== name && s.co && !s.over),
+  nameTaken: (n) => allSums().some((s) => s.player !== name && s.co && !s.over && s.co.toLowerCase() === String(n).toLowerCase()),
   rank() {
     const sums = allSums();
     const live = sums.filter((s) => s.co && !s.over).sort((a, b) => b.val - a.val);
     const out = ['LEADERBOARD — live companies by valuation'];
     if (!live.length) out.push('  (no live companies)');
-    live.forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.co} (${s.player})${s.player === name ? ' ← you' : ''} · ${SECT[s.sector]} · ${s.stage} · wk ${s.week} · MRR ${money(s.mrr)} · team ${s.team} · val ${money(s.val)}`));
+    live.forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.co} (${s.player})${s.player === name ? ' ← you' : ''} · ${SECT[s.sector]}${s.seg ? ' → ' + s.seg : ''} · ${s.stage} · wk ${s.week} · MRR ${money(s.mrr)} · team ${s.team} · val ${money(s.val)}`));
     const fd = sums.slice().sort((a, b) => b.lpTotal - a.lpTotal);
     out.push('FOUNDERS — lifetime legacy');
     fd.forEach((s, i) => out.push(`  ${String(i + 1).padStart(2)}. ${s.player}${s.player === name ? ' ← you' : ''} · ${s.lpTotal} LP · ${s.runs} finished compan${s.runs === 1 ? 'y' : 'ies'} · best net worth ${money(s.best || 0)}`));
+    out.push(`  'look <founder>' for a profile · 'dm <founder> <msg>' · 'partner <founder>' to propose co-marketing`);
     return out;
+  },
+  look(who) {
+    const s = allSums().find((x) => x.player === who);
+    if (!s) return [`No founder named '${who}'. ('rank' lists everyone)`];
+    const out = [];
+    if (!s.co) out.push(`${s.player} — between companies · ${s.lpTotal} LP lifetime · ${s.runs} finished`);
+    else out.push(`${s.co} (${s.player}) — ${SECT[s.sector]}${s.seg ? ', selling to ' + s.seg : ''} · ${s.over ? 'ENDED: ' + s.over : s.stage + ', week ' + s.week} · MRR ${money(s.mrr)} · ${s.team} staff · valuation ${money(s.val)} · founder owns ${Math.round(s.own)}%`);
+    const mine = readLines(F.feed).filter((x) => x.p === who).slice(-4);
+    for (const it of mine) out.push(`   ${it.kind === 'chat' ? '💬 ' + it.text : it.text}`);
+    return out;
+  },
+  send(to, obj) {
+    if (to === name) return [`Talking to yourself is a founder tradition, but no.`];
+    if (!fs.existsSync(F.player(to))) return [`No founder named '${to}' in this world. ('rank' lists everyone)`];
+    append(F.mail(to), { from: name, t: Date.now(), ...obj });
+    return null;
   },
   feed() {
     const all = readLines(F.feed);
@@ -100,13 +236,14 @@ const world = {
     }
     if (all.length === 0) out.push('  (quiet so far)');
     P.meta.feedSeen = all.length;
-    out.push(`  'say <message>' to post to the founder chat.`);
+    P.meta.tickSeen = all.length;
+    out.push(`  'say <message>' posts to the founder chat · 'dm <founder> <msg>' is private`);
     return out;
   },
   say(msg) {
     if (!msg) return [`Usage: say <message>`];
-    append(F.feed, { kind: 'chat', p: name, text: msg.slice(0, 240), t: now });
-    return [`💬 Posted to founder chat: “${msg.slice(0, 240)}”`];
+    append(F.feed, { kind: 'chat', p: name, text: msg.slice(0, 400), t: Date.now() });
+    return [`💬 Posted to founder chat: “${msg.slice(0, 400)}”`];
   },
   hall() {
     const all = readLines(F.hall).sort((a, b) => b.netWorth - a.netWorth);
@@ -118,52 +255,154 @@ const world = {
   line: null,
 };
 
-// one-line world ticker for the dashboard
+// world ticker for the dashboard: rank, new chat (shown once), latest news
 function ticker() {
   const sums = allSums().filter((s) => s.co && !s.over);
   const all = readLines(F.feed);
-  const unread = all.slice(P.meta.feedSeen || 0).filter((x) => x.p !== name && !(x.text || '').includes(`(${name})`));
-  let line = '';
+  const parts = [];
   if (sums.length > 1 && P.G && !P.G.over) {
     const sorted = sums.sort((a, b) => b.val - a.val);
     const idx = sorted.findIndex((s) => s.player === name);
     if (idx >= 0) {
-      line = `🌐 Rank #${idx + 1} of ${sorted.length} live founders`;
-      if (idx > 0) line += ` · next: ${sorted[idx - 1].co} (${money(sorted[idx - 1].val)})`;
-      else if (sorted[1]) line += ` · chasing you: ${sorted[1].co} (${money(sorted[1].val)})`;
+      const prev = P.meta.lastRank;
+      let line = `🌐 #${idx + 1} of ${sorted.length} founders${prev && prev !== idx + 1 ? (prev > idx + 1 ? ' ▲' : ' ▼') : ''}`;
+      if (idx > 0) line += ` · ahead: ${sorted[idx - 1].co} (${sorted[idx - 1].player}) ${money(sorted[idx - 1].val)}`;
+      else if (sorted[1]) line += ` · chasing you: ${sorted[1].co} (${sorted[1].player}) ${money(sorted[1].val)}`;
+      P.meta.lastRank = idx + 1;
+      parts.push(line);
     }
   }
-  if (unread.length) {
-    const last = unread[unread.length - 1];
-    line += (line ? ' · ' : '🌐 ') + `${unread.length} new in feed: ${last.kind === 'chat' ? '💬 ' + last.p + ': ' + last.text.slice(0, 70) : last.text.slice(0, 90)}`;
-  }
-  return line || null;
+  const from = Math.max(P.meta.tickSeen || 0, all.length - 30);
+  const fresh = all.slice(from).filter((x) => x.p !== name);
+  const chats = fresh.filter((x) => x.kind === 'chat').slice(-2);
+  const newsItems = fresh.filter((x) => x.kind !== 'chat').slice(-1);
+  for (const n of newsItems) parts.push(`📰 ${n.text.slice(0, 110)}`);
+  for (const c of chats) parts.push(`💬 ${c.p}: ${c.text.slice(0, 200)}`);
+  P.meta.tickSeen = all.length;
+  return parts.length ? parts.join('\n') : null;
 }
-world.line = ticker();
 
-let out;
+function flush() {
+  const t = Date.now();
+  if (P.G && P.G.outbox && P.G.outbox.length) {
+    for (const it of P.G.outbox) {
+      if (it.kind === 'hall') append(F.hall, { ...it.entry, t });
+      else append(F.feed, { kind: it.kind, p: name, text: `${it.text} (${name})`, t });
+    }
+    P.G.outbox = [];
+  }
+}
+// first founder in this world to reach a milestone gets bragging rights (+2 LP)
+const FIRSTS = ['launch', 'mrr1k', 'pmf', 'mrr10k', 'mrr50k', 'arr1m', 'arr10m', 'arr100m', 'funded', 'seed', 'seriesa', 'seriesb', 'seriesc', 'team10', 'profit', 'unicorn', 'exp3'];
+function worldFirsts() {
+  const G = P.G;
+  if (!G) return [];
+  const mine = FIRSTS.filter((k) => G.miles[k] != null);
+  if (!mine.length) return [];
+  const firsts = readJson(F.firsts, {});
+  const out = [];
+  let changed = false;
+  for (const k of mine) {
+    if (firsts[k]) continue;
+    const m = [...MILESTONES, ...SIDE_MILESTONES].find((x) => x.id === k);
+    firsts[k] = { p: name, co: G.co.name, t: Date.now() };
+    changed = true;
+    P.profile.lp += 2;
+    P.profile.lpTotal += 2;
+    out.push(`🏁 WORLD FIRST — no founder in this world reached “${m.n}” before you. (+2 LP)`);
+    append(F.feed, { kind: 'news', p: name, t: Date.now(), text: `🏁 WORLD FIRST: ${G.co.name} is first to “${m.n}” (${name})` });
+  }
+  if (changed) writeJson(F.firsts, firsts);
+  return out;
+}
+function save() {
+  delete P.halt;
+  fs.writeFileSync(F.sum(name), JSON.stringify(summary(P)));
+  writeJson(F.player(name), P);
+}
+
+const out = [];
+const emit = (text) => {
+  if (text == null || text === '') return;
+  if (process.stdout.isTTY) console.log(text);
+  else out.push(text);
+};
+
+// private messages & proposals from other founders
+const mail = readLines(F.mail(name));
+if (mail.length > (P.meta.mailSeen || 0)) {
+  const lines = deliver(P, mail.slice(P.meta.mailSeen || 0));
+  P.meta.mailSeen = mail.length;
+  if (lines.length) emit(lines.join('\n'));
+}
+
 if (/^(logoff|logout|quit|exit|bye)$/i.test(input)) {
   const mins = Math.round((now - P.meta.sessionStart) / 60000);
   P.meta.loggedOff = true;
   append(F.sessions, { p: name, t: now, c: '__logoff__' });
   const G = P.G;
-  out = `Session over: ${mins} min, ${P.meta.cmds} commands.`;
-  if (G && !G.over) out += `\n${G.co.name} is paused at week ${G.week}. It will be exactly as you left it — runway and all.`;
-  out += `\nSee you next time, founder.`;
+  let t = `Session over: ${mins} min, ${P.meta.cmds} commands.`;
+  if (G && !G.over) t += `\n${G.co.name} is paused at week ${G.week}. It will be exactly as you left it — runway and all.`;
+  t += `\nSee you next time, founder.`;
+  emit(t);
 } else {
-  out = exec(P, input, world);
+  if (P.meta.sessions === 1 && P.meta.cmds === 1 && NOTE) emit(NOTE);
+  const isEnd = (c) => /^(end|e|next|n)(\s+x\d+)?$/i.test(c);
+  if (!TICK) {
+    world.line = ticker();
+    emit(exec(P, input, world));
+    flush();
+  } else {
+    // real-time world: run the line command by command, pausing at each week boundary
+    const cmds = [];
+    for (const c of splitInput(input)) {
+      const m = /^(end|e|next|n)\s+x(\d+)$/i.exec(c);
+      if (m) for (let i = 0; i < Math.min(6, +m[2]); i++) cmds.push('end');
+      else cmds.push(c);
+    }
+    if (!cmds.length) cmds.push('status');
+    let ends = 0;
+    for (let i = 0; i < cmds.length; i++) {
+      const c = cmds[i];
+      const live = P.G && !P.G.over;
+      if (isEnd(c) && live && !(P.G.evq && P.G.evq.length)) {
+        if (ends >= 4) {
+          emit(`(the world clock allows 4 weeks per command line — not run: ${cmds.slice(i).join(', ')})`);
+          break;
+        }
+        const wait = (P.meta.weekAt || 0) + TICK - Date.now();
+        if (wait > 0) {
+          if (process.stdout.isTTY) console.log(`⏳ the week plays out… Monday in ${Math.ceil(wait / 1000)}s`);
+          save();
+          await sleep(wait);
+        }
+        world.clim = sharedClimate();
+        ends++;
+        world.line = ticker();
+        emit(exec(P, c, world));
+        P.meta.weekAt = Date.now();
+        P.meta.lastSeen = Date.now();
+      } else {
+        world.line = /^(status|s|st|dashboard)$/i.test(c) ? ticker() : null;
+        emit(exec(P, c, world));
+        if (/^(help|h|\?)(\s+world)?$/i.test(c)) emit(NOTE);
+      }
+      flush();
+      const firsts = worldFirsts();
+      if (firsts.length) emit(firsts.join('\n'));
+      const halted = P.halt;
+      save();
+      if (halted) {
+        if (i < cmds.length - 1) emit(`(not run: ${cmds.slice(i + 1).join(', ')} — ${P.G && P.G.evq && P.G.evq.length ? 'a decision came up: choose, then re-send' : 'see above'})`);
+        break;
+      }
+    }
+  }
+  const firsts = worldFirsts();
+  if (firsts.length) emit(firsts.join('\n'));
 }
 
-// flush outbox to the shared world
-if (P.G && P.G.outbox && P.G.outbox.length) {
-  for (const it of P.G.outbox) {
-    if (it.kind === 'hall') append(F.hall, { ...it.entry, t: now });
-    else append(F.feed, { kind: it.kind, p: name, text: `${it.text} (${name})`, t: now });
-  }
-  P.G.outbox = [];
-}
-fs.writeFileSync(F.sum(name), JSON.stringify(summary(P)));
-const tmp = F.player(name) + '.tmp';
-fs.writeFileSync(tmp, JSON.stringify(P));
-fs.renameSync(tmp, F.player(name));
-console.log(out);
+flush();
+save();
+unlock();
+if (out.length) console.log(out.join('\n'));

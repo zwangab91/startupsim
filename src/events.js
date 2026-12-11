@@ -688,6 +688,18 @@ ev('cofmeet', {
   ],
 });
 
+ev('zombie', {
+  w: 0, cd: 26,
+  title: 'The Update Nobody Wants To Write',
+  text: (G) => `It has been ${G.week - (G.flags.flatSince || 0)} weeks since ${G.co.name} hit a new revenue high. Your investor update draft says “steady progress.” ${G.cap.inv.length ? G.cap.inv[0].name : 'Your first investor'} replies to the last one with a single line: “What's the plan?”\nYou took other people's money to find out if this works. Coasting on it isn't an answer.`,
+  choices: [
+    { l: 'Set a hard deadline: real growth in 20 weeks, or wind down.', r: (G) => { G.flags.flatSince = G.week - 10; morale(G, 4); energy(G, 6); if (G.cof) G.cof.conviction = clamp(G.cof.conviction + 8, 0, 100); return `You send the honest version. Two investors reply within the hour, offering intros. A deadline focuses everyone — including you.`; } },
+    { l: 'Tell them the truth: this idea is not working. Explore a pivot.', r: (G) => { G.flags.pivotBonus = (G.flags.pivotBonus || 0) + 5; G.flags.flatSince = G.week - 5; rep(G, 2); return `“Appreciate the candor. Most founders hide for another year.” Your next pivot starts stronger (+5 fit) — 'pivot' when ready.`; } },
+    { l: 'Return what is left and shut down gracefully.', r: (G) => { rep(G, 6); endRun(G, 'shutdown', { text: `You wire back what remains — more than most ever return. Three of your investors say the same thing, separately: “Call me first when you start the next one.”` }); return `You do the rare thing.`; } },
+    { l: 'Keep sending “steady progress.”', r: (G) => { rep(G, -6); if (G.cof) G.cof.conviction = clamp(G.cof.conviction - 12, 0, 100); morale(G, -6); return `Nobody replies to the next update. Or the one after. Your reputation quietly takes the hit (−6), and the people around you can feel the drift.`; } },
+  ],
+});
+
 // ───────────────────────── selection ─────────────────────────
 export function eligible(G, e) {
   if (e.once && G.cd[e.id] != null) return false;
@@ -701,7 +713,10 @@ export function eligible(G, e) {
 export function fireEvent(G, id, d) {
   const e = EVENTS[id];
   if (!e) return;
-  G.cd[id] = G.week + (e.cd || 40);
+  const cnt = (G.evn = G.evn || {})[id] || 0;
+  G.evn[id] = cnt + 1;
+  // narrative events get rarer every time they repeat
+  G.cd[id] = G.week + Math.round((e.cd || 40) * (e.force || e.w === 0 ? 1 : 1 + cnt * 1.2));
   const data = d && Object.keys(d).length ? d : e.setup ? e.setup(G) : {};
   queueEvent(G, id, data);
 }
@@ -719,7 +734,7 @@ export function rollEvents(G) {
   const p = sinceLast >= 4 ? 0.85 : sinceLast >= 2 ? 0.45 : 0.2;
   if (!chance(G, p)) return;
   const pool = Object.values(EVENTS).filter((e) => e.w > 0 && eligible(G, e));
-  const e = weighted(G, pool, (x) => x.w);
+  const e = weighted(G, pool, (x) => x.w / (1 + ((G.evn || {})[x.id] || 0) * 2));
   if (e) {
     fireEvent(G, e.id);
     G.flags.lastEvent = G.week;
@@ -733,10 +748,14 @@ export function currentEvent(G) {
     G.evq.shift();
     return currentEvent(G);
   }
-  const title = typeof e.title === 'function' ? e.title(G, q.d) : e.title;
-  const text = typeof e.text === 'function' ? e.text(G, q.d) : e.text;
-  const choices = e.choices.map((c, i) => ({ i, c })).filter(({ c }) => !c.if || c.if(G, q.d));
-  return { id: q.id, title, text, choices: choices.map(({ c }) => (typeof c.l === 'function' ? c.l(G, q.d) : c.l)), map: choices.map(({ i }) => i) };
+  // render once and cache, so the card reads the same every time it is shown
+  if (!q.c) {
+    const title = typeof e.title === 'function' ? e.title(G, q.d) : e.title;
+    const text = typeof e.text === 'function' ? e.text(G, q.d) : e.text;
+    const choices = e.choices.map((c, i) => ({ i, c })).filter(({ c }) => !c.if || c.if(G, q.d));
+    q.c = { title, text, choices: choices.map(({ c }) => (typeof c.l === 'function' ? c.l(G, q.d) : c.l)), map: choices.map(({ i }) => i) };
+  }
+  return { id: q.id, ...q.c };
 }
 export function resolveEvent(G, n) {
   const cur = currentEvent(G);

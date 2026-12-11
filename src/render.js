@@ -1,8 +1,9 @@
 // Text rendering: dashboard, views, help.
 import { SECTORS, BACKGROUNDS, STAGES, MILESTONES, SIDE_MILESTONES, PERKS, ROLES, ACHIEVEMENTS, MEDIA } from './data.js';
 import { money, num, pct, bar, spark, clamp } from './util.js';
-import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF } from './core.js';
+import { S, costs, revenueW, netBurnW, personalBurnW, runwayWeeks, growthMo, defaultAlive, valuation, avgMorale, climLabel, effFit, margin, rivalPressure, stageName, fmtCust, spanIssue, fitF, qualF, priceF, refPrice, deptOutput, dept } from './core.js';
 import { currentEvent } from './events.js';
+import { primary, servedSegs, segRead, sePct, chanMult, okrLine, inboxLine, segBonus, CHAN, EXPERIMENTS, expSlots } from './market.js';
 
 export function milestoneProgress(G, m) {
   let v = 0;
@@ -17,6 +18,9 @@ export function milestoneProgress(G, m) {
     case 'profit': v = G.st.profitWeeks >= 4 ? 1 : 0; break;
     case 'val': v = G.st.peakVal || 0; break;
     case 'week': v = G.week; break;
+    case 'pmf': v = G.p.fitRead == null || !G.p.launched ? 0 : sePct(G.p.fitRead); break;
+    case 'exp': v = G.st.expWins || 0; break;
+    case 'okr': v = G.st.okrs || 0; break;
   }
   return v;
 }
@@ -36,8 +40,9 @@ export function fitLabel(G) {
   const r = G.p.fitRead;
   if (r == null) return 'unknown — talk to users';
   const se = Math.round(clamp(r * 0.6, 0, 100));
-  const word = r >= 72 ? 'STRONG PMF' : r >= 58 ? 'real pull' : r >= 42 ? 'lukewarm' : r >= 25 ? 'weak' : 'nobody cares';
-  return `${word} (${se}% “very disappointed” without it · ${G.p.reads} reads)`;
+  const word = r >= 80 ? 'STRONG PMF' : r >= 67 ? 'PMF ✓' : r >= 52 ? 'real pull' : r >= 38 ? 'lukewarm' : r >= 22 ? 'weak' : 'nobody cares';
+  const p = primary(G);
+  return `${word} (${se}% “very disappointed” · ${p ? 'target: ' + servedSegs(G).map((x) => x.n).join(' + ') : "no target segment — 'segments'"})`;
 }
 
 export function status(G, world) {
@@ -80,9 +85,91 @@ export function status(G, world) {
     const v = milestoneProgress(G, nm);
     out.push(`🎯 Next: ${nm.n} ${bar(v / nm.t)} ${Math.min(99, Math.floor((v / nm.t) * 100))}%  (+${nm.lp} LP)`);
   }
+  const ok = okrLine(G);
+  if (ok) out.push(ok);
   const pend = pendingList(G);
   if (pend.length) out.push(`⏳ ${pend.join(' · ')}`);
+  const ib = inboxLine(G);
+  if (ib) out.push(ib);
   if (world && world.line) out.push(world.line);
+  return out;
+}
+
+// Compact weekly dashboard (printed after every 'end').
+export function dash(G, world) {
+  const out = [];
+  const s = S(G);
+  const f = G.f;
+  const selfFund = G.co.stage === 0 && !G.st.raised;
+  const nb = (netBurnW(G) + (selfFund ? Math.max(0, personalBurnW(G)) : 0)) * 4.33;
+  const cashStr = selfFund && G.co.cash < 1000 ? `savings ${money(f.savings)}` : `cash ${money(G.co.cash)}`;
+  const alive = G.p.launched && G.b.mrr > 500 && runwayWeeks(G) !== Infinity ? (defaultAlive(G) ? ' · default alive ✓' : ' · default dead ✗') : '';
+  out.push(`═ ${G.co.name} · ${stageName(G)} · W${G.week} · market ${climLabel(G)} ═ ${cashStr} · ${nb > 0 ? 'burn ' + money(nb) : 'profit ' + money(-nb)}/mo · runway ${runwayStr(G)}${alive}`);
+  let build;
+  if (!G.p.launched) build = G.p.built >= G.p.need ? "MVP READY → 'launch'" : null;
+  else if (G.p.cur === 'refactor') build = `refactoring (debt ${Math.round(G.p.debt)}%)`;
+  else if (G.p.cur === 'polish') build = `polishing (quality ${Math.round(G.p.quality)})`;
+  else {
+    const cf = G.p.backlog.find((x) => x.id === G.p.cur);
+    build = cf ? `“${cf.n}” ${Math.round((cf.done / cf.cost) * 100)}%${G.p.queue.length ? ' +' + G.p.queue.length + ' queued' : ''}` : "IDLE → 'build <#>'";
+  }
+  const p = primary(G);
+  const pmf = G.p.fitRead == null ? 'PMF ?' : `PMF ${sePct(G.p.fitRead)}%${p ? ' (' + p.n.split(' ')[0] + (G.mk.served.length > 1 ? '+' + (G.mk.served.length - 1) : '') + ')' : ' (no target)'}`;
+  if (G.p.launched) out.push(`📈 MRR ${money(G.b.mrr)} (${pct(growthMo(G), 0)}/mo) ${spark(G.h.mrr.slice(-10))} · ${fmtCust(G, G.b.cust)} ${s.unit} · ${fmtCust(G, G.b.leads)} leads · ${pmf} · 🛠 ${build}${G.p.debt > 35 ? ' · debt ' + Math.round(G.p.debt) + '%⚠' : ''}`);
+  else out.push(`📈 MVP ${bar(G.p.built / G.p.need, 8)} ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}%${build ? ' ' + build : ''} · ${pmf} · ${G.p.interviews} interviews · ${G.b.lois} LOIs · waitlist ${fmtCust(G, G.b.leads)}`);
+  const m = avgMorale(G);
+  const en = Math.round(f.energy);
+  out.push(`⚡ energy ${en}${en < 25 ? '⚠' : ''} · focus ${'●'.repeat(G.focus.left)}${'○'.repeat(Math.max(0, 4 - G.focus.left))} · ${G.team.length ? `team ${G.team.length} (morale ${Math.round(m)}${m < 45 ? '⚠' : ''})` : 'no staff'}${G.cof ? ' + ' + G.cof.name.split(' ')[0] + (G.cof.conviction < 40 ? '⚠' : '') : ''} · you own ${G.cap.founder.toFixed(1)}% of ~${money(valuation(G))}`);
+  const goals = [];
+  const ok = okrLine(G);
+  if (ok) goals.push(ok);
+  const nm = nextMilestone(G);
+  if (nm) {
+    const v = milestoneProgress(G, nm);
+    goals.push(`🏆 next: ${nm.n} ${Math.min(99, Math.floor((v / nm.t) * 100))}% (+${nm.lp} LP)`);
+  }
+  if (goals.length) out.push(goals.join(' · '));
+  const pend = pendingList(G);
+  if (pend.length) out.push(`⏳ ${pend.join(' · ')}`);
+  const ib = inboxLine(G);
+  if (ib) out.push(ib);
+  if (world && world.line) out.push(world.line);
+  return out;
+}
+
+// The model, made legible: what multiplies what.
+export function whyView(G) {
+  const out = [];
+  const s = S(G);
+  const p = primary(G);
+  const x = (v) => '×' + v.toFixed(2);
+  out.push(`WHY — what is driving ${G.co.name}'s numbers (${p ? 'target: ' + servedSegs(G).map((q) => q.n).join(' + ') : 'no target segment'})`);
+  const rp = rivalPressure(G);
+  const gap = Math.max(0, rp - G.p.quality);
+  const wantsDone = p ? p.wants.filter((w) => G.p.shipped.includes(w)).length : 0;
+  const segWord = !p ? 'unfocused positioning (−)' : p.talks < 4 ? 'segment fit: too few interviews to tell' : `segment fit: ${p.aff >= 14 ? 'excellent' : p.aff >= 4 ? 'good' : p.aff >= -6 ? 'mediocre' : 'poor'}`;
+  out.push(` PMF      ${G.p.fitRead == null ? 'unread' : sePct(G.p.fitRead) + '% “very disappointed”'} (40% = PMF) ← core product ${bar(G.p.fit / 80, 6)}${G.p.fit >= G.p.fitCap - 3 ? ' (near this idea\'s ceiling)' : ''} · ${segWord}${p ? ` · must-haves shipped ${wantsDone}/2` : ''}${gap > 0 ? ` · a rival's product is stronger (−${Math.round(gap * 0.2)})` : ''}`);
+  if (!G.p.launched) {
+    out.push(` Pre-launch: PMF is a guess until real users pay. Interviews sharpen the read per segment; LOIs and a waitlist turn into day-one customers.`);
+    return out;
+  }
+  const conv = clamp(0.02 * fitF(G) * qualF(G) * priceF(G) * G.m.conv * (1 - clamp((rp - G.p.quality) / 250, 0, 0.3)), 0.002, 0.09);
+  out.push(` CONVERT  ${(conv * 100).toFixed(1)}% of leads/wk = base 2.0% · PMF ${x(fitF(G))} · quality ${x(qualF(G))} (q${Math.round(G.p.quality)}) · price ${x(priceF(G))} (you ${money(G.b.price)} vs ~${money(refPrice(G))} perceived) · playbook ${x(G.m.conv)}${gap > 0 ? ' · rivals ' + x(1 - clamp(gap / 250, 0, 0.3)) : ''}`);
+  const W = G.lastW || {};
+  const churnMo = W.churnRate != null ? W.churnRate * 4.33 * 100 : s.churn * 100;
+  out.push(` CHURN    ${churnMo.toFixed(1)}%/mo = sector ${(s.churn * 100).toFixed(1)}% · PMF ${x(clamp(1.9 - fitF(G) * 0.75, 0.3, 2.4))} · price ${x(clamp(Math.pow(priceF(G), -0.6), 0.85, 2.4))} · retention work ${x(G.m.churn)}`);
+  out.push(` LEADS    last week ${fmtCust(G, W.leadsIn || 0)} = content ${fmtCust(G, W.content || 0)} (brand ${Math.round(G.co.brand)}, channel ${x(chanMult(G, 'content'))}) · ads ${fmtCust(G, W.adLeads || 0)} (${money(G.b.ads)}/wk, channel ${x(chanMult(G, 'ads'))}) · outbound ${fmtCust(G, W.outbound || 0)} (channel ${x(chanMult(G, 'sales'))}) · word of mouth ${fmtCust(G, W.wom || 0)} (channel ${x(chanMult(G, 'viral'))})`);
+  if (p) out.push(`          ${p.kc ? `${p.n} are best reached via ${CHAN[p.chan]}.` : `You don't know yet how ${p.n} discover products — interviews and experiments reveal it.`}`);
+  if (W.build) out.push(` BUILD    ${Math.round(W.build.total)} pts last week = you ${Math.round(W.build.you)} + team ${Math.round(W.build.team)}, ${x(W.build.mult)} (mode ${G.p.mode}, tech debt ${Math.round(G.p.debt)}%)`);
+  const lv = [];
+  if (!p) lv.push("pick a segment ('segments', 'target <#>')");
+  else if (wantsDone < 2) lv.push(p.kw.includes(false) ? `find ${p.n}' must-haves ('talk ${p.i}', 'support')` : `build their must-haves ('roadmap')`);
+  if (priceF(G) < 0.85) lv.push(`you're priced above perceived value — lower price or find a segment that pays more`);
+  if (priceF(G) > 1.2) lv.push('room to raise price');
+  if (G.p.quality < 55) lv.push("quality is hurting conversion ('build polish', designers)");
+  if (gap > 8) lv.push('a rival out-classes you (quality)');
+  if (G.mk.exp.run.length < expSlots(G)) lv.push("run a growth experiment ('exp')");
+  if (lv.length) out.push(` LEVERS   ${lv.join(' · ')}`);
   return out;
 }
 
@@ -125,7 +212,10 @@ export function tip(G) {
   if (!G.tips) return null;
   const f = G.focus.left;
   if (G.evq.length) return null;
-  if (G.week === 0 && G.p.interviews === 0) return `Tip: every week you get focus points. Spend them, then 'end' the week. Chain with commas: 'talk, code, code, end'. Start by talking to customers — it shows what to build. ('actions' lists everything)`;
+  if (G.week === 0 && G.p.interviews === 0) return `Tip: every week you get focus points. Spend them, then 'end' the week. Chain with commas: 'talk, code, code, end'. Start by talking to customers — it shows who wants this and what to build. ('actions' lists everything)`;
+  if (!primary(G) && G.p.interviews >= 10) return `Tip: you're selling to “everyone”, which means no one. 'segments' shows who reacted best — 'target <#>' commits (you can change later).`;
+  if (G.p.launched && primary(G) && G.p.fitRead != null && sePct(G.p.fitRead) < 22 && primary(G).talks >= 8 && G.week - G.p.launchWeek > 6) return `Tip: ${primary(G).n} aren't feeling it (PMF ${sePct(G.p.fitRead)}%). Interview other segments ('talk <#>') — the same product can be a must-have for a different crowd. 'why' shows what's holding you back.`;
+  if (G.p.launched && G.week - G.p.launchWeek >= 3 && !G.mk.exp.won.length && !G.mk.exp.run.length && G.week % 4 === 0) return `Tip: growth experiments ('exp') are how you find a repeatable channel. One at a time, wins are permanent.`;
   if (!G.p.launched && G.p.built >= G.p.need) return `Tip: the MVP is done. 'launch' it — real users are the only truth.`;
   if (!G.p.launched && G.f.skills.tech <= 3 && !G.cof && !G.team.some((e) => e.role === 'eng') && !G.flags.contractWeeks && G.week >= 2) return `Tip: you're not technical. Find an engineer ('recruit eng'), a cofounder ('network'), or pay a dev shop ('contract on').`;
   if (G.p.launched && G.p.cur == null && G.p.backlog.length) return `Tip: nobody is building anything. 'roadmap' to see feature ideas, 'build <#>' to pick one. Talk to users first to learn which ones matter.`;
@@ -133,7 +223,8 @@ export function tip(G) {
   if (rw < 10 && !G.raise && G.co.stage > 0) return `Tip: ${Math.round(rw)} weeks of runway. Raise ('raise'), cut ('layoff', 'ads 0'), or grow revenue. Fundraising takes 6–12 weeks.`;
   if (G.co.stage === 0 && G.f.savings < 20000 && !G.raise && G.week > 8) return `Tip: your savings are draining. An angel round ('raise angel') or the accelerator ('apply') buys time.`;
   if (G.f.energy < 30) return `Tip: you're running on empty — exhausted founders work at half effectiveness. 'rest' (or leave focus unspent).`;
-  if (G.p.launched && G.p.fitRead != null && G.p.fitRead < 40 && G.week - G.p.launchWeek > 8) return `Tip: PMF looks weak. Talk to users, build what they ask for — or consider a 'pivot'.`;
+  if (G.p.launched && G.p.fitRead != null && G.p.fitRead < 40 && G.week - G.p.launchWeek > 8 && G.week % 3 === 0) return `Tip: PMF looks weak. 'why' breaks down what's holding it back; must-have features and the right segment move it most.`;
+  if (G.p.launched && G.b.mrr >= 15000 && !G.flags.bankerTip) return (G.flags.bankerTip = 1), `Tip: you're big enough to be bought. 'banker' explores a sale whenever you want an exit; at Series A+ you can also 'acquire' rivals.`;
   if (G.p.launched && G.p.fitRead != null && G.p.fitRead > 62 && G.b.ads === 0 && G.co.cash > 100000) return `Tip: you have real pull. Time to pour fuel: 'ads <weekly $>', 'recruit marketing', 'recruit sales'.`;
   if (G.p.debt > 55) return `Tip: tech debt is ${Math.round(G.p.debt)}%. Outages are coming. 'build refactor' pays it down.`;
   if (spanIssue(G)) return `Tip: a team is too big for you to manage directly. Hire an exec ('recruit cto|vpsales|cmo|coo').`;
@@ -147,7 +238,7 @@ export function actionsList(G) {
   const L = (cmd, d) => out.push(`  ${cmd.padEnd(26)} ${d}`);
   out.push(`FOCUS ACTIONS (1 focus each · ${G.focus.left} left · 'x2' repeats, e.g. 'code x2'):`);
   L('code', `build the product yourself (tech ${G.f.skills.tech})`);
-  L('talk', `customer interviews: reveal demand, sharpen PMF (product ${G.f.skills.product})`);
+  L('talk [segment#]', `customer interviews: PMF read per segment, must-haves, demand (product ${G.f.skills.product})`);
   if (G.p.launched) {
     L('sell', `work leads / cold outreach yourself (sales ${G.f.skills.sales})`);
     L('market', 'content, launches, community → brand & leads');
@@ -167,8 +258,11 @@ export function actionsList(G) {
     L('deck', 'improve pitch quality for this round');
   } else L('deck', 'prep your pitch before raising');
   if (G.co.stage <= 1 && !G.flags.accelDone) L('apply', `apply to the ${MEDIA.accel} accelerator ($150k for 7%)`);
+  if (G.p.launched) L('exp <#>', "start a growth experiment ('exp' lists ideas)");
+  if ((G.inbox || []).length) L('do <#>', "take an inbox opportunity ('inbox')");
   L('rest', 'recover energy (unspent focus also rests you a little)');
   out.push(`FREE DECISIONS (no focus):`);
+  L('segments / target <#>', 'who is it for? pick (or expand) your target customer segment');
   if (G.p.launched) {
     L('roadmap / build <#>', "choose what engineering builds · 'build refactor' · 'build polish'");
     L('price <$>', `set monthly price (now ${money(G.b.price)})`);
@@ -185,10 +279,13 @@ export function actionsList(G) {
   if (G.team.length >= 3) L('crunch on|off', `mandatory overtime: +25% output, morale bleeds (now ${G.co.crunch ? 'ON' : 'off'})`);
   if (G.team.length >= 5) L('office on|off', `lease an office: morale+, cost+ (now ${G.co.office ? 'on' : 'off'})`);
   if (G.p.launched || G.week > 8) L('pivot', 'change direction: re-roll product-market fit, lose most customers');
+  if (G.p.launched) L('partner <founder>', "propose co-marketing with another player's company");
+  if (G.b.mrr >= 15000) L('banker', 'explore selling the company (an exit on your terms)');
+  if (G.co.stage >= 3) L('acquire <rival>', 'buy a competitor: customers + engineers, integration pain');
   if (G.co.stage >= 5) L('ipo', 'start the IPO process (needs $80M ARR + a CFO)');
   L('shutdown', 'wind the company down gracefully');
-  out.push(`INFO: status · team · cands · roadmap · finance · cap · raise · rivals · goals · log · help`);
-  out.push(`WORLD: rank · feed · say <message> · hall · legacy`);
+  out.push(`INFO: status · why (what drives your numbers) · segments · roadmap · exp · inbox · team · cands · finance · cap · raise · rivals · goals · log · help`);
+  out.push(`WORLD: rank · feed · say <message> · dm <founder> <msg> · look <founder> · hall · legacy`);
   out.push(`THEN: 'end' to finish the week.`);
   return out;
 }
@@ -202,9 +299,11 @@ export function roadmapView(G) {
   for (const f of G.p.backlog) {
     const cur = G.p.cur === f.id ? '→' : ' ';
     const q = G.p.queue.includes(f.id) ? ` [queued #${G.p.queue.indexOf(f.id) + 1}]` : '';
-    out.push(` ${cur} ${String(f.id).padStart(2)}  ${f.n.padEnd(30)} ${f.done > 0 ? bar(f.done / f.cost, 6) + ' ' + Math.round(f.done) + '/' + f.cost : 'cost ' + String(f.cost).padEnd(4)}  ${stars(f)}  [${FX[f.fx]}]${q}`);
+    const fans = G.mk.segs.filter((x) => x.wants.includes(f.n) && x.kw[x.wants.indexOf(f.n)]);
+    const tag = fans.length ? `  🎯 must-have for ${fans.map((x) => x.n + (G.mk.served.includes(x.i) ? ' ◀ your target' : '')).join(' & ')}` : '';
+    out.push(` ${cur} ${String(f.id).padStart(2)}  ${f.n.padEnd(30)} ${f.done > 0 ? bar(f.done / f.cost, 6) + ' ' + Math.round(f.done) + '/' + f.cost : 'cost ' + String(f.cost).padEnd(4)}  ${stars(f)}  [${FX[f.fx]}]${q}${tag}`);
   }
-  out.push(`  'build <#>' sets current work ('build <#> <#> ...' queues several) · 'build refactor' / 'build polish' · 'talk' reveals real demand`);
+  out.push(`  'build <#>' sets current work ('build <#> <#> ...' queues several) · 'build refactor' / 'build polish' · 'talk' reveals demand; 'talk <segment#>' reveals that segment's must-haves`);
   return out;
 }
 
@@ -232,8 +331,8 @@ export function financeView(G) {
     const ltv = churnMo > 0 ? (G.b.price * margin(G)) / (churnMo / 100) : 0;
     out.push(`Unit economics: price ${money(G.b.price)}/mo · churn ${churnMo.toFixed(1)}%/mo · LTV ~${money(ltv)}${G.lastW.cac ? ' · blended CAC ~' + money(G.lastW.cac) + ' → LTV/CAC ' + (ltv / G.lastW.cac).toFixed(1) + 'x' : ''}`);
     out.push(`Funnel last week: ${fmtCust(G, G.lastW.leadsIn || 0)} new leads (word-of-mouth ${fmtCust(G, G.lastW.wom || 0)}, content ${fmtCust(G, G.lastW.content || 0)}, ads ${fmtCust(G, G.lastW.adLeads || 0)}, outbound ${fmtCust(G, G.lastW.outbound || 0)}) → ${fmtCust(G, G.lastW.newC)} won · conversion ${(100 * (G.lastW.conv || 0)).toFixed(1)}%`);
-    const ref = s.arpa * G.b.ref;
-    out.push(`Pricing read: customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? 'You are priced BELOW perceived value (room to raise).' : 'Price is about right.'}`);
+    const ref = refPrice(G);
+    out.push(`Pricing read: your current customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? 'You are priced BELOW perceived value (room to raise).' : 'Price is about right.'}`);
   }
   out.push(`History: MRR ${spark(G.h.mrr.slice(-26))}  cash ${spark(G.h.cash.slice(-26))}`);
   return out;
@@ -272,29 +371,36 @@ export function helpText(topic) {
       'DEFAULT ALIVE — build a startup from nothing. Reach an exit, or run out of money trying.',
       '',
       'THE LOOP: each week you have a few FOCUS points. Spend them on actions, make free decisions, then `end` the week.',
-      '  Chain commands with commas:  talk, code x2, end',
-      'THE GOAL: product-market fit → revenue → funding → scale → exit (acquisition or IPO). Every run ends; your LEGACY carries on.',
+      '  Chain commands with commas:  talk, code x2, end      (`say` and `dm` take the rest of the line, commas included)',
+      'THE GOAL: find who needs it (segments) → product-market fit → revenue → funding → scale → exit (sale or IPO). Every run ends; your LEGACY carries on.',
+      'If a decision pops up mid-chain, the rest of the line is not run — decide (`choose <n>`), then continue.',
       '',
       'Topics: help product · help growth · help team · help money · help founder · help world',
       "`actions` lists every command available right now. `status` shows the dashboard.",
     ],
     product: [
       'PRODUCT: Build the MVP (`code`, engineers, or `contract on`), then `launch`.',
-      'Product-market fit (PMF) is hidden. `talk` to users to read it and to learn which features they actually want.',
-      'After launch pick features with `build <#>`. High-demand features raise PMF; low-demand ones waste time and add tech debt.',
+      'Product-market fit (PMF) is hidden and differs by customer SEGMENT. `segments` lists five kinds of customers; `talk <#>` interviews one:',
+      '  you learn their PMF read (the more interviews, the tighter the ±), their 2 MUST-HAVE features, what they will pay, and how to reach them.',
+      '`target <#>` points the company at a segment (`target add <#>` expands later). The right segment + its must-haves = PMF. `why` shows what is holding you back.',
+      'After launch pick features with `build <#>`. Must-haves and high-demand features raise PMF; low-demand ones waste time and add tech debt.',
       'Tech debt slows building and causes outages: `build refactor`. Quality affects conversion, churn, and how you compare to rivals: `build polish`.',
       '`mode ship` = fast and messy · `mode craft` = slow and clean. If PMF has hit a ceiling, `pivot`.',
     ],
     growth: [
       'GROWTH: leads come from word of mouth (needs PMF), brand/content (`market`, marketers), paid `ads`, and outbound (`sell`, sales reps).',
       'Leads convert based on PMF, quality, price, and competition. Customers churn monthly; low PMF = leaky bucket.',
-      '`finance` shows your funnel, CAC and LTV. Do not pour money into ads before PMF — you are just renting customers.',
+      'Each segment has one channel that works best (content, ads, direct sales, or word of mouth) — the others underperform.',
+      '`exp` runs growth experiments (referrals, SEO, outbound, pricing tests...): wins are permanent multipliers, losses teach you the channel.',
+      '`why` breaks conversion, churn and leads into their factors. `finance` shows CAC and LTV. Ads before PMF = renting customers.',
+      'Price against what your segment thinks it is worth: above that, conversion and churn get much worse.',
       'Sales reps pay off when contracts are big (enterprise). Self-serve and marketing fit cheaper products.',
     ],
     team: [
       'TEAM: `recruit <role>` → `interview <#>` (reveals real skill & hidden traits) → `offer <#> [salary] [equity%]`.',
       'Early hires trade salary for equity; later ones want cash. Watch for brilliant jerks and coasters.',
       'Morale drives output and attrition: pay fairly, do `1on1`s, win. Low runway and layoffs crush it.',
+      'A good hire out-produces several of your own focus actions — as the team grows, your job shifts from doing to directing (and your actions amplify the team).',
       'Past ~6–8 people per function you need an exec (`recruit cto|vpsales|cmo|coo|cfo`). `hire <n> <role>` bulk-hires later on.',
     ],
     money: [
@@ -303,6 +409,8 @@ export function helpText(topic) {
       'SAFE rounds (angel/pre-seed) wire money as each investor commits. Priced rounds (seed+) need a lead TERM SHEET: `accept`, or `negotiate` if you have leverage.',
       'Every round dilutes you; board seats and liquidation preferences decide who controls the company and who gets paid at exit.',
       'Runway = cash ÷ net burn. "Default alive" means you reach profitability on current trajectory before the money runs out.',
+      'EXITS: acquirers may call; `banker` runs a sale process whenever you choose (from $15k MRR); `ipo` at Series C+ with $80M ARR. At Series A+ you can `acquire` rivals.',
+      'Each quarter you pick one OBJECTIVE; hitting it banks Legacy Points. The `inbox` brings optional, expiring opportunities (`do <#>`).',
     ],
     founder: [
       'YOU: actions cost energy. Below 25 energy you work at half effectiveness; hit zero for long and you burn out.',
@@ -310,8 +418,10 @@ export function helpText(topic) {
       'Your personal savings pay your rent until the company can pay you (`salary`).',
     ],
     world: [
-      'WORLD: other founders are playing right now. `rank` = live leaderboard, `feed` = news + founder chat, `say <msg>` to post.',
-      '`hall` = hall of fame. `legacy` = spend Legacy Points on permanent perks and unlocks for your next company.',
+      'WORLD: other founders are playing right now, in the same economy (one funding climate for everyone).',
+      '`rank` = live leaderboard · `feed` = news + founder chat · `say <msg>` posts publicly · `dm <founder> <msg>` is private · `look <founder>` shows their company.',
+      '`partner <founder>` proposes co-marketing (both get leads). Founders in the same sector and segment compete for the same deals. World-first milestones earn bonus LP.',
+      '`hall` = hall of fame. `legacy` = spend Legacy Points (banked the moment you hit milestones) on permanent perks and unlocks for your next company.',
     ],
   };
   return T[topic] || T.main;

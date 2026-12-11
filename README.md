@@ -19,26 +19,44 @@ Requires Node 18+. No dependencies.
 
 Each turn is one week. You get a few **focus** points per week to spend on actions
 (`code`, `talk`, `sell`, `pitch`, `recruit`, `rest`, …), any number of free decisions
-(`build`, `price`, `ads`, `offer`, `raise`, …), then `end` the week. Events interrupt
+(`build`, `price`, `ads`, `offer`, `raise`, `target`, …), then `end` the week. Events interrupt
 with decisions that have real consequences.
 
 Your founder name is your account. Everyone playing in the same `world/` directory
-shares a leaderboard (`rank`), a news feed and chat (`feed`, `say`), and a hall of fame (`hall`).
+shares one economy (a single funding climate), a leaderboard (`rank`), a news feed and
+chat (`feed`, `say`), private messages (`dm`), profiles (`look`), co-marketing deals
+(`partner`), world-first milestones and a hall of fame (`hall`). Founders selling to the
+same segment of the same sector compete for the same deals.
+
+### World clock
+
+A world can run untimed (the default: `end` returns immediately, good for solo play) or
+in real time. Put `{ "tick": 20 }` in `world/config.json` (or set `DA_TICK=20` when the
+world is first created) and one game week takes 20 real seconds for every founder:
+`end` returns when the next Monday arrives, at most 4 weeks per command line. Everything
+else stays instant.
 
 ## What is simulated
 
-- Hidden product-market fit you can only read through customer conversations
+- Five customer segments per sector, each with hidden fit, two must-have features,
+  willingness to pay, size and a channel that works — discovered through interviews
+- Product-market fit you can only read through customers, and a `why` view that breaks
+  conversion, churn, leads and build speed into their factors
 - A feature roadmap where demand is uncertain until you ask users
 - Funnel, churn, pricing power, CAC/LTV, five sectors with different economics
+- Growth experiments with permanent wins, an inbox of expiring opportunities,
+  quarterly objectives
 - Named employees with hidden traits, morale, attrition, management span
 - Angels, SAFEs, priced rounds, term sheets, dilution, boards, liquidation preferences
-- Rivals, funding climate cycles, acquisition offers, IPO
+- Rivals, funding climate cycles, acquisition offers, a banker-run sale, acquiring
+  rivals, IPO
 - Founder energy, burnout, personal savings
-- Legacy points, perks and unlocks that persist across companies
+- Legacy points (banked as milestones are hit), perks and unlocks that persist across companies
 
 ## Layout
 
-- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `team.js`, `raise.js`, `events.js`, `render.js`, `data.js`
+- `src/` — the engine (pure, deterministic, no I/O): `engine.js`, `core.js`, `market.js`, `team.js`, `raise.js`, `events.js`, `endgame.js`, `render.js`, `data.js`
 - `cli.js`, `play` — terminal client and the file-backed shared world
 - `tools/bot.js` — heuristic autoplayer and fuzzer (`node tools/bot.js 100`, `node tools/bot.js fuzz`)
+- `tools/pace.js` — pacing report: how many bot runs reach each milestone, and when
 - `tools/playtime.js` — session-length report from the world log

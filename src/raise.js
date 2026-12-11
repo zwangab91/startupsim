@@ -7,6 +7,7 @@ export function genInvestors(G) {
   const out = [];
   const names = shuffle(G, VC_A);
   let ni = 0;
+  const bios = shuffle(G, ANGEL_BIOS);
   const mk = (type, n) => {
     for (let i = 0; i < n; i++) {
       const quirk = pick(G, type === 'angel' ? ['whisperer', 'momentum', 'thesis', 'shark', 'tourist', 'numbers'] : Object.keys(INV_QUIRKS));
@@ -19,7 +20,7 @@ export function genInvestors(G) {
         check: Math.round(base / 5000) * 5000,
         friendly: quirk === 'shark' ? rf(G, 0, 0.25) : quirk === 'whisperer' ? rf(G, 0.7, 1) : rf(G, 0.3, 0.8),
         likes: chance(G, 0.5), warm: false,
-        bio: type === 'angel' ? pick(G, ANGEL_BIOS) : null,
+        bio: type === 'angel' ? bios[i % bios.length] : null,
       });
     }
   };
@@ -40,6 +41,8 @@ export function traction(G, type) {
   if (R.mrrT === 0 || tm < R.mrrT * 0.15) {
     let t = 27 + built * 14 + (G.p.launched ? 8 : 0) + Math.min(G.b.lois, 6) * 2.4 + Math.min(G.p.interviews, 15) * 0.5 + Math.min(tm / 150, 8);
     if (R.mrrT > 0) t -= clamp(8 + Math.log10(R.mrrT / 1500) * 14, 0, 40) * (1 - tm / (R.mrrT * 0.15)) * (type === 'preseed' ? 0.4 : 1);
+    // launched a while ago and still tiny / flat: investors notice
+    if (G.p.launched && growthMo(G) < 8) t -= clamp((G.week - G.p.launchWeek - 10) * 0.7, 0, 20);
     return t;
   }
   const ratio = (tm + 1) / R.mrrT;
@@ -80,6 +83,8 @@ export function invScore(G, inv, e) {
   parts.climate = G.clim.v * 14;
   parts.hype = (hype - 1) * 12;
   parts.deck = r.deck;
+  parts.pmf = !G.p.launched || G.p.fitRead == null ? 0 : clamp((G.p.fitRead * 0.6 - 26) * 0.55, -12, 12);
+  parts.already = r.type === 'angel' || r.type === 'preseed' ? -Math.min(14, (G.st.raised / 100000) * 2.2) * (growthMo(G) < 8 ? 1 : 0.3) : 0;
   let fm = fomo(G, e) * 5;
   if (inv.quirk === 'momentum') fm *= 1.9;
   if (inv.quirk === 'numbers') fm *= 0.3;
@@ -249,7 +254,7 @@ function resolvePitch(G, e, inv, live) {
   const r = G.raise;
   const R = ROUNDS[r.type];
   const sc = invScore(G, inv, e);
-  const p = sigmoid((sc.score - 58 - 3 * e.st) / 9);
+  const p = sigmoid((sc.score - 63 - 3 * e.st) / 9);
   const roll = rnd(G);
   const need = stepsNeeded(G, inv);
   const prefix = live ? `Intro call with ${inv.name}: ` : `📨 ${inv.name}: `;
@@ -259,7 +264,7 @@ function resolvePitch(G, e, inv, live) {
     e.note = '';
     if (e.st >= need) {
       // decision
-      const remaining = R.safe ? Math.max(0, R.max - r.got) : r.target;
+      const remaining = R.safe ? Math.max(0, Math.min(R.max, r.target * 1.2) - r.got) : r.target;
       let amt = Math.min(inv.check, remaining);
       if (R.safe) {
         if (amt < 10000) {
@@ -380,7 +385,7 @@ export function negotiate(G, key, term) {
   if (term === 'pref' && e.sheet.pref === 1 && !e.sheet.part) return say(G, 'The preference is already clean (1x non-participating).');
   e.sheet.tried.push(term);
   const others = r.list.filter((x) => x !== e && x.status === 'sheet').length;
-  const p = 0.22 + others * 0.25 + G.f.skills.raise * 0.035 + inv.friendly * 0.2;
+  const p = clamp(0.1 + others * 0.2 + G.f.skills.raise * 0.03 + inv.friendly * 0.18 - (e.sheet.tried.length - 1) * 0.16, 0.05, 0.8);
   const roll = rnd(G);
   xp(G, 'raise', 2);
   if (roll < p) {
@@ -389,7 +394,7 @@ export function negotiate(G, key, term) {
     if (term === 'pref') (e.sheet.pref = 1), (e.sheet.part = false);
     if (term === 'amount') e.sheet.amount = Math.round((e.sheet.amount * 1.25) / 1e4) * 1e4;
     say(G, `🤝 ${inv.name} blinks. ${term === 'valuation' ? 'New valuation: ' + money(e.sheet.post) + ' post.' : term === 'board' ? 'Board seat dropped — observer rights only.' : term === 'pref' ? 'Clean 1x non-participating preferred.' : 'Check size up to ' + money(e.sheet.amount) + '.'}${others ? ' (Competition helps.)' : ''}`);
-  } else if (roll > 1 - (0.12 + (inv.quirk === 'shark' ? 0.2 : 0) - others * 0.05)) {
+  } else if (roll > 1 - (0.1 + (e.sheet.tried.length - 1) * 0.1 + (inv.quirk === 'shark' ? 0.2 : 0) - others * 0.04)) {
     e.status = 'passed';
     e.note = 'Pulled the term sheet after you pushed.';
     say(G, `💥 ${inv.name} PULLS the term sheet. “We don't think we're aligned.” Ouch.`);

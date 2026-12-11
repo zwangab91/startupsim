@@ -17,7 +17,7 @@ const TITLES = {
 export function milestoneLP(G) {
   let lp = 0;
   for (const m of [...MILESTONES, ...SIDE_MILESTONES]) if (G.miles[m.id] != null) lp += m.lp;
-  return lp;
+  return lp + (G.okrLp || 0);
 }
 
 export function endRun(G, outcome, info = {}) {
@@ -74,7 +74,7 @@ export function obituary(G) {
   const ms = [...MILESTONES, ...SIDE_MILESTONES].filter((m) => G.miles[m.id] != null);
   out.push(`  Milestones hit: ${ms.length}/${MILESTONES.length + SIDE_MILESTONES.length}${ms.length ? ' — ' + ms.slice(-4).map((m) => m.n).join(', ') : ''}`);
   out.push('');
-  out.push(`  ✦ LEGACY EARNED: +${o.lp} LP ✦`);
+  out.push(`  ✦ LEGACY EARNED THIS RUN: ${o.lp} LP ✦ (${Math.max(0, o.lp - (G.lpPaid || 0))} new at the end; milestones were banked as you hit them)`);
   return out;
 }
 

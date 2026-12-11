@@ -57,7 +57,7 @@ export function hasExec(G, role) {
   return G.team.some((e) => e.role === role);
 }
 export function empOutput(G, e) {
-  let o = e.skill * (0.5 + e.morale / 100);
+  let o = e.skill * (0.5 + e.morale / 100) * 2.2;
   const tenure = G.week - e.joined;
   const rampW = e.traits.includes('slowstart') ? 10 : 4;
   if (tenure < rampW) o *= 0.4 + (0.6 * tenure) / rampW;
@@ -103,17 +103,19 @@ export function rivalPressure(G) {
 }
 export function effFit(G) {
   const gap = Math.max(0, rivalPressure(G) - G.p.quality);
-  return clamp(G.p.fit - gap * 0.12, 0, 100);
+  return clamp(G.p.fit + (G.mk ? G.mk.bonus : 0) - gap * 0.2, 0, 100);
 }
-export const fitF = (G) => clamp(Math.pow(effFit(G) / 55, 1.7), 0.03, 2.0);
+export const fitF = (G) => clamp(Math.pow(effFit(G) / 62, 1.6), 0.03, 1.6);
 export const qualF = (G) => 0.7 + G.p.quality / 220;
+export const refPrice = (G) => S(G).arpa * G.b.ref * (G.mk ? G.mk.wtp : 1);
 export function priceF(G) {
-  const ref = S(G).arpa * G.b.ref;
-  const e = effFit(G) > 60 ? 0.45 : effFit(G) > 40 ? 0.7 : 1.0;
-  return clamp(Math.pow(ref / Math.max(G.b.price, 0.01), e), 0.15, 1.6);
+  // cheap helps a little; pricing above perceived value hurts a lot
+  const r = refPrice(G) / Math.max(G.b.price, 0.01);
+  const e = r >= 1 ? 0.5 : effFit(G) > 60 ? 1.25 : 1.6;
+  return clamp(Math.pow(r, e), 0.08, 1.5);
 }
 export const margin = (G) => clamp(S(G).margin + G.m.margin, 0.1, 0.95);
-export const tam = (G) => S(G).tam * G.m.tam;
+export const tam = (G) => S(G).tam * G.m.tam * (G.mk && G.mk.reach ? G.mk.reach : 1);
 export function climF(G) {
   return 1 + G.clim.v * 0.35;
 } // 0.65 .. 1.35
@@ -174,6 +176,7 @@ export function defaultAlive(G) {
   // PG's test: at current growth & costs, do we reach profitability before cash runs out?
   const nb = netBurnW(G);
   if (nb <= 0) return true;
+  if (runwayWeeks(G) >= 156) return true;
   if (G.b.mrr < 2000) return false;
   const g = clamp(Math.min(growthQ(G), growthMo(G), 25) / 100 / 4.33, -0.05, 0.06);
   if (g <= 0) return false;
@@ -269,7 +272,7 @@ export function losePct(G, pct) {
   return loseCust(G, Math.ceil(G.b.cust * pct));
 }
 export function addLeads(G, n) {
-  G.b.leads += Math.max(0, n) * G.m.leads;
+  G.b.leads += Math.max(0, n) * G.m.leads * (G.mk && G.mk.vol ? G.mk.vol : 1);
 }
 export const recalcMrr = (G) => (G.b.mrr = G.b.cust * G.b.price);
 
@@ -277,6 +280,7 @@ export function fitChange(G, d) {
   G.p.fit = clamp(G.p.fit + d, 0, G.p.fitCap);
 }
 export function qual(G, d) {
+  if (d > 0) d *= clamp(1.3 - G.p.quality / 75, 0.12, 1); // the last 20% takes 80% of the effort
   G.p.quality = clamp(G.p.quality + d, 1, 100);
 }
 export function debt(G, d) {
