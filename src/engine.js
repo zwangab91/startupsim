@@ -1015,7 +1015,7 @@ function endWeek(G, world) {
 
   // founder
   energy(G, 0);
-  f.energy = clamp(f.energy + 11 * f.stamina + unused * 6, 0, 100);
+  f.energy = clamp(f.energy + 12 * f.stamina + unused * 6, 0, 100);
   f.lowWeeks = f.energy < 20 ? f.lowWeeks + 1 : 0;
   f.grind = W.rested || unused > 0 ? Math.max(0, f.grind - 2) : f.grind + 1;
   if (f.energy <= 0) f.lowWeeks += 1;
@@ -1032,7 +1032,7 @@ function endWeek(G, world) {
   if (!G.over) rollEvents(G);
 
   // new week focus
-  let max = f.energy >= 70 ? 4 : f.energy >= 35 ? 3 : f.energy >= 15 ? 2 : 1;
+  let max = f.energy >= 60 ? 4 : f.energy >= 30 ? 3 : f.energy >= 12 ? 2 : 1;
   if ((G.flags.sideGig || 0) > G.week) max -= 1;
   if ((G.flags.halfTime || 0) > G.week) max = Math.min(max, 2);
   if (G.flags.focusPenalty) {
