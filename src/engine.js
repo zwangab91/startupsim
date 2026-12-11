@@ -560,6 +560,11 @@ function autoPick(G) {
   const c = G.p.backlog.filter((f) => !f.bet);
   if (!c.length) return null;
   const f = c.slice().sort((x, y) => (y.known ? y.est : 3.5) - (x.known ? x.est : 3.5) || x.cost - y.cost)[0];
+  // nothing customers are known to want: the team tidies up instead of building a feature nobody asked for
+  if (f.known && f.est < 5) {
+    if ((G.flags.idleSaid || 0) + 6 <= G.week) (G.flags.idleSaid = G.week), story(G, `🛠  Nothing is queued, and nothing on the roadmap is known to be wanted (the best, “${f.n}”, rates ${f.est}/10), so engineering is fixing bugs and paying down debt instead. 'talk' or 'support' surfaces what customers want next; 'build <#>' overrides.`);
+    return null;
+  }
   story(G, `🛠  Nothing was queued, so engineering picked up “${f.n}” next${f.known ? ` (customers rate it ${f.est}/10)` : ` (nobody has asked customers about it yet)`}. Your call: 'build <#> <#> …' sets the order.`);
   return f.id;
 }

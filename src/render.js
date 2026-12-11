@@ -102,7 +102,7 @@ function runwayStr(G) {
   const rw = runwayWeeks(G);
   if (rw === Infinity) return 'PROFITABLE ∞';
   const mo = rw / 4.33;
-  const s = mo >= 3 ? mo.toFixed(0) + ' mo' : Math.max(0, rw).toFixed(0) + ' WEEKS';
+  const s = mo >= 60 ? '5+ years' : mo >= 3 ? mo.toFixed(0) + ' mo' : Math.max(0, rw).toFixed(0) + ' WEEKS';
   return s + (rw < 8 ? ' 🔥' : rw < 16 ? ' ⚠' : '');
 }
 
@@ -268,7 +268,7 @@ export function whyView(G) {
   if (!p) lv.push("pick a segment ('segments', 'target <#>')");
   else if (wantsDone < 2) lv.push(p.kw.includes(false) ? `find ${p.n}' must-haves ('talk ${p.i}', 'support')` : `build their must-haves ('roadmap')`);
   if (priceF(G) < 0.85) lv.push(`you're priced above perceived value — lower price or find a segment that pays more`);
-  if (priceF(G) > 1.2) lv.push('room to raise price');
+  if (priceF(G) > 1.2) lv.push(`room to raise price: customers value it at ~${money(refPrice(G))} ('price ${Math.round(Math.min(refPrice(G) * 0.95, G.b.price * 1.25))}' is a step they will accept; big jumps lose some of them)`);
   if (G.p.quality < 55) lv.push("quality is hurting conversion ('build polish', designers)");
   if (gap > 8) lv.push('a rival out-classes you (quality)');
   if (G.mk.exp.run.length < expSlots(G)) lv.push("run a growth experiment ('exp')");
@@ -450,10 +450,10 @@ export function financeView(G) {
     const s = S(G);
     const churnMo = G.lastW.churnRate != null ? G.lastW.churnRate * 4.33 * 100 : s.churn * 100;
     const ltv = churnMo > 0 ? (G.b.price * margin(G)) / (churnMo / 100) : 0;
-    out.push(`Unit economics: price ${money(G.b.price)}/mo · churn ${churnMo.toFixed(1)}%/mo · LTV ~${money(ltv)}${G.lastW.cac ? ' · blended CAC ~' + money(G.lastW.cac) + ' → LTV/CAC ' + (ltv / G.lastW.cac).toFixed(1) + 'x' : ''}`);
+    out.push(`Unit economics: price ${money(G.b.price)}/mo · churn ${churnMo.toFixed(1)}%/mo · LTV ~${money(ltv)}${G.lastW.cac ? ' · blended CAC ~' + money(G.lastW.cac) + ' → LTV/CAC ' + (ltv / G.lastW.cac > 20 ? '20x+ (you are barely spending to acquire customers)' : (ltv / G.lastW.cac).toFixed(1) + 'x') : ''}`);
     out.push(`Funnel last week: ${fmtCust(G, G.lastW.leadsIn || 0)} new leads (word-of-mouth ${fmtCust(G, G.lastW.wom || 0)}, content ${fmtCust(G, G.lastW.content || 0)}, ads ${fmtCust(G, G.lastW.adLeads || 0)}, outbound ${fmtCust(G, G.lastW.outbound || 0)}) → ${fmtCust(G, G.lastW.newC)} won · conversion ${(100 * (G.lastW.conv || 0)).toFixed(1)}%`);
     const ref = refPrice(G);
-    out.push(`Pricing read: your current customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? 'You are priced BELOW perceived value (room to raise).' : 'Price is about right.'}`);
+    out.push(`Pricing read: your current customers value this at ~${money(ref)}/mo. ${G.b.price > ref * 1.15 ? 'You are priced ABOVE perceived value (hurts conversion & churn).' : G.b.price < ref * 0.85 ? `You are priced BELOW perceived value: 'price ${Math.round(ref * 0.95)}' would raise revenue per customer with little effect on sales.` : 'Price is about right.'}`);
   }
   out.push(`History: MRR ${spark(G.h.mrr.slice(-26))}  cash ${spark(G.h.cash.slice(-26))}`);
   return out;

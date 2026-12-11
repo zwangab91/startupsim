@@ -392,25 +392,43 @@ EVENTS.act4 = {
   id: 'act4', w: 0, cd: 999,
   setup: (G) => ({ r: (topRival(G) || {}).name || null, n: G.team.length }),
   title: () => 'ACT IV — Bigger Than You',
-  text: (G, d) => `The Series A closes and the company stops fitting in your head. ${d.n} people, a board that meets every quarter, customers you have never spoken to. New on the table: buying rivals ('acquire'), new markets ('expand'), a banker-run sale ('banker') and, far off, the bell ('ipo').\nYour lead investor asks the only question that matters now: “What kind of CEO does this company need for the next two years?”`,
+  text: (G, d) => `${G.co.stage >= 3 ? 'The Series A closes and' : `${money(G.b.mrr)} a month:`} the company stops fitting in your head. ${d.n} people, a board that meets every quarter, customers you have never spoken to. ${G.co.stage >= 3 ? `New on the table: buying rivals ('acquire'), new markets ('expand'), a banker-run sale ('banker') and, far off, the bell ('ipo').` : `A Series A would put buying rivals ('acquire') and new markets ('expand') on the table; a banker-run sale ('banker') already is.`}\n${G.cap.inv.length ? 'Your lead investor' : 'Your oldest friend'} asks the only question that matters now: “What kind of CEO does this company need for the next two years?”`,
   choices: [
     { l: (G, d) => `Wartime: ${d.r ? `take ${d.r}'s customers before they take yours` : 'take the category before anyone else does'}.`, r: (G, d) => { const rv = topRival(G); if (rv) rv.str = Math.max(5, rv.str - 8); brand(G, 20); morale(G, -3); G.m.conv = Math.min(1.5, G.m.conv * 1.05); return `Comparison pages, a switching team, a bounty on their logo. ${rv ? `${rv.name} loses a step (strength −8)` : 'The market notices'}; the team runs hot (conversion +5%, brand +20, morale −3).`; } },
     { l: () => `Builder: hire people better than you and get out of their way.`, r: (G) => { G.f.skills.lead = Math.min(10, G.f.skills.lead + 2); G.board.conf = clamp(G.board.conf + 8, 0, 100); morale(G, 5); return `You write down everything only you can do, and start giving it away (leadership +2: you can manage more people before things fray; board confidence +8, morale +5). 'recruit cto | vpsales | cmo | coo' finds the executives.`; } },
-    { l: () => `Explorer: the next market, before this one runs out.`, r: (G) => { G.flags.expDisc = 0.5; agendaAdd(G, G.week + 26, 'the half-price expansion offer lapses', 'expdisc'); return `A partner in the new market offers to share the launch cost if you move within six months: your first 'expand' is half price until week ${G.week + 26}.`; } },
+    { l: () => `Explorer: the next market, before this one runs out.`, if: (G) => G.co.stage >= 3, r: (G) => { G.flags.expDisc = 0.5; agendaAdd(G, G.week + 26, 'the half-price expansion offer lapses', 'expdisc'); return `A partner in the new market offers to share the launch cost if you move within six months: your first 'expand' is half price until week ${G.week + 26}.`; } },
+  ],
+};
+EVENTS.update1 = {
+  id: 'update1', w: 0, cd: 999,
+  setup: (G) => { const lead = (G.cap.inv || []).slice().sort((a, b) => b.amount - a.amount)[0]; return { who: lead ? lead.name : 'your lead investor', g: Math.round(growthMo(G)) }; },
+  title: 'The First Investor Update',
+  text: (G, d) => `${d.who} expects a monthly email now. This month: growth of ${d.g}% (the plan needs ${G.plan ? Math.round((Math.pow(G.plan.t / Math.max(1, G.plan.base), 1 / 12) - 1) * 100) : 12}%), ${G.cands.length ? 'a hire you have not made' : 'one hire you are not sure about'}, and a churned customer you liked. How you write the first one is how they will read all the others.`,
+  choices: [
+    { l: 'The real numbers, the misses first, and one specific ask.', r: (G) => { G.flags.updates = 'honest'; G.board.conf = clamp(G.board.conf + 4, 0, 100); const c = (G.inv || []).filter((i) => !i.warm); if (c.length) c[0].warm = true; return `It takes two hours and reads like a confession. Three investors reply within the day; one makes the intro you asked for (board confidence +4, one more investor warm). If you ever miss the plan, it will not be a surprise to them — a missed plan costs you half as much.`; } },
+    { l: 'Highlights. Wins up top, the rest in a footnote.', r: (G) => { G.flags.updates = 'spin'; rep(G, 2); G.m.hype = Math.min(0.45, G.m.hype + 0.03); return `“Crushing it!” replies one. It gets forwarded to people you have never met (reputation +2, a little buzz). The footnote goes unread — so if you miss the plan, it lands half again as hard.`; } },
+    { l: 'Skip it this month. Building matters more.', r: (G) => { G.flags.updates = 'none'; G.wk.codePts += 10; G.board.conf = clamp(G.board.conf - 3, 0, 100); return `You ship instead of writing. ${G.cap.inv.length ? 'Nobody chases you, which is not the same as nobody noticing' : 'Nobody notices'} (a little work done; board confidence −3).`; } },
   ],
 };
 const PLAN = { 3: { lp: 4, conf: 10, x: 1.06, miss: 8, lo: 0.92 }, 5: { lp: 8, conf: 15, x: 1.14, miss: 14, lo: 0.86 }, 10: { lp: 15, conf: 25, x: 1.28, miss: 22, lo: 0.78 } };
 EVENTS.act3 = {
   id: 'act3', w: 0, cd: 40,
   setup: (G) => { const lead = (G.cap.inv || []).slice().sort((a, b) => b.amount - a.amount)[0]; return { who: lead ? lead.name : 'your lead investor', m: Math.max(G.b.mrr, 3000), again: !!G.flags.plans12 }; },
-  title: (G, d) => (d.again ? 'The Next Twelve Months' : `ACT III — Other People's Money`),
-  text: (G, d) => `${d.again ? `The board wants next year's number.` : `The wire from ${d.who} clears on a Tuesday. On Wednesday their partner calls: “Congratulations. Now — what do I tell my partnership the next twelve months look like?”`}\nYou are at ${money(G.b.mrr)} MRR. Whatever you say goes onto a slide you will see again in exactly one year. Investors price the next round off the plan you sell — and they remember the one you miss.`,
+  title: (G, d) => (d.again ? 'The Next Twelve Months' : G.co.stage >= 2 ? `ACT III — Other People's Money` : 'ACT III — The Climb'),
+  text: (G, d) => `${d.again ? `${G.cap.inv.length ? 'The board wants' : 'The team wants'} next year's number.` : G.co.stage >= 2 ? `The wire from ${d.who} clears on a Tuesday. On Wednesday their partner calls: “Congratulations. Now — what do I tell my partnership the next twelve months look like?”` : `${money(G.b.mrr)} a month, and you got here mostly on customers' money. The all-hands goes quiet when someone asks the obvious question: “So what does next year look like?”`}\nYou are at ${money(G.b.mrr)} MRR. Whatever you say goes onto a slide you will see again in exactly one year. ${G.cap.inv.length ? 'Investors price the next round off the plan you sell — and they remember the one you miss.' : 'The people who work here will plan their lives around it — and the next investor you meet will ask whether you hit it.'}`,
   choices: [3, 5, 10].map((k) => ({
     l: (G, d) => `${k === 3 ? '“We triple it.”' : k === 5 ? '“Five times.”' : '“Ten times. Go big.”'} ${money(d.m * k)} MRR by week ${G.week + 52}.`,
     r: (G, d) => {
       G.plan = { k, t: d.m * k, base: G.b.mrr, at: G.week, by: G.week + 52 };
       G.flags.plans12 = (G.flags.plans12 || 0) + 1;
       agendaAdd(G, G.plan.by, 'the plan you sold comes due', 'plan');
+      agendaAdd(G, G.week + 13, 'plan check-in, quarter 1 of 4', 'plancheck');
+      // the money is in the bank: the next threads start at once
+      if (!d.again) {
+        soon(G, 5, 'update1', 'your first investor update is due');
+        if (G.team.length < 12 && !G.pend.some((x) => x.k === 'ev' && x.d && x.d.id === 'hire3')) soon(G, 2, 'hire3', 'three candidates to meet');
+      }
+      if (!G.arc && G.arcNext != null) G.arcNext = Math.min(G.arcNext, G.week + 2);
       if (k === 5) rep(G, 2);
       if (k === 10) (rep(G, 4), brand(G, 15));
       const need = (Math.pow(k, 1 / 12) - 1) * 100;
@@ -432,10 +450,10 @@ function actsFlow(G) {
   if (act < 2 && ((pmf >= 40 && G.b.mrr >= 1500) || G.b.mrr >= 6000 || G.co.stage >= 2)) {
     G.act = 2;
     fireEvent(G, 'act2');
-  } else if (act < 3 && G.co.stage >= 2) {
+  } else if (act < 3 && (G.co.stage >= 2 || G.b.mrr >= 50000)) {
     G.act = 3;
     fireEvent(G, 'act3');
-  } else if (act < 4 && G.co.stage >= 3) {
+  } else if (act < 4 && (G.co.stage >= 3 || G.b.mrr >= 400000)) {
     G.act = 4;
     fireEvent(G, 'act4');
   }
@@ -469,8 +487,10 @@ function actsFlow(G) {
         G.board.conf = clamp(G.board.conf - 3, 0, 100);
         story(G, `📌 THE PLAN — you said ${money(p.t)} MRR; you landed at ${money(G.b.mrr)} (${Math.round(r * 100)}%). Close enough that nobody is angry, far enough that everybody noticed.`);
       } else {
-        G.board.conf = clamp(G.board.conf - K.miss, 0, 100);
-        G.flags.planBoost = { x: K.lo, until: G.week + 30 };
+        const tone = G.flags.updates === 'honest' ? 0.5 : G.flags.updates === 'spin' ? 1.5 : 1;
+        G.board.conf = clamp(G.board.conf - K.miss * tone, 0, 100);
+        G.flags.planBoost = { x: 1 - (1 - K.lo) * tone, until: G.week + 30 };
+        if (tone !== 1) story(G, tone < 1 ? `📬 Your investors saw this coming in every monthly update. Nobody is surprised, and two of them offer help instead of questions (the damage is halved).` : `📬 Your updates said everything was on track until the month it wasn't. That is what they remember (the damage is worse).`);
         morale(G, -4);
         rep(G, -2);
         story(G, `📌 THE PLAN — you said ${money(p.t)} MRR; you are at ${money(G.b.mrr)} (${Math.round(r * 100)}%). The slide goes up at the partner meeting. Nobody says anything, which is worse. The next round prices ${Math.round((1 - K.lo) * 100)}% lower for 30 weeks, and the board's confidence drops.`);
@@ -479,6 +499,7 @@ function actsFlow(G) {
       agendaDrop(G, 'plan');
       if (!G.over) soon(G, 2, 'act3', `next year's plan is due`);
     } else if (w > 0 && w % 13 === 0) {
+      if (w < 39) agendaAdd(G, G.week + 13, `plan check-in, quarter ${w / 13 + 1} of 4`, 'plancheck');
       const exp = p.base * Math.pow(p.t / Math.max(1, p.base), w / 52);
       story(G, `📌 Plan check-in, quarter ${w / 13} of 4: ${money(G.b.mrr)} MRR against a path of ${money(exp)} — ${G.b.mrr >= exp ? 'ahead. The board update writes itself.' : G.b.mrr >= exp * 0.8 ? 'a little behind. Explainable, once.' : 'well behind. Your investors have started asking “what changed?”'}`);
       if (G.b.mrr < exp * 0.8 && G.co.stage >= 3) G.board.conf = clamp(G.board.conf - 3, 0, 100);

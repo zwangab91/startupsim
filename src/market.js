@@ -400,7 +400,7 @@ const OKR = {
   runway: { l: (o) => `Finish the quarter with ${o.t}+ months of runway`, v: (G) => { const r = runwayWeeks(G); return r === Infinity ? 99 : r / 4.33; }, end: true },
   exp: { l: (o) => `Win ${o.t} growth experiment${o.t > 1 ? 's' : ''}`, v: (G, o) => (G.st.expWins || 0) - o.base },
   target: { l: () => `Pick a target segment with 8+ interviews behind it`, v: (G) => { const p = primary(G); return p && p.talks >= 8 ? 1 : p ? 0.5 : 0; } },
-  quality: { l: (o) => `Raise product quality to ${o.t}`, v: (G) => G.p.quality, rel: true },
+  quality: { l: (o) => `Raise product quality to ${o.t}`, v: (G) => Math.round(G.p.quality), rel: true },
   deals: { l: (o) => `Close ${o.t} named deal${o.t > 1 ? 's' : ''}`, v: (G, o) => (G.st.deals || 0) - o.base },
 };
 function okrOptions(G) {
