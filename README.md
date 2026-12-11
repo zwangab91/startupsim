@@ -59,4 +59,5 @@ else stays instant.
 - `cli.js`, `play` — terminal client and the file-backed shared world
 - `tools/bot.js` — heuristic autoplayer and fuzzer (`node tools/bot.js 100`, `node tools/bot.js fuzz`)
 - `tools/pace.js` — pacing report: how many bot runs reach each milestone, and when
+- `tools/check.js` — deck check: plays every decision event and choice on fabricated company states
 - `tools/playtime.js` — session-length report from the world log

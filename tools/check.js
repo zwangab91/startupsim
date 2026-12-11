@@ -1,0 +1,113 @@
+// Deck check: fire every decision event, take every choice, on several fabricated company
+// states, and fail on exceptions or broken text.   node tools/check.js
+import { exec, newProfile } from '../src/engine.js';
+import { EVENTS, fireEvent, currentEvent } from '../src/events.js';
+import { genCand, addEmployee } from '../src/team.js';
+
+const SECTORS = ['saas', 'enterprise', 'consumer', 'marketplace', 'ai'];
+const STATES = {
+  idea: () => {},
+  launched: (G) => {
+    Object.assign(G.p, { launched: true, launchWeek: 8, built: G.p.need });
+    G.week = 30;
+    G.b.cust = 40;
+    G.b.mrr = 40 * G.b.price;
+    G.mk.served = [1];
+  },
+  seed: (G) => {
+    STATES.launched(G);
+    G.week = 70;
+    G.b.cust = 400;
+    G.b.mrr = 400 * G.b.price;
+    G.co.stage = 2;
+    G.co.cash = 1.5e6;
+    G.st.raised = true;
+    G.board.i = 1;
+    staff(G, ['eng', 'eng', 'eng', 'sales', 'marketing', 'support']);
+  },
+  scale: (G) => {
+    STATES.seed(G);
+    G.week = 150;
+    G.b.cust = 6000;
+    G.b.mrr = 6000 * G.b.price;
+    G.co.stage = 4;
+    G.co.cash = 2e7;
+    G.p.debt = 50;
+    G.clim.v = -0.6;
+    G.board.i = 2;
+    staff(G, ['eng', 'eng', 'eng', 'eng', 'design', 'sales', 'sales', 'sales', 'marketing', 'support', 'support', 'ops', 'cto', 'vpsales', 'cfo']);
+    for (const e of G.team) e.joined = 20;
+  },
+  broke: (G) => {
+    STATES.seed(G);
+    G.co.cash = 30000;
+    G.f.savings = 2000;
+    G.f.energy = 12;
+    for (const e of G.team) e.morale = 25;
+    if (G.cof) G.cof.conviction = 20;
+  },
+};
+function staff(G, roles) {
+  for (const r of roles) {
+    const c = genCand(G, r);
+    addEmployee(G, c, c.ask, c.askEq);
+  }
+}
+
+let runs = 0;
+const fired = new Set();
+const problems = [];
+const bad = (what, ctx, detail) => problems.push(`${what} [${ctx}] ${String(detail).slice(0, 200)}`);
+
+for (const [sname, setup] of Object.entries(STATES)) {
+  for (const sector of SECTORS) {
+    for (const mode of ['solo', 'cofounder']) {
+      for (const id of Object.keys(EVENTS)) {
+        const n = EVENTS[id].choices ? EVENTS[id].choices.length : 0;
+        for (let ch = 1; ch <= Math.max(1, n); ch++) {
+          const ctx = `${id}#${ch} ${sname}/${sector}/${mode}`;
+          const seed = (runs * 2654435761) % 2147483647;
+          const P = { profile: newProfile('check'), G: null, meta: {} };
+          const world = { seed: () => seed };
+          try {
+            exec(P, `start ${sector} pm ${mode} Checkco`, world);
+            const G = P.G;
+            G.evq = [];
+            setup(G);
+            if (id === 'split' && !G.cof) continue;
+            const e = EVENTS[id];
+            // respect each event's own gate; chained follow-ups (no gate, no setup) need a parent's data
+            if (e.when && !e.when(G)) continue;
+            if (!e.when && !e.setup && e.w === 0 && !['split', 'boardmeeting', 'okr'].includes(id)) continue;
+            fireEvent(G, id);
+            if (!G.evq.length) continue; // event declined to fire in this state
+            const card = currentEvent(G);
+            if (!card) continue;
+            const text = [card.title, card.text, ...card.choices].join('\n');
+            if (/undefined|NaN|\[object/.test(text)) bad('card text', ctx, text);
+            if (ch > card.choices.length) continue;
+            const out = exec(P, `choose ${ch}`, world);
+            runs++;
+            fired.add(id);
+            if (/undefined|NaN|\[object/.test(out)) bad('outcome text', ctx, out);
+            if (!P.G) continue;
+            // the company must survive a few more weeks without crashing
+            for (let w = 0; w < 3 && P.G && !P.G.over; w++) {
+              const o2 = exec(P, P.G.evq.length ? 'choose 1' : 'end', world);
+              if (/undefined|NaN|\[object/.test(o2)) bad('follow-up text', ctx, o2.match(/.{0,60}(undefined|NaN|\[object).{0,60}/)[0]);
+            }
+            const G2 = P.G;
+            if (G2 && !G2.over) for (const [k, v] of Object.entries({ cash: G2.co.cash, mrr: G2.b.mrr, cust: G2.b.cust, fit: G2.p.fit, own: G2.cap.founder })) if (!Number.isFinite(v)) bad('non-finite ' + k, ctx, v);
+          } catch (e) {
+            bad('exception', ctx, e.stack.split('\n').slice(0, 3).join(' | '));
+          }
+        }
+      }
+    }
+  }
+}
+console.log(`deck check: ${Object.keys(EVENTS).length} events, ${runs} choices played, ${problems.length} problems`);
+const never = Object.keys(EVENTS).filter((id) => !fired.has(id));
+if (never.length) console.log(`not reachable from the fabricated states (chained or rare): ${never.join(', ')}`);
+for (const p of [...new Set(problems)].slice(0, 40)) console.log(' - ' + p);
+process.exit(problems.length ? 1 : 0);
