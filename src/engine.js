@@ -611,7 +611,9 @@ function worldTick(G, world) {
       G.flags.outshipAt = G.week;
       story(G, `⚔ ${r.name} has caught up — and passed you. Their product (strength ${Math.round(r.str)}) now beats yours on quality (${Math.round(G.p.quality)}): prospects notice in every bake-off, and your win rate is sliding. ('rivals', 'build polish'${G.co.stage >= 3 ? `, 'acquire'` : ''})`);
     }
-    if (chance(G, 0.014 * climF(G))) {
+    if (r.owned) {
+      if (chance(G, 0.012)) story(G, `📰 ${r.owned} ${pick(G, [`bundles ${r.name} into its suite for free. Procurement teams love free.`, `puts ${r.name} on every one of its sales reps' price lists.`, `reorganizes; half of ${r.name}'s founding team quietly leaves.`])}`), (r.str = clamp(r.str + ri(G, -5, 6), 5, 97));
+    } else if (chance(G, 0.014 * climF(G))) {
       const amt = Math.round((r.funding * rf(G, 1.5, 4) + rf(G, 1e6, 6e6)) / 1e5) * 1e5;
       r.funding += amt;
       r.str = clamp(r.str + 6, 5, 95);
@@ -627,6 +629,7 @@ function worldTick(G, world) {
       r.str = clamp(r.str + 14, 5, 95);
       r.funding += 5e7;
       r.note = `acquired by ${b}`;
+      r.owned = b;
       story(G, `📰 ${b} acquires rival ${r.name}. They now have infinite money and a slower roadmap.`);
     }
   }
@@ -1019,6 +1022,9 @@ function endWeek(G, world) {
   if (G.log.length > 60) G.log = G.log.slice(-60);
   G.lastW = W;
   resetWeek(G);
+  // deals, pending items and events above can still move the numbers after the weekly snapshot: the history is what the founder was shown
+  if (G.h.mrr.length) (G.h.mrr[G.h.mrr.length - 1] = G.b.mrr), (G.h.cust[G.h.cust.length - 1] = G.b.cust), (G.h.cash[G.h.cash.length - 1] = G.co.cash);
+  G.st.peakMrr = Math.max(G.st.peakMrr, G.b.mrr);
   const prevM = G.h.mrr.length >= 2 ? G.h.mrr[G.h.mrr.length - 2] : 0;
   const dM = G.b.mrr - prevM;
   let head;

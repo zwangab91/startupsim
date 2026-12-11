@@ -59,7 +59,9 @@ export function bottleneck(G) {
     if (sv.length > 1) {
       const lo = sv.slice().sort((a, b) => segBonus(G, a) - segBonus(G, b))[0];
       const hi = sv.slice().sort((a, b) => segBonus(G, b) - segBonus(G, a))[0];
-      if (segBonus(G, hi) - segBonus(G, lo) >= 8) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar). ${lo.n} fit you much worse than ${hi.n} and drag the blend down. Next: ship ${lo.n}' must-haves, or narrow back with 'target ${hi.i}'.`;
+      const miss = lo.wants.filter((w) => !G.p.shipped.includes(w));
+      if (segBonus(G, hi) - segBonus(G, lo) >= 8 && (lo.kw.includes(false) || miss.length)) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar). ${lo.n} fit you much worse than ${hi.n} and drag the blend down. Next: ${lo.kw.includes(false) ? `'talk ${lo.i}' to learn what ${lo.n} must have` : `ship what ${lo.n} must have (${miss.map((w) => '“' + w + '”').join(', ')})`}, or stop serving them with 'target drop ${lo.i}'.`;
+      if (segBonus(G, hi) - segBonus(G, lo) >= 14) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar). ${lo.n} have everything they asked for and still want this far less than ${hi.n} do: they drag the blend down. Next: 'target drop ${lo.i}' (smaller market, better fit) — or keep them for the reach and accept the lower PMF.`;
     }
     if (!building && (best || G.p.backlog.length)) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar) and nobody built anything last week. Features are what move PMF. Next: ${best ? `'build ${best.f.id}' and 'code' on “${best.f.n}” (≈ +${best.g.toFixed(1)}% PMF)` : "'code'"}${G.team.some((e) => e.role === 'eng') ? '' : " — or 'recruit eng' so it gets built without you"}.`;
     if (p.kw.includes(false)) return `🧭 Bottleneck: PRODUCT — PMF ${pmf}% (40% is the bar). You don't yet know both must-haves of ${p.n}. Next: 'talk ${p.i}' until they tell you.`;

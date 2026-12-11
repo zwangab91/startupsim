@@ -59,7 +59,7 @@ export function genCand(G, role, bonus = 0) {
   };
   if (skill >= 7) roll(0.22, 'rockstar');
   roll(0.09, 'toxic');
-  roll(0.08, 'coaster');
+  if (!traits.includes('rockstar') && !traits.includes('toxic')) roll(0.08, 'coaster');
   roll(0.12, 'mentor');
   roll(0.14, 'loyal');
   roll(0.12, 'flight');

@@ -88,7 +88,9 @@ export function chanMult(G, c) {
 // Customer mix drifts toward whoever you're targeting.
 export function marketWeekly(G) {
   const t = targetVals(G);
-  const k = G.b.cust > 0 ? 0.22 : 1;
+  // the mix of customers you HAVE only shifts as new ones arrive: fast for a tiny company, slow for a big one
+  const turn = G.b.cust > 0 ? ((G.lastW && G.lastW.newC) || 0) / G.b.cust : 1;
+  const k = G.b.cust > 0 ? clamp(0.04 + turn * 1.5, 0.04, 0.22) : 1;
   G.mk.bonus += (t.bonus - G.mk.bonus) * k;
   G.mk.wtp += (t.wtp - G.mk.wtp) * k;
   G.mk.vol = (G.mk.vol || 1) + (t.vol - (G.mk.vol || 1)) * k;
@@ -134,8 +136,8 @@ export function setTarget(G, arg, add) {
     mk.cd = G.week + 6;
     marketWeekly(G);
     const cur = G.mk.segs[mk.served[0] - 1];
-    say(G, `🎯 Expanding into ${seg.n}. Your market just got bigger (${Math.round(mk.reach * 100)}% of the sector) — but fit, the price customers accept and the channels that work now BLEND across all ${mk.served.length} segments.`);
-    say(G, `   ${seg.n} vs ${cur.n}: fit ${segBonus(G, seg) >= segBonus(G, cur) ? 'as good or better' : segBonus(G, cur) - segBonus(G, seg) >= 8 ? 'much worse — this will pull PMF down until you ship their must-haves' : 'a little worse'}${seg.kp && cur.kp ? ` · pays ${seg.wtp}× vs ${cur.wtp}× list` : ''}${seg.kc && cur.kc && seg.chan !== cur.chan ? ` · reached via ${CHAN[seg.chan]}, not ${CHAN[cur.chan]}` : ''}. Changed your mind? 'target drop ${seg.i}'.`);
+    say(G, `🎯 Expanding into ${seg.n}. Your market just got bigger (${Math.round(servedSegs(G).reduce((a, x) => a + x.size, 0) * 100)}% of the sector's buyers) — but fit, the price customers accept and the channels that work now BLEND across all ${mk.served.length} segments.`);
+    say(G, `   ${seg.n} vs ${cur.n}: fit ${segBonus(G, seg) >= segBonus(G, cur) ? 'as good or better' : segBonus(G, cur) - segBonus(G, seg) >= 8 ? (seg.kw.includes(false) || seg.wants.some((w) => !G.p.shipped.includes(w)) ? 'much worse — this will pull PMF down until you ship their must-haves' : 'much worse, even with their must-haves shipped — this will pull PMF down') : 'a little worse'}${seg.kp && cur.kp ? ` · pays ${seg.wtp}× vs ${cur.wtp}× list` : ''}${seg.kc && cur.kc && seg.chan !== cur.chan ? ` · reached via ${CHAN[seg.chan]}, not ${CHAN[cur.chan]}` : ''}. Changed your mind? 'target drop ${seg.i}'.`);
     return;
   }
   const had = mk.served.length > 0;
@@ -407,11 +409,17 @@ function okrOptions(G) {
     if (!primary(G)) add('target', 1, 2);
   } else {
     const m = G.b.mrr;
-    add('mrr', round(Math.max(m * 1.6, m + 800 * Math.max(1, S(G).arpa / 150))), 3, m);
+    // last quarter's pace sets this quarter's bar
+    const sn = G.flags.okrSnap;
+    const pace = (k, now) => (sn && G.week > sn.w ? ((now - (sn[k] || 0)) / (G.week - sn.w)) * 13 : 0);
+    const dealsT = Math.max(2 + (dept(G, 'sales').length >= 2 ? 1 : 0), Math.ceil(pace('deals', G.st.deals || 0) * 1.25));
+    const shipT = Math.max(2 + (dept(G, 'eng').length >= 3 ? 1 : 0), Math.ceil(pace('ship', G.p.shipped.length) * 1.2));
+    G.flags.okrSnap = { w: G.week, deals: G.st.deals || 0, ship: G.p.shipped.length };
+    add('mrr', round(Math.max(m * [1.6, 1.6, 1.6, 1.45, 1.32, 1.25, 1.2, 1.2][G.co.stage], m + 800 * Math.max(1, S(G).arpa / 150))), 3, m);
     if (!primary(G) || primary(G).talks < 8) add('target', 1, 2);
     else if (G.p.fitRead != null && sePct(G.p.fitRead) < 42) add('pmf', Math.min(45, sePct(G.p.fitRead) + 8), 3, sePct(G.p.fitRead));
-    add('ship', 2 + (dept(G, 'eng').length >= 3 ? 1 : 0), 2, G.p.shipped.length);
-    add('deals', 2 + (dept(G, 'sales').length >= 2 ? 1 : 0), 3, G.st.deals || 0);
+    add('ship', shipT, 2, G.p.shipped.length);
+    add('deals', dealsT, 3, G.st.deals || 0);
     add('exp', 1 + (G.co.stage >= 2 ? 1 : 0), 2, G.st.expWins || 0);
     if (G.co.cash > 150000 || G.team.length >= 2) add('hire', G.team.length + (G.co.stage >= 3 ? 5 : 2), 2, G.team.length);
     if (G.p.quality < 70) add('quality', Math.min(90, Math.round(G.p.quality + 12)), 2, G.p.quality);
@@ -446,7 +454,8 @@ export function okrWeekly(G) {
     energy(G, 8);
     if (G.co.stage >= 3) G.board.conf = clamp(G.board.conf + 4, 0, 100);
     G.okr = null;
-    G.flags.okrNext = Math.max(G.week + 1, o.due - 13 + 9);
+    // done early: the next planning session comes sooner
+    G.flags.okrNext = Math.max(G.week + 2, o.due - 13 + 6);
   } else if (G.week >= o.due) {
     if (done) {
       G.okrLp = (G.okrLp || 0) + o.lp;

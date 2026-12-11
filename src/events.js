@@ -552,7 +552,7 @@ ev('venturedebt', {
   when: (G) => G.co.stage >= 3 && !G.co.debtPay && G.b.mrr > 60000,
   setup: (G) => ({ amt: Math.round((G.b.mrr * 6) / 1e5) * 1e5 }),
   title: 'Venture Debt',
-  text: (G, d) => `A lender pitches you: ${money(d.amt)} in venture debt. No dilution. Interest-only at 12%, repaid over 3 years. “It's basically free runway.” (It is not free.)`,
+  text: (G, d) => `A lender pitches you: ${money(d.amt)} in venture debt. No dilution. You repay ${money(d.amt * 1.2)} in all — ${money((d.amt * 1.2) / 36)} a month for 3 years, starting now. “It's basically free runway.” (It is not free.)`,
   choices: [
     { l: 'Take the debt.', r: (G, d) => { addCash(G, d.amt); G.co.debtPay = (d.amt * 1.2) / 156; G.co.debtUntil = G.week + 156; return `+${money(d.amt)}. Repayment: ${money(G.co.debtPay * 4.33)}/month for 3 years. No dilution — as long as you can pay.`; } },
     { l: 'No thanks.', r: () => `Debt and startups: a classic way to turn a bad quarter into a dead company.` },
