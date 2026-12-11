@@ -339,6 +339,7 @@ export function tip(G) {
   if (!G.p.launched && G.f.skills.tech <= 3 && !G.cof && !G.team.some((e) => e.role === 'eng') && !G.flags.contractWeeks && G.week >= 2) return `Tip: you're not technical. Find an engineer ('recruit eng'), a cofounder ('network'), or pay a dev shop ('contract on').`;
   if (G.p.launched && G.p.cur == null && G.p.backlog.length) return `Tip: nobody is building anything. 'roadmap' to see feature ideas, 'build <#>' to pick one. Talk to users first to learn which ones matter.`;
   const rw = runwayWeeks(G);
+  if ((G.sameW || 0) >= 1 && !(G.flags.runTip >= 2) && G.p.launched) return `Tip: same moves as last week? 'run' plays that week again up to 4 times in a row (or 'run 2'), and stops the moment a decision needs you. 'again' redoes it once.`;
   if (rw < 10 && !G.raise && G.co.stage > 0) return `Tip: ${Math.round(rw)} weeks of runway. Raise ('raise'), cut ('layoff', 'ads 0'), or grow revenue. Fundraising takes 6–12 weeks.`;
   if (G.co.stage === 0 && G.f.savings < 20000 && !G.raise && G.week > 8) return `Tip: your savings are draining. An angel round ('raise angel') or the accelerator ('apply') buys time.`;
   if (G.f.energy < 30) return `Tip: you're running on empty — exhausted founders work at half effectiveness. 'rest' (or leave focus unspent).`;
@@ -499,6 +500,7 @@ export function helpText(topic) {
       'THE LOOP: each week you have a few FOCUS points. Spend them on actions, make free decisions, then `end` the week.',
       '  Chain commands with commas:  talk, code x2, end      (`say` and `dm` take the rest of the line, commas included)',
       'THE GOAL: find who needs it (segments) → product-market fit → revenue → funding → scale → exit (sale or IPO). Every run ends; your LEGACY carries on.',
+      '  Repeat yourself less:  `again` redoes last week\'s focus actions · `run` plays that same week up to 4 times in a row (`run 2` for two) and stops when a decision needs you.',
       'If a decision pops up mid-chain, the rest of the line is paused — `choose <n>` answers it and picks the line back up; `go` runs anything still waiting.',
       'THE STORY: a company grows through four ACTS, each opening with its own decision and new things to do. The `📅 Coming up` line in `status` is your calendar: everything already scheduled that will need you.',
       '',

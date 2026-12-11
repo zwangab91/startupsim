@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Default Alive: one self-contained file (build 1b2fe04721). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
+<!-- Default Alive: one self-contained file (build 4fb944cae3). Source: web/ and src/; rebuild with "node tools/build-web.js". -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -519,7 +519,7 @@ small.note { margin-top: 0; }
 </noscript>
 
 <script>
-/* Default Alive, single-file build 1b2fe04721: 17 modules bundled by tools/build-web.js. Generated, do not edit. */
+/* Default Alive, single-file build 4fb944cae3: 17 modules bundled by tools/build-web.js. Generated, do not edit. */
 (() => {
 'use strict';
 const __defs = Object.create(null), __mods = Object.create(null);
@@ -1334,7 +1334,7 @@ function fmtCust(G, n) {
 });
 
 // ── src/team.js ──
-__def("src/team.js", function (__m) { __exports(__m, {"personName": () => personName, "marketSalary": () => marketSalary, "genCand": () => genCand, "findPerson": () => findPerson, "candLine": () => candLine, "recruit": () => recruit, "interview": () => interview, "addEmployee": () => addEmployee, "offer": () => offer, "removeEmployee": () => removeEmployee, "fire": () => fire, "layoff": () => layoff, "oneOnOne": () => oneOnOne, "allHands": () => allHands, "hireBatch": () => hireBatch, "arriveHire": () => arriveHire, "teamWeekly": () => teamWeekly, "teamView": () => teamView}); let ROLES, TRAITS, FIRST, LAST, rnd, ri, pick, chance, gauss, clamp, sigmoid, money, say, story, news, energy, xp, morale, valuation, runwayWeeks, growthMo, dept, spanIssue, effFit, addCash, dilute, debt, later, rep, costs, deptOutput, netBurnW; __link("src/data.js", __m, [(n) => (ROLES = n.ROLES), (n) => (TRAITS = n.TRAITS), (n) => (FIRST = n.FIRST), (n) => (LAST = n.LAST)]); __link("src/util.js", __m, [(n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (gauss = n.gauss), (n) => (clamp = n.clamp), (n) => (sigmoid = n.sigmoid), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (say = n.say), (n) => (story = n.story), (n) => (news = n.news), (n) => (energy = n.energy), (n) => (xp = n.xp), (n) => (morale = n.morale), (n) => (valuation = n.valuation), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (dept = n.dept), (n) => (spanIssue = n.spanIssue), (n) => (effFit = n.effFit), (n) => (addCash = n.addCash), (n) => (dilute = n.dilute), (n) => (debt = n.debt), (n) => (later = n.later), (n) => (rep = n.rep), (n) => (costs = n.costs), (n) => (deptOutput = n.deptOutput), (n) => (netBurnW = n.netBurnW)]); // Hiring, firing, morale, attrition.
+__def("src/team.js", function (__m) { __exports(__m, {"personName": () => personName, "marketSalary": () => marketSalary, "genCand": () => genCand, "findPerson": () => findPerson, "candLine": () => candLine, "recruit": () => recruit, "interview": () => interview, "addEmployee": () => addEmployee, "offer": () => offer, "removeEmployee": () => removeEmployee, "fire": () => fire, "layoff": () => layoff, "oneOnOne": () => oneOnOne, "allHands": () => allHands, "hireBatch": () => hireBatch, "arriveHire": () => arriveHire, "teamWeekly": () => teamWeekly, "teamView": () => teamView}); let ROLES, TRAITS, FIRST, LAST, rnd, ri, pick, chance, gauss, clamp, sigmoid, money, say, story, news, energy, xp, morale, valuation, runwayWeeks, growthMo, dept, spanIssue, effFit, addCash, dilute, debt, later, rep, costs, deptOutput, netBurnW, selfFunded, personalBurnW, empOutput; __link("src/data.js", __m, [(n) => (ROLES = n.ROLES), (n) => (TRAITS = n.TRAITS), (n) => (FIRST = n.FIRST), (n) => (LAST = n.LAST)]); __link("src/util.js", __m, [(n) => (rnd = n.rnd), (n) => (ri = n.ri), (n) => (pick = n.pick), (n) => (chance = n.chance), (n) => (gauss = n.gauss), (n) => (clamp = n.clamp), (n) => (sigmoid = n.sigmoid), (n) => (money = n.money)]); __link("src/core.js", __m, [(n) => (say = n.say), (n) => (story = n.story), (n) => (news = n.news), (n) => (energy = n.energy), (n) => (xp = n.xp), (n) => (morale = n.morale), (n) => (valuation = n.valuation), (n) => (runwayWeeks = n.runwayWeeks), (n) => (growthMo = n.growthMo), (n) => (dept = n.dept), (n) => (spanIssue = n.spanIssue), (n) => (effFit = n.effFit), (n) => (addCash = n.addCash), (n) => (dilute = n.dilute), (n) => (debt = n.debt), (n) => (later = n.later), (n) => (rep = n.rep), (n) => (costs = n.costs), (n) => (deptOutput = n.deptOutput), (n) => (netBurnW = n.netBurnW), (n) => (selfFunded = n.selfFunded), (n) => (personalBurnW = n.personalBurnW), (n) => (empOutput = n.empOutput)]); // Hiring, firing, morale, attrition.
 
 
 
@@ -1507,6 +1507,21 @@ function offer(G, c, salary, eq) {
     say(G, `${c.name} laughs, not unkindly. “I have rent.” (Needs at least ~${money(floor)} salary.)`);
     return false;
   }
+  // a hire the bank account cannot carry: say so once, with the cheaper shape most founders use
+  {
+    const rw0 = runwayWeeks(G);
+    const nb = netBurnW(G) + (selfFunded(G) ? Math.max(0, personalBurnW(G)) : 0) + (salary * 1.2) / 52;
+    const funds = G.co.cash + (selfFunded(G) ? Math.max(0, G.f.savings) : 0);
+    const rw1 = nb > 0 ? funds / nb : Infinity;
+    if (rw1 < 30 && rw1 < rw0 * 0.75 && G.flags.hireWarn !== c.id + ':' + salary) {
+      G.flags.hireWarn = c.id + ':' + salary;
+      const lean = Math.max(Math.ceil((floor * 1.05) / 1000) * 1000, Math.round((mkt * 0.45) / 1000) * 1000);
+      const leanEq = Math.round(Math.max(c.askEq * 3, 1.5) * 10) / 10;
+      say(G, `⚠ ${c.name} at ${money(salary)}/yr takes your runway from ${rw0 === Infinity ? 'unlimited' : Math.round(rw0 / 4.33) + ' months'} to about ${Math.max(1, Math.round(rw1 / 4.33))} months. NOT hired yet.`);
+      say(G, `   Founders this early usually pay in ownership instead of cash — try 'offer ${c.id} ${Math.round(lean / 1000)}k ${leanEq}' (${money(lean)} + ${leanEq}%), raise money first ('raise'), or repeat the same offer to go ahead anyway.`);
+      return false;
+    }
+  }
   if (c.ask0 == null) (c.ask0 = c.ask), (c.askEq0 = c.askEq); // what they first asked for always closes
   const a = attract(G, c, salary, eq);
   const p = sigmoid((a - 1.06) * 11);
@@ -1518,7 +1533,8 @@ function offer(G, c, salary, eq) {
     G.cands = G.cands.filter((x) => x !== c);
     say(G, `✅ ${c.name} signs! ${ROLES[c.role].name} · ${money(salary)}/yr + ${eq}% equity. Starts this week.`);
     const dOut = deptOutput(G, 'eng') + deptOutput(G, 'sales') + deptOutput(G, 'marketing') + deptOutput(G, 'support') - out0;
-    const what = { eng: `about +${Math.round(dOut)} build points every week without you touching the keyboard`, design: `higher product quality week after week, and a little build speed`, sales: `leads worked and closed every week, plus one named deal a week moved forward on their own`, marketing: `a steady stream of leads and a brand that builds every week`, support: `lower churn, and customer requests feeding the roadmap`, ops: `admin off your plate — everything you do costs 15% less energy` }[c.role];
+    const full = empOutput(G, { ...e, joined: G.week - 30 });
+    const what = { eng: `about +${Math.round(full)} build points every week without you touching the keyboard once they know the codebase (about ${e.traits.includes('slowstart') ? 10 : 4} weeks; +${Math.round(dOut)} this week)`, design: `higher product quality week after week, and a little build speed`, sales: `leads worked and closed every week, plus one named deal a week moved forward on their own`, marketing: `a steady stream of leads and a brand that builds every week`, support: `lower churn, and customer requests feeding the roadmap`, ops: `admin off your plate — everything you do costs 15% less energy` }[c.role];
     const nb = netBurnW(G) * 4.33;
     say(G, `   What you get: ${what || 'leadership for that team (their whole department works better)'}. What it costs: ${burn0 > 0 ? 'burn ' + money(burn0) : 'profit ' + money(-burn0)}/mo → ${nb > 0 ? 'burn ' + money(nb) : 'profit ' + money(-nb)}/mo, runway ${runwayWeeks(G) === Infinity ? 'unlimited' : Math.round(runwayWeeks(G) / 4.33) + ' months'}.`);
     morale(G, 2);
@@ -2836,7 +2852,7 @@ ev('acquihire2', {
 });
 ev('acqoffer', {
   w: 2, cd: 45,
-  when: (G) => G.p.launched && G.b.mrr > 25000 && G.week > 40,
+  when: (G) => G.p.launched && G.b.mrr > 40000 && G.week > 60,
   setup: (G) => ({ co: bigco(G), price: Math.round(acqPrice(G, rf(G, 0.8, 1.7)) / 1e5) * 1e5 }),
   title: 'The Offer',
   text: (G, d) => { const w = waterfall(G, d.price); const veto = G.board.i + G.board.ind > G.board.f && d.price < (G.co.lastPost || 0) * 2.5; return `${d.banker ? `🏦 YOUR BANKER'S PROCESS HAS A WINNER. Forty buyers contacted, six meetings, two bids — and the best one is on the phone now. ` : ''}The CEO of ${d.co} calls you directly. “I'll get to the point. We want to buy ${G.co.name}. ${money(d.price)}, mostly cash.”\nYour stake (${G.cap.founder.toFixed(1)}%), after liquidation preferences: ~${money(w.founder)} to you personally.${veto ? '\n⚠ Your investors control the board, and at this price they barely make a return. They will fight it.' : ''}`; },
@@ -6592,6 +6608,7 @@ function tip(G) {
   if (!G.p.launched && G.f.skills.tech <= 3 && !G.cof && !G.team.some((e) => e.role === 'eng') && !G.flags.contractWeeks && G.week >= 2) return `Tip: you're not technical. Find an engineer ('recruit eng'), a cofounder ('network'), or pay a dev shop ('contract on').`;
   if (G.p.launched && G.p.cur == null && G.p.backlog.length) return `Tip: nobody is building anything. 'roadmap' to see feature ideas, 'build <#>' to pick one. Talk to users first to learn which ones matter.`;
   const rw = runwayWeeks(G);
+  if ((G.sameW || 0) >= 1 && !(G.flags.runTip >= 2) && G.p.launched) return `Tip: same moves as last week? 'run' plays that week again up to 4 times in a row (or 'run 2'), and stops the moment a decision needs you. 'again' redoes it once.`;
   if (rw < 10 && !G.raise && G.co.stage > 0) return `Tip: ${Math.round(rw)} weeks of runway. Raise ('raise'), cut ('layoff', 'ads 0'), or grow revenue. Fundraising takes 6–12 weeks.`;
   if (G.co.stage === 0 && G.f.savings < 20000 && !G.raise && G.week > 8) return `Tip: your savings are draining. An angel round ('raise angel') or the accelerator ('apply') buys time.`;
   if (G.f.energy < 30) return `Tip: you're running on empty — exhausted founders work at half effectiveness. 'rest' (or leave focus unspent).`;
@@ -6752,6 +6769,7 @@ function helpText(topic) {
       'THE LOOP: each week you have a few FOCUS points. Spend them on actions, make free decisions, then `end` the week.',
       '  Chain commands with commas:  talk, code x2, end      (`say` and `dm` take the rest of the line, commas included)',
       'THE GOAL: find who needs it (segments) → product-market fit → revenue → funding → scale → exit (sale or IPO). Every run ends; your LEGACY carries on.',
+      '  Repeat yourself less:  `again` redoes last week\'s focus actions · `run` plays that same week up to 4 times in a row (`run 2` for two) and stops when a decision needs you.',
       'If a decision pops up mid-chain, the rest of the line is paused — `choose <n>` answers it and picks the line back up; `go` runs anything still waiting.',
       'THE STORY: a company grows through four ACTS, each opening with its own decision and new things to do. The `📅 Coming up` line in `status` is your calendar: everything already scheduled that will need you.',
       '',
@@ -9018,6 +9036,8 @@ function endWeek(G, world) {
   const lines = W.story.slice();
   G.log.push(...lines.map((l) => `w${G.week - 1}: ${l}`));
   if (G.log.length > 60) G.log = G.log.slice(-60);
+  G.sameW = W.acts && W.acts.length && G.lastW && G.lastW.acts && G.lastW.acts.join(',') === W.acts.join(',') ? (G.sameW || 0) + 1 : 0;
+  if (G.sameW >= 1 && G.p.launched) G.flags.runTip = (G.flags.runTip || 0) + 1;
   G.lastW = W;
   resetWeek(G);
   // deals, pending items and events above can still move the numbers after the weekly snapshot: the history is what the founder was shown
@@ -9028,7 +9048,29 @@ function endWeek(G, world) {
   let head;
   if (G.p.launched) head = `+${fmtCust(G, W.newC)} −${fmtCust(G, W.lostC)} ${s.unit} · MRR ${money(G.b.mrr)} (${dM >= 0 ? '+' : '−'}${money(Math.abs(dM))})`;
   else head = `MVP ${Math.min(100, Math.round((G.p.built / G.p.need) * 100))}%${W.build && W.build.total > 0 ? ` (+${Math.round(W.build.total)} pts)` : ''}`;
+  // the number founders actually watch: how many weeks in a row revenue went up
+  let streakMsg = null;
+  if (G.p.launched && prevM > 0) {
+    const st = (G.streak = G.streak || { n: 0, best: 0, paid: 0 });
+    if (dM > prevM * 0.001) {
+      st.n++;
+      st.best = Math.max(st.best, st.n);
+      if (st.n >= 3) head += ` · 🔥 ${st.n} weeks of growth in a row`;
+      const tier = [10, 20, 30, 52].indexOf(st.n);
+      if (tier >= 0 && st.paid <= tier) {
+        st.paid = tier + 1;
+        const lp = [1, 1, 2, 3][tier];
+        G.okrLp = (G.okrLp || 0) + lp;
+        rep(G, 1);
+        streakMsg = `🔥 ${st.n} straight weeks of growth — the kind of chart investors screenshot. (+${lp} LP, reputation up)`;
+      }
+    } else {
+      if (st.n >= 5) streakMsg = `The growth streak ends at ${st.n} weeks${st.n >= st.best && st.n >= 8 ? ' — your longest yet' : ''}. A flat week is a week; two is a trend.`;
+      st.n = 0;
+    }
+  }
   say(G, `━━ Week ${G.week - 1} ━━ ${head}`);
+  if (streakMsg) say(G, ' • ' + streakMsg);
   for (const l of lines.slice(0, 10)) say(G, ' • ' + l);
   if (lines.length > 10) say(G, ` • …and ${lines.length - 10} more ('log')`);
   if (G.p.launched && W.leadsIn != null) {
@@ -9337,6 +9379,7 @@ function runCmd0(P, line, world) {
     case 'network':
     case 'rest': {
       if ((cmd === 'market' || cmd === 'support') && !G.p.launched) return say(G, `You need a launched product first.`);
+      if (cmd === 'code' && !G.p.launched && G.p.built >= G.p.need) return say(G, `The MVP is finished — more code before real users see it is hiding. 'launch' it (1 focus), or spend the week on 'talk' and 'sell'.`);
       let seg = null;
       if (cmd === 'talk' && args[0]) {
         seg = findSeg(G, args.join(' '));
@@ -9460,10 +9503,20 @@ function runCmd0(P, line, world) {
       if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). Raising the price on existing customers always costs you some of them (roughly a third of the increase, in % of customers) — more if they don't love the product yet, and almost double if you raised it within the last six months.`);
       const old = G.b.price;
       const ref = refPrice(G);
+      const again = (G.flags.priceUpAt || -99) > G.week - 26;
+      const lossP = v > old * 1.03 ? clamp(((v / old - 1) * 0.3 * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8) : 0;
+      // a change that costs real money today is shown before it happens
+      if (G.b.cust > 0 && (args[1] || '').toLowerCase() !== 'confirm') {
+        const exp = Math.round(G.b.cust * lossP);
+        const drop = v < old ? 1 - v / old : 0;
+        if ((lossP >= 0.12 && exp >= 1) || drop >= 0.12) {
+          const step = Math.round(Math.min(ref * 0.95, old * 1.2));
+          say(G, `💲 Not changed yet. ${v > old ? `Going from ${money(old)} to ${money(v)} would lose about ${fmtCust(G, Math.max(1, exp))} of your ${fmtCust(G, G.b.cust)} ${S(G).unit} at once (${v > ref ? `they value it at about ${money(ref)}, so ${money(v)} is above what it is worth to them` : 'everyone who signed at the old price gets the new bill'})${again ? ' — and it is your second increase in six months, which nearly doubles the damage' : ''}.` : `Dropping from ${money(old)} to ${money(v)} moves every existing customer to the lower price: MRR falls from ${money(G.b.mrr)} to about ${money((G.b.mrr * v) / old)} today, in exchange for easier sales later.`}`);
+          return say(G, `   'price ${Math.round(v)} confirm' goes ahead.${v > old && step > old * 1.03 && step < v ? ` A smaller step — 'price ${step}' — costs far fewer of them.` : ''} They currently value it at ~${money(ref)}.`);
+        }
+      }
       if (v > old * 1.03 && G.b.cust > 0) {
         // existing customers signed up at the old price: an increase always costs some of them, a second one in a year costs more
-        const again = (G.flags.priceUpAt || -99) > G.week - 26;
-        const lossP = clamp(((v / old - 1) * 0.3 * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8);
         const lost = losePct(G, lossP);
         G.flags.priceUpAt = G.week;
         say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase' + (again ? ' — the second one in six months, and they say so publicly.' : '.') : 'Nobody blinks.'}`);
@@ -9664,7 +9717,13 @@ function splitInput(input) {
   const raw = String(input || '');
   const m = /(^|[,;\n])\s*(say|chat|dm|message|whisper)\s/i.exec(raw);
   const head = m ? raw.slice(0, m.index) : raw;
-  const cmds = head.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+  const cmds = [];
+  for (const c of head.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean)) {
+    // 'run [n]': the same week again, n times (stops at the first decision like any other line)
+    const r = /^(run|coast|autopilot)(?:\s+x?(\d+))?$/i.exec(c);
+    if (r) for (let i = 0; i < clamp(+(r[2] || 4), 1, 4); i++) cmds.push('again', 'end');
+    else cmds.push(c);
+  }
   if (m) cmds.push(raw.slice(m.index).replace(/^[,;\n\s]+/, '').replace(/\s+/g, ' ').trim());
   return cmds;
 }

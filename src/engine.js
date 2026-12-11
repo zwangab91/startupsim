@@ -1062,6 +1062,8 @@ function endWeek(G, world) {
   const lines = W.story.slice();
   G.log.push(...lines.map((l) => `w${G.week - 1}: ${l}`));
   if (G.log.length > 60) G.log = G.log.slice(-60);
+  G.sameW = W.acts && W.acts.length && G.lastW && G.lastW.acts && G.lastW.acts.join(',') === W.acts.join(',') ? (G.sameW || 0) + 1 : 0;
+  if (G.sameW >= 1 && G.p.launched) G.flags.runTip = (G.flags.runTip || 0) + 1;
   G.lastW = W;
   resetWeek(G);
   // deals, pending items and events above can still move the numbers after the weekly snapshot: the history is what the founder was shown
@@ -1527,10 +1529,20 @@ function runCmd0(P, line, world) {
       if (isNaN(v) || v <= 0) return say(G, `price <monthly $> — currently ${money(G.b.price)}. Your current customers value it at roughly ${money(refPrice(G))} (depends on who you target). Raising the price on existing customers always costs you some of them (roughly a third of the increase, in % of customers) — more if they don't love the product yet, and almost double if you raised it within the last six months.`);
       const old = G.b.price;
       const ref = refPrice(G);
+      const again = (G.flags.priceUpAt || -99) > G.week - 26;
+      const lossP = v > old * 1.03 ? clamp(((v / old - 1) * 0.3 * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8) : 0;
+      // a change that costs real money today is shown before it happens
+      if (G.b.cust > 0 && (args[1] || '').toLowerCase() !== 'confirm') {
+        const exp = Math.round(G.b.cust * lossP);
+        const drop = v < old ? 1 - v / old : 0;
+        if ((lossP >= 0.12 && exp >= 1) || drop >= 0.12) {
+          const step = Math.round(Math.min(ref * 0.95, old * 1.2));
+          say(G, `💲 Not changed yet. ${v > old ? `Going from ${money(old)} to ${money(v)} would lose about ${fmtCust(G, Math.max(1, exp))} of your ${fmtCust(G, G.b.cust)} ${S(G).unit} at once (${v > ref ? `they value it at about ${money(ref)}, so ${money(v)} is above what it is worth to them` : 'everyone who signed at the old price gets the new bill'})${again ? ' — and it is your second increase in six months, which nearly doubles the damage' : ''}.` : `Dropping from ${money(old)} to ${money(v)} moves every existing customer to the lower price: MRR falls from ${money(G.b.mrr)} to about ${money((G.b.mrr * v) / old)} today, in exchange for easier sales later.`}`);
+          return say(G, `   'price ${Math.round(v)} confirm' goes ahead.${v > old && step > old * 1.03 && step < v ? ` A smaller step — 'price ${step}' — costs far fewer of them.` : ''} They currently value it at ~${money(ref)}.`);
+        }
+      }
       if (v > old * 1.03 && G.b.cust > 0) {
         // existing customers signed up at the old price: an increase always costs some of them, a second one in a year costs more
-        const again = (G.flags.priceUpAt || -99) > G.week - 26;
-        const lossP = clamp(((v / old - 1) * 0.3 * (again ? 1.8 : 1) * (v > ref ? 2.5 * Math.pow(v / ref, 2) : 1)) / clamp(fitF(G), 0.5, 1.5), 0, 0.8);
         const lost = losePct(G, lossP);
         G.flags.priceUpAt = G.week;
         say(G, `💲 Price ${money(old)} → ${money(v)}. ${lost ? fmtCust(G, lost) + ' ' + S(G).unit + ' cancel over the increase' + (again ? ' — the second one in six months, and they say so publicly.' : '.') : 'Nobody blinks.'}`);
@@ -1731,7 +1743,13 @@ export function splitInput(input) {
   const raw = String(input || '');
   const m = /(^|[,;\n])\s*(say|chat|dm|message|whisper)\s/i.exec(raw);
   const head = m ? raw.slice(0, m.index) : raw;
-  const cmds = head.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+  const cmds = [];
+  for (const c of head.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean)) {
+    // 'run [n]': the same week again, n times (stops at the first decision like any other line)
+    const r = /^(run|coast|autopilot)(?:\s+x?(\d+))?$/i.exec(c);
+    if (r) for (let i = 0; i < clamp(+(r[2] || 4), 1, 4); i++) cmds.push('again', 'end');
+    else cmds.push(c);
+  }
   if (m) cmds.push(raw.slice(m.index).replace(/^[,;\n\s]+/, '').replace(/\s+/g, ' ').trim());
   return cmds;
 }

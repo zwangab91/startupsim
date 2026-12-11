@@ -1,7 +1,7 @@
 // Hiring, firing, morale, attrition.
 import { ROLES, TRAITS, FIRST, LAST } from './data.js';
 import { rnd, ri, pick, chance, gauss, clamp, sigmoid, money } from './util.js';
-import { say, story, news, energy, xp, morale, valuation, runwayWeeks, growthMo, dept, spanIssue, effFit, addCash, dilute, debt, later, rep, costs, deptOutput, netBurnW } from './core.js';
+import { say, story, news, energy, xp, morale, valuation, runwayWeeks, growthMo, dept, spanIssue, effFit, addCash, dilute, debt, later, rep, costs, deptOutput, netBurnW, selfFunded, personalBurnW, empOutput } from './core.js';
 
 export function personName(G) {
   for (let i = 0; i < 20; i++) {
@@ -171,6 +171,21 @@ export function offer(G, c, salary, eq) {
     say(G, `${c.name} laughs, not unkindly. “I have rent.” (Needs at least ~${money(floor)} salary.)`);
     return false;
   }
+  // a hire the bank account cannot carry: say so once, with the cheaper shape most founders use
+  {
+    const rw0 = runwayWeeks(G);
+    const nb = netBurnW(G) + (selfFunded(G) ? Math.max(0, personalBurnW(G)) : 0) + (salary * 1.2) / 52;
+    const funds = G.co.cash + (selfFunded(G) ? Math.max(0, G.f.savings) : 0);
+    const rw1 = nb > 0 ? funds / nb : Infinity;
+    if (rw1 < 30 && rw1 < rw0 * 0.75 && G.flags.hireWarn !== c.id + ':' + salary) {
+      G.flags.hireWarn = c.id + ':' + salary;
+      const lean = Math.max(Math.ceil((floor * 1.05) / 1000) * 1000, Math.round((mkt * 0.45) / 1000) * 1000);
+      const leanEq = Math.round(Math.max(c.askEq * 3, 1.5) * 10) / 10;
+      say(G, `⚠ ${c.name} at ${money(salary)}/yr takes your runway from ${rw0 === Infinity ? 'unlimited' : Math.round(rw0 / 4.33) + ' months'} to about ${Math.max(1, Math.round(rw1 / 4.33))} months. NOT hired yet.`);
+      say(G, `   Founders this early usually pay in ownership instead of cash — try 'offer ${c.id} ${Math.round(lean / 1000)}k ${leanEq}' (${money(lean)} + ${leanEq}%), raise money first ('raise'), or repeat the same offer to go ahead anyway.`);
+      return false;
+    }
+  }
   if (c.ask0 == null) (c.ask0 = c.ask), (c.askEq0 = c.askEq); // what they first asked for always closes
   const a = attract(G, c, salary, eq);
   const p = sigmoid((a - 1.06) * 11);
@@ -182,7 +197,8 @@ export function offer(G, c, salary, eq) {
     G.cands = G.cands.filter((x) => x !== c);
     say(G, `✅ ${c.name} signs! ${ROLES[c.role].name} · ${money(salary)}/yr + ${eq}% equity. Starts this week.`);
     const dOut = deptOutput(G, 'eng') + deptOutput(G, 'sales') + deptOutput(G, 'marketing') + deptOutput(G, 'support') - out0;
-    const what = { eng: `about +${Math.round(dOut)} build points every week without you touching the keyboard`, design: `higher product quality week after week, and a little build speed`, sales: `leads worked and closed every week, plus one named deal a week moved forward on their own`, marketing: `a steady stream of leads and a brand that builds every week`, support: `lower churn, and customer requests feeding the roadmap`, ops: `admin off your plate — everything you do costs 15% less energy` }[c.role];
+    const full = empOutput(G, { ...e, joined: G.week - 30 });
+    const what = { eng: `about +${Math.round(full)} build points every week without you touching the keyboard once they know the codebase (about ${e.traits.includes('slowstart') ? 10 : 4} weeks; +${Math.round(dOut)} this week)`, design: `higher product quality week after week, and a little build speed`, sales: `leads worked and closed every week, plus one named deal a week moved forward on their own`, marketing: `a steady stream of leads and a brand that builds every week`, support: `lower churn, and customer requests feeding the roadmap`, ops: `admin off your plate — everything you do costs 15% less energy` }[c.role];
     const nb = netBurnW(G) * 4.33;
     say(G, `   What you get: ${what || 'leadership for that team (their whole department works better)'}. What it costs: ${burn0 > 0 ? 'burn ' + money(burn0) : 'profit ' + money(-burn0)}/mo → ${nb > 0 ? 'burn ' + money(nb) : 'profit ' + money(-nb)}/mo, runway ${runwayWeeks(G) === Infinity ? 'unlimited' : Math.round(runwayWeeks(G) / 4.33) + ' months'}.`);
     morale(G, 2);
